@@ -1,12 +1,14 @@
 #include "FileUtil.hpp"
 
 #include <algorithm>
+#include <atomic>
 #include <format>
 #include <fstream>
 #include <stdexcept>
 #include <system_error>
 
 #include "PathUtil.hpp"
+#include "ProcessUtil.hpp"
 
 namespace Crowy
 {
@@ -77,12 +79,14 @@ namespace Crowy
         const std::filesystem::path& path,
         StrView contents
     ) {
-        auto temporary = path;
-        temporary += ".tmp";
+        std::filesystem::path temporary;
+        bool created = false;
 
         const auto fail = [&](StrView reason) {
-            std::error_code ignored;
-            std::filesystem::remove(temporary, ignored);
+            if(created) {
+                std::error_code ignored;
+                std::filesystem::remove(temporary, ignored);
+            }
             throw std::runtime_error(
                 std::format("cannot write {}: {}", path, reason)
             );
@@ -96,19 +100,36 @@ namespace Crowy
            (target.permissions() & perms::owner_write) == perms::none)
             fail("the target is read-only");
 
-        {
-            std::ofstream file(temporary, std::ios::binary);
-            if(!file.is_open())
-                fail("cannot create the temporary file");
-
-            file.write(
-                contents.data(),
-                static_cast<std::streamsize>(contents.size())
+        std::ofstream file;
+        static std::atomic<u32> nextTemporary{0};
+        const auto processId = currentProcessId();
+        constexpr int Attempts = 16;
+        for(int attempt = 0; attempt < Attempts && !created; ++attempt) {
+            temporary = path;
+            temporary += std::format(
+                ".{}.{}.tmp",
+                processId,
+                nextTemporary.fetch_add(1, std::memory_order_relaxed)
             );
-            file.close();
-            if(!file)
-                fail("the stream failed");
+            file.open(
+                temporary,
+                std::ios::binary | std::ios::out | std::ios::noreplace
+            );
+            created = file.is_open();
+            // a failure with nothing there is not a name collision
+            if(!created && !std::filesystem::exists(temporary, error))
+                break;
         }
+        if(!created)
+            fail("cannot create the temporary file");
+
+        file.write(
+            contents.data(),
+            static_cast<std::streamsize>(contents.size())
+        );
+        file.close();
+        if(!file)
+            fail("the stream failed");
 
         std::filesystem::rename(temporary, path, error);
         if(error)

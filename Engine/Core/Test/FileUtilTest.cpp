@@ -1,10 +1,14 @@
 #include <filesystem>
+#include <format>
 #include <fstream>
+#include <set>
 #include <stdexcept>
+#include <string>
 
 #include <gtest/gtest.h>
 
 #include "FileUtil.hpp"
+#include "ProcessUtil.hpp"
 
 using namespace Crowy;
 
@@ -32,6 +36,14 @@ namespace
         }
 
         std::error_code ignored;
+
+        std::set<std::string> names() const {
+            std::set<std::string> result;
+            for(const auto& entry: std::filesystem::directory_iterator(base))
+                result.insert(entry.path().filename().string());
+
+            return result;
+        }
     };
 }
 
@@ -74,6 +86,105 @@ TEST_F(ReplaceFileContentsTest, AFailureLeavesTheTargetAndNoTemporary) {
     EXPECT_THROW(replaceFileContents(target, "new"), std::runtime_error);
     EXPECT_EQ(readFileAsString(target), "old");
     EXPECT_FALSE(std::filesystem::exists(base / "target.txt.tmp"));
+}
+
+TEST_F(ReplaceFileContentsTest, AnExistingTmpNeighbourSurvivesASuccess) {
+    const auto target = base / "target.txt";
+    const auto neighbour = base / "target.txt.tmp";
+    std::ofstream(target, std::ios::binary) << "old";
+    std::ofstream(neighbour, std::ios::binary) << "someone else's file";
+    const std::set<std::string> expected{"target.txt", "target.txt.tmp"};
+
+    replaceFileContents(target, "new");
+
+    EXPECT_EQ(readFileAsString(target), "new");
+    EXPECT_EQ(readFileAsString(neighbour), "someone else's file");
+    EXPECT_EQ(names(), expected);
+}
+
+TEST_F(ReplaceFileContentsTest, AnExistingTmpNeighbourSurvivesARefusal) {
+    const auto target = base / "target.txt";
+    const auto neighbour = base / "target.txt.tmp";
+    std::ofstream(target, std::ios::binary) << "new";
+    std::ofstream(neighbour, std::ios::binary) << "someone else's file";
+    const std::set<std::string> expected{"target.txt", "target.txt.tmp"};
+
+    std::filesystem::permissions(
+        target,
+        std::filesystem::perms::owner_read,
+        std::filesystem::perm_options::replace
+    );
+    EXPECT_THROW(replaceFileContents(target, "newer"), std::runtime_error);
+    EXPECT_EQ(readFileAsString(target), "new");
+    EXPECT_EQ(readFileAsString(neighbour), "someone else's file");
+    EXPECT_EQ(names(), expected);
+}
+
+TEST_F(ReplaceFileContentsTest, NoStrayNeighbourStaysAfterSuccessOrFailure) {
+    const auto target = base / "target.txt";
+    std::filesystem::create_directories(base / "folder");
+
+    replaceFileContents(target, "first");
+    replaceFileContents(target, "second");
+    EXPECT_THROW(
+        replaceFileContents(base / "folder", "new"),
+        std::runtime_error
+    );
+
+    const std::set<std::string> expected{"folder", "target.txt"};
+    EXPECT_EQ(names(), expected);
+    EXPECT_EQ(readFileAsString(target), "second");
+}
+
+TEST_F(ReplaceFileContentsTest, ATakenTemporaryNameIsSkippedNotOverwritten) {
+    const auto processId = currentProcessId();
+    const auto target = base / "target.txt";
+    std::ofstream(target, std::ios::binary) << "old";
+    std::set<std::string> expected{"target.txt"};
+    std::string contents = "old";
+
+    auto attempt = [&] {
+        try {
+            replaceFileContents(target, "new");
+            contents = "new";
+            return true;
+        }
+        catch(const std::runtime_error&) {
+            EXPECT_EQ(readFileAsString(target), contents);
+            return false;
+        }
+    };
+
+    // The temporary counter is process-wide, so take ever later names until
+    // a call runs into them.
+    constexpr int Window = 256;
+    constexpr int MaxRounds = 64;
+    int taken = 0;
+    int refused = 0;
+    for(int round = 0; round < MaxRounds && refused == 0; ++round) {
+        for(; taken < (round + 1) * Window; ++taken) {
+            const auto name =
+                std::format("target.txt.{}.{}.tmp", processId, taken);
+            std::ofstream(base / name, std::ios::binary)
+                << "someone else's file";
+            expected.insert(name);
+        }
+        if(!attempt())
+            ++refused;
+    }
+    ASSERT_GT(refused, 0);
+
+    bool replaced = false;
+    for(int call = 0; call < Window && !replaced; ++call)
+        replaced = attempt();
+
+    EXPECT_TRUE(replaced);
+    EXPECT_EQ(readFileAsString(target), "new");
+    EXPECT_EQ(names(), expected);
+    for(const auto& name: expected) {
+        if(name != "target.txt")
+            EXPECT_EQ(readFileAsString(base / name), "someone else's file");
+    }
 }
 
 TEST(ListDirectoryTest, EntriesComeSortedByNameAndAMissingDirectoryIsEmpty) {

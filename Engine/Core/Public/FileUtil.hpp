@@ -23,7 +23,8 @@ namespace Crowy
     // gives none.
     std::vector<DirectoryEntry> listDirectory(const std::filesystem::path&);
 
-    // Writes `<path>.tmp` beside the target and renames it over; on failure
-    // the temporary is removed, the target is untouched and it throws.
+    // Writes a newly created, uniquely named neighbour of the target and
+    // renames it over; on failure the neighbour it created is removed, the
+    // target is untouched and it throws.
     void replaceFileContents(const std::filesystem::path&, StrView contents);
 }
