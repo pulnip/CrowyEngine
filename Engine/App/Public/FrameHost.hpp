@@ -100,7 +100,8 @@ namespace Crowy
         Size2D sceneViewSize;
 
         GeometryPoolRAII geometryPool;
-        // the subclass's, drawn from init on; it must die before the pool
+        // the subclass's, drawn from init on and repointed between frames by
+        // DrawSession; it must die before the pool
         RenderSession* session = nullptr;
         SceneRendererRAII renderer;
         // what DescribePipeline was last asked for, from config and the debug
@@ -124,6 +125,8 @@ namespace Crowy
         // this frame's, asked by a look while it turns
         bool relativeMouse = false;
         bool reportedCullStats = false;
+        // set for the length of record, where the session may not change
+        bool recording = false;
 
     public:
         ~FrameHost() override;
@@ -154,6 +157,10 @@ namespace Crowy
         Str RequestCapture(Str path, u64 frame) {
             return captures->Request(std::move(path), frame);
         }
+
+        // the session the next frame draws, which the subclass owns; never
+        // inside record
+        void DrawSession(RenderSession& next) noexcept;
 
         auto& Device() noexcept { return *device; }
         auto& Geometry() noexcept { return *geometryPool; }

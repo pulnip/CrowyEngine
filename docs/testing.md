@@ -140,6 +140,14 @@ pick, the gizmo, then a fresh run held against the baseline at tolerance 0.
 Given the `Editor` executable it opens Playground's scene file there, and holds
 the fresh run (view and panel off) against `Game`'s picture of the file.
 
+`Tools/editor_document.ps1` (and `.sh`) drives the `Editor`'s document on a
+running loop (the verbs that change the session answer when a frame ran them,
+so there is no `--hold`): open, save and save as against copies under the
+out-dir, the dirty refusal and `discard`, a failed open and a failed save, a
+session swap between a capture's request and its frame, the `console` target
+and a `quit` refused while the document is dirty. Run it by hand when the
+document, `SessionRequests` or `FrameHost::DrawSession` change.
+
 ## The input
 
 `Tools/input_checks.ps1` (and `.sh`) runs Playground held with

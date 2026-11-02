@@ -1,5 +1,6 @@
 #pragma once
 
+#include <functional>
 #include <vector>
 
 #include "CommandPort.hpp"
@@ -12,6 +13,8 @@ namespace Crowy
     class FrameClock;
 
     using CommandPortPtr = RAII<CommandPort>;
+    // why the loop may not end now, empty to let it
+    using QuitAsk = std::function<Str()>;
 
     class FramePort {
     private:
@@ -21,6 +24,7 @@ namespace Crowy
         };
 
         const FrameCaptures& captures;
+        QuitAsk quitRefusal;
         // null when disabled, inert with Status().server == BindFailed when
         // no port could bind
         CommandPortPtr port;
@@ -33,7 +37,7 @@ namespace Crowy
         // the port's verbs point at it
         CROWY_DECLARE_PINNED(FramePort)
 
-        explicit FramePort(const FrameCaptures& captures);
+        FramePort(const FrameCaptures& captures, QuitAsk quitRefusal);
 
         // the port CROWY_COMMAND_PORT asks for, or none
         void Open();

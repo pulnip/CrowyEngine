@@ -160,6 +160,16 @@ TEST_F(SceneDocumentTest, AnEditMakesItDirtyAndUndoingItByHandEndsClean) {
     EXPECT_FALSE(document.Dirty());
 }
 
+TEST_F(SceneDocumentTest, AnEditIsDirtyAtOnceWithoutATrack) {
+    auto document = makeDocument();
+    document.Open(writeScene("box.scene.json"));
+    document.Track();
+    ASSERT_FALSE(document.Dirty());
+
+    moveBox(document.Session(), 2.0f);
+    EXPECT_TRUE(document.Dirty());
+}
+
 TEST_F(SceneDocumentTest, ADragIsDirtyAtEveryFrameAndComparedOnceItSettles) {
     auto document = makeDocument();
     document.Open(writeScene("box.scene.json"));

@@ -69,7 +69,16 @@ beside the current one, `Adopt` swaps it in and hands the old one back, a
 failed `Save` or `SaveAs` keeps the path and dirty, and `Track`, once a
 frame, compares with the baseline only after `World::Revision()` stopped
 moving. `ConsoleLog` is the bounded store of log lines the editor's sink
-shares.
+shares. `SessionRequests` is the queue of what changes the session
+(`OpenScene`, `DiscardEdits`): the `Editor` runs one at the top of
+`pollInput`, the one frame boundary, whether a verb or a panel asked; a load
+waits at the head while `GeometryPool::FreesInFlight()` is not zero, and a
+dirty document refuses an open that does not drop its edits. The session
+changes through `SessionBindings`: `Unbind` drops what points into the old
+session, `Adopt`, then `Bind`, which hands the new one to
+`FrameHost::DrawSession` (never inside `record`). A window close and the
+`quit` verb ask `MainLoop::QuitRefusal`, which the `Editor` answers while the
+document is dirty; a counted run's end is not asked.
 
 ## What a module promises
 
@@ -107,7 +116,7 @@ shares.
 
 | Looking for | Where |
 |---|---|
-| A port verb | `RegisterVerb` calls in five files: `Remote/Private/CommandPort.cpp` (the reflection verbs, whose bodies are in `ReflectionVerbs.cpp`) and, in `App/Private/`, `FramePort.cpp` (`FramePort::RegisterVerbs`, the frame-loop verbs), `FrameHost.cpp`, `FrameCaptures.cpp`, `FrameStatsLog.cpp`. A running app's `GET /` lists every verb with its keys (`CommandPortImpl::listVerbs`); a key outside a verb's `VerbKeys` is refused. |
+| A port verb | `RegisterVerb` calls in five files of the engine: `Remote/Private/CommandPort.cpp` (the reflection verbs, whose bodies are in `ReflectionVerbs.cpp`) and, in `App/Private/`, `FramePort.cpp` (`FramePort::RegisterVerbs`, the frame-loop verbs), `FrameHost.cpp`, `FrameCaptures.cpp`, `FrameStatsLog.cpp`; the `Editor`'s own (`open_scene`, `discard`, `save_scene`, `save_scene_as`, and the `scene` and `console` targets) are in `Runtime/Editor/Editor.cpp` (`Editor::exposeToPort`). A running app's `GET /` lists every verb with its keys (`CommandPortImpl::listVerbs`); a key outside a verb's `VerbKeys` is refused. |
 | A command-line flag | `applyCommandLine` in `Platform/Private/RuntimeConfig.cpp` parses them into `RuntimeConfig`, and its usage string lists them; the loop reads its own in `Platform/Private/OS.cpp`. An app that opens a scene file declares `static constexpr bool OpensScene = true`: `Main<T>` then takes exactly one positional argument into `RuntimeConfig::scene` and refuses its absence; any other app refuses a positional as an unknown argument. |
 | A struct on the port | `CROWY_STRUCT` (`Reflection/Public/ClassRegistry.hpp`) registers it, `CommandPort::Expose` puts an instance on the port; `Remote/Sample/HelloCommandPort.cpp` does both. |
 | The other registrations | `CROWY_COMPONENT` in `World/Public/Component.hpp`, `CROWY_SYSTEM` in `World/Public/System.hpp`, `CROWY_ENUM_BEGIN` in `Core/Public/EnumUtil.hpp`. |

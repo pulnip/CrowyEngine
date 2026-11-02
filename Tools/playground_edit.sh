@@ -90,14 +90,17 @@ drag_handle() {
     port_set editor handle None
 }
 
-# app_stop: quit asked, 30 s given, the exit status returned
+# app_stop: the loop let run, the Editor's edits dropped (it refuses to quit
+# with them; the Playground has no such verb), quit asked, 30 s given, the
+# exit status returned
 app_stop() {
-    port_rpc quit '{}' >/dev/null 2>&1
     port_rpc run '{}' >/dev/null 2>&1
+    port_rpc discard '{}' >/dev/null 2>&1
+    port_rpc quit '{}' >/dev/null 2>&1
     WAITED=0
     while kill -0 "$APP_PID" 2>/dev/null; do
         if [ "$WAITED" -ge 300 ]; then
-            kill "$APP_PID" 2>/dev/null
+            kill -KILL "$APP_PID" 2>/dev/null
             wait "$APP_PID" 2>/dev/null
             return 1
         fi

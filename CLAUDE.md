@@ -94,8 +94,8 @@ powershell -NoProfile -File Tools/build.ps1 -Status
 - `Tools/smoke_run.ps1 <exe>` runs one executable the way ctest does.
 - The command port (Debug only) listens on 27500; `StageEditor`'s scripts
   use 27520, `Tools/input_checks.ps1` 27530, `Tools/playground_edit.ps1`
-  27540; `CROWY_COMMAND_PORT` overrides (0 disables). A second worktree
-  running at the same time needs its own port. `--hold` starts paused.
+  27540, `Tools/editor_document.ps1` 27550; `CROWY_COMMAND_PORT` overrides
+  (0 disables). A second worktree running at the same time needs its own port. `--hold` starts paused.
   `--capture-frame <frame> <path>` (any build, repeatable) writes that
   frame as a BMP and runs every frame as a fixed step; the spikes' goldens
   are frame 60 captured this way. `--exit-after-frame <frame>` quits after

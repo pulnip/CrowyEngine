@@ -54,14 +54,16 @@ namespace Crowy
         std::expected<void, Str> Save();
         std::expected<void, Str> SaveAs(const std::filesystem::path& file);
 
-        // once per frame: a World written since the last call is dirty, and
-        // the first call after it settles compares with the baseline
+        // once per frame: the first call after a World write settles by
+        // comparing with the baseline. Dirty sees a write before that call.
         void Track();
 
         WorldSession& Session() noexcept { return *session; }
         const WorldSession& Session() const noexcept { return *session; }
         const std::filesystem::path& Path() const noexcept { return path; }
-        bool Dirty() const noexcept { return dirty; }
+        bool Dirty() const noexcept {
+            return dirty || session->GetWorld().Revision() != trackedRevision;
+        }
 
     private:
         std::expected<void, Str> write(const std::filesystem::path& file);

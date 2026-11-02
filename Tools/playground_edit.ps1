@@ -133,9 +133,16 @@ function Start-App {
 }
 
 function Stop-App($Process) {
+    # the loop let run, then the edits dropped: the Editor refuses to quit
+    # with them, and the Playground has no such verb
     try {
-        $null = Invoke-Port quit
         $null = Invoke-Port run
+        try {
+            $null = Invoke-Port discard
+        }
+        catch {
+        }
+        $null = Invoke-Port quit
     }
     catch {
     }

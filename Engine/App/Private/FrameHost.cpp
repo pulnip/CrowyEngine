@@ -7,6 +7,7 @@
 #include <utility>
 #include <vector>
 
+#include "Assert.hpp"
 #include "ClassRegistry.hpp"
 #include "JsonLoader.hpp"
 #include "Log.hpp"
@@ -139,7 +140,9 @@ namespace Crowy
             pipeline,
             [this] { return FrameNumber(); }
         );
-        framePort = std::make_unique<FramePort>(*captures);
+        framePort = std::make_unique<FramePort>(*captures, [this] {
+            return QuitRefusal();
+        });
         renderer = std::make_unique<SceneRenderer>(
             device,
             SceneRendererDesc{
@@ -295,10 +298,16 @@ namespace Crowy
         );
     }
 
+    void FrameHost::DrawSession(RenderSession& next) noexcept {
+        CROWY_ASSERT(!recording, "the drawn session changed inside a frame");
+        session = &next;
+    }
+
     void FrameHost::record(
         RHICommandList& cmdList,
         const RHIColorAttachment& backBuffer
     ) {
+        recording = true;
         // one copy for the whole frame: PrepareUI below may write the
         // original, and the pipelines and the clear must agree
         const auto frameDebug = debug;
@@ -381,6 +390,7 @@ namespace Crowy
 
         stats.AddPasses(pipeline->Stats());
         reportCullStatsOnce();
+        recording = false;
     }
 
     void FrameHost::endFrame(const FrameReport& report) {

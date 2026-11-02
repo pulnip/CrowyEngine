@@ -15,6 +15,7 @@
 #include "FrameClock.hpp"
 #include "FramePacer.hpp"
 #include "FrameProfiler.hpp"
+#include "LogLocal.hpp"
 #include "MainLoop.hpp"
 #include "RHICommandList.hpp"
 #include "RHIDebugScope.hpp"
@@ -134,6 +135,9 @@ namespace Crowy
                 .uiHasKeyboard = gate.keyboard
             };
         }
+        void SetWindowTitle(StrView title) {
+            SDL_SetWindowTitle(window.Handle(), Str(title).c_str());
+        }
         void PushInput(const InputEvent& input) {
             CROWY_ASSERT(portInput, "pushed input outside a --port-input run");
             pushedInput.push_back(input);
@@ -144,6 +148,7 @@ namespace Crowy
         void RunLoop(MainLoop&);
         bool ProcessEvents(MainLoop&);
         bool PumpHeld(MainLoop&);
+        bool RefusesQuit(MainLoop&) const;
         void HandleWindowEvent(MainLoop&, const SDL_WindowEvent&);
         void ForwardInput(const SDL_Event&);
         void DeliverPushedInput();
@@ -339,6 +344,8 @@ namespace Crowy
                 ImGui_ImplSDL3_ProcessEvent(&event);
 
             if(SDL_EVENT_QUIT == event.type) [[unlikely]] {
+                if(RefusesQuit(mainLoop))
+                    continue;
                 keepRunning = false;
                 break;
             }
@@ -359,6 +366,15 @@ namespace Crowy
         return keepRunning;
     }
 
+    bool OS::Impl::RefusesQuit(MainLoop& mainLoop) const {
+        const auto why = mainLoop.QuitRefusal();
+        if(why.empty())
+            return false;
+
+        LOG_WARN("the window cannot close: {}", why);
+        return true;
+    }
+
     bool OS::Impl::PumpHeld(MainLoop& mainLoop) {
         // no frame's pool is open between frames, and a resize allocates
         const auto scope = device.CreateFrameScope();
@@ -370,8 +386,11 @@ namespace Crowy
         SDL_Event event;
         for(bool have = SDL_WaitEventTimeout(&event, HELD_WAIT_MS); have;
             have = SDL_PollEvent(&event)) {
-            if(SDL_EVENT_QUIT == event.type) [[unlikely]]
+            if(SDL_EVENT_QUIT == event.type) [[unlikely]] {
+                if(RefusesQuit(mainLoop))
+                    continue;
                 return false;
+            }
 
             // so a key let go during the hold is not held after it; the next
             // frame's NewFrame drops the edges and the motion
@@ -497,6 +516,10 @@ namespace Crowy
 
     InputStatus OS::ReadInput() const noexcept {
         return impl->ReadInput();
+    }
+
+    void OS::SetWindowTitle(StrView title) {
+        impl->SetWindowTitle(title);
     }
 
     void OS::PushInput(const InputEvent& input) {
