@@ -140,7 +140,9 @@ try {
     $process = Start-App
     Wait-Frames 3
 
-    # 1. the viewport is the window
+    # 1. the viewport is the window, in Explore: the Editor starts in Panel
+    $null = Invoke-Port set_mode @{ mode = "Explore" }
+    Wait-Frames 5
     $view = Get-PortProperty view
     Assert-That (($view.visible -eq $true) -and ($view.tab -eq "Scene") -and ($view.playing -eq $false)) "the Scene tab shows after launch"
     Assert-That (($view.x -eq 0) -and ($view.y -eq 0) -and ($view.width -eq 1280) -and ($view.height -eq 720)) "the viewport fills the 1280x720 window"

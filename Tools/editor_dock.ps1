@@ -1,8 +1,10 @@
 # The Editor's dock over the command port, blind: a scripted run (--port-input,
-# held) opens Backlot with the dock on and checks where the viewport sits in
-# the window, then turns the dock off and checks that the viewport is the whole
-# window. The captures of the window and of SceneView stay in the out-dir to be
-# looked at; the Inspector's selection is only seen there.
+# held) opens Backlot and takes Panel mode, which shows the dock, and checks
+# where the viewport sits in the window, then takes Explore, which hides it,
+# and checks that the viewport is the whole window. The Editor starts in
+# Panel, so the run begins by taking Explore. The captures of the window and of
+# SceneView stay in the out-dir to be looked at; the Inspector's selection is
+# only seen there.
 #
 # usage: Tools/editor_dock.ps1 [-Out captures\editor-dock] [-Exe build\bin\Debug\Editor.exe] [-Port 27570] [-Scene Content\Backlot\Backlot.json]
 #
@@ -112,12 +114,14 @@ try {
     $process = Start-App
     Step-Frames 3
 
-    # 1. the dock starts off: the viewport is the window
+    # 1. Explore hides the dock: the viewport is the window
+    $null = Invoke-Port set_mode @{ mode = "Explore" }
+    Step-Frames 5
     $view = Get-PortProperty view
     Assert-That (Test-FillsWindow $view) "before the dock the viewport fills the ${width}x$height window"
 
     # 2. the dock on: the viewport is a window among the panels
-    Set-PortProperty debug showPanel $true
+    $null = Invoke-Port set_mode @{ mode = "Panel" }
     Step-Frames 5
     $view = Get-PortProperty view
     Assert-That (Test-Docked $view) "the docked viewport is visible, inside the window and smaller than it ($($view.x), $($view.y), $($view.width)x$($view.height))"
@@ -145,13 +149,13 @@ try {
     Assert-That ((Test-Path $dock) -and (Test-Path $dockView)) "dock.bmp and dock-view.bmp are in $Out"
 
     # 3. the dock off: the window again
-    Set-PortProperty debug showPanel $false
+    $null = Invoke-Port set_mode @{ mode = "Explore" }
     Step-Frames 5
     $view = Get-PortProperty view
     Assert-That (Test-FillsWindow $view) "with the dock off the viewport fills the window"
 
     # 4. and on again: the layout comes back
-    Set-PortProperty debug showPanel $true
+    $null = Invoke-Port set_mode @{ mode = "Panel" }
     Step-Frames 5
     Assert-That (Test-Docked (Get-PortProperty view)) "the docked viewport is back after the dock was off"
 

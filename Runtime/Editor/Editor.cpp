@@ -15,6 +15,7 @@
 #include "ConsolePanel.hpp"
 #include "DOM.hpp"
 #include "DockLayout.hpp"
+#include "EditorModes.hpp"
 #include "FrameHost.hpp"
 #include "GameSession.hpp"
 #include "HierarchyPanel.hpp"
@@ -22,6 +23,8 @@
 #include "Log.hpp"
 #include "Main.hpp"
 #include "MainMenuBar.hpp"
+#include "ModeHandlers.hpp"
+#include "ModeOverlay.hpp"
 #include "PathUtil.hpp"
 #include "PortStatusChip.hpp"
 #include "ProjectPanel.hpp"
@@ -61,10 +64,11 @@ namespace Crowy
         bool clear = false;
     };
 
-    // the `view` target: the center view's tab and where its image is, in
-    // window points
+    // the `view` target: the center view's tab, the mode and where its image
+    // is, in window points
     struct ViewReport {
         ViewTab tab = ViewTab::Scene;
+        EditorMode mode = EditorMode::Panel;
         bool playing = false;
         f32 x = 0.0f;
         f32 y = 0.0f;
@@ -88,11 +92,11 @@ namespace Crowy
         static constexpr bool OpensScene = true;
 
     private:
-        static constexpr auto PanelToggleKey = KeyCode::P;
-        static constexpr auto StatsToggleKey = KeyCode::I;
         static constexpr CStr IniFile = "Editor.imgui.ini";
         static constexpr CStr PlayLock =
             "Play is running: stop it before changing the scene";
+        static constexpr CStr ModalRefusal =
+            "a dialog is open: answer it first, it holds Panel";
 
         // what points into the document's session, taken down and put up
         // around a swap
@@ -107,6 +111,7 @@ namespace Crowy
             void Unbind() override {
                 editor.panel = Column({});
                 editor.hierarchyPanel.Reset();
+                editor.modeOverlay.Forget();
                 static_cast<ViewCamera&>(editor.Camera()).Show(nullptr);
                 editor.sceneView.reset();
             }
@@ -171,6 +176,11 @@ namespace Crowy
         InspectorPanel inspectorPanel;
         ViewportPanel viewportPanel;
         MainMenuBar menuBar;
+        EditorModes modes;
+        HeldKeyMask heldKeys;
+        ModeOverlay modeOverlay;
+        // what the modes changed since the input was last polled
+        Transition pending;
         SaveAsDialog saveAsDialog{[this](const std::filesystem::path& file) {
             return logged(document->SaveAs(file));
         }};
@@ -197,7 +207,6 @@ namespace Crowy
                   std::make_unique<ViewCamera>()
               ),
               console(ConsoleLog::Attach()) {
-            Debug().showPanel = false;
             Debug().sceneView = true;
         }
 
@@ -247,27 +256,72 @@ namespace Crowy
             // drained and before the frame reads or draws it
             requests->RunNext();
 
-            auto& debug = Debug();
-            if(input.IsKeyPressed(PanelToggleKey))
-                debug.showPanel = !debug.showPanel;
-            if(input.IsKeyPressed(StatsToggleKey))
-                debug.showStats = !debug.showStats;
+            // a modal needs the UI's mouse and keys, whatever mode it came in
+            if(modalUp()) {
+                note(modes.Enter(EditorMode::Panel));
+                sceneView->ReleaseHold();
+            }
+            const auto& io = ImGui::GetIO();
+            const auto keys = readReservedKeys(
+                input,
+                io.WantTextInput || ImGui::IsPopupOpen(
+                                        "",
+                                        ImGuiPopupFlags_AnyPopupId |
+                                            ImGuiPopupFlags_AnyPopupLevel
+                                    )
+            );
+            if(keys.escape)
+                escape();
+            note(modes.PollAlt(keys.altPressed, keys.altDown));
+            if(keys.save) {
+                logged(document->Save());
+                // the S of Ctrl+S is not a step back
+                armHeldKeys(input, heldKeys);
+            }
+            if(!modes.Wants().uiHasKeyboard && statsTogglePressed(input))
+                Debug().showStats = !Debug().showStats;
 
-            // the cursor hides while it turns, so a look never meets a screen
-            // edge
-            if(sceneView->PollInput(
-                   input,
-                   SceneViewID() != 0 && tab == ViewTab::Scene
-               ))
+            const auto edgesSpent = applyPending(input);
+            if(runsHandlers()) {
+                const HandlerContext context{
+                    input,
+                    *sceneView,
+                    modeOverlay,
+                    heldKeys,
+                    OS::Get()->ReadInput().relativeMouse,
+                    edgesSpent,
+                    imageHot(),
+                    sceneView->ImageHeld() && !modalUp()
+                };
+                switch(modes.Mode()) {
+                    using enum EditorMode;
+                case Explore:
+                    handleExplore(context);
+                    break;
+                case Peek:
+                    handlePeek(context);
+                    break;
+                case Panel:
+                    if(handlePanel(context))
+                        RequestRelativeMouse();
+                    break;
+                }
+            }
+            // The first Explore frame takes no click: SDL's relative mode
+            // lands after `update`, so that frame's mouse is still the UI's.
+            if(modes.Wants().relativeMouse)
                 RequestRelativeMouse();
         }
 
         void updateScene(f64 seconds) override {
+            const bool runs = runsHandlers();
             sceneView->Update(
                 seconds,
                 static_cast<ViewCamera&>(Camera()),
                 SceneViewID() != 0 && tab == ViewTab::Scene
             );
+            if(runs && modes.Mode() == EditorMode::Explore)
+                modeOverlay.Probe(seconds, *sceneView);
             if(auto* playing = requests->Playing()) {
                 // the document is frozen: no frame, no tracking
                 playing->Frame(seconds);
@@ -294,14 +348,17 @@ namespace Crowy
                 runtime.portInput || !runtime.captures.empty() ? nullptr
                                                                : IniFile;
 
-            LOG_INFO("Editor", "P toggles the panels, I the frame stats");
+            LOG_INFO(
+                "Editor",
+                "Esc goes between Panel and Explore, Alt peeks from Explore, I "
+                "toggles the frame stats"
+            );
         }
 
         std::span<const RHITextureBarrier> prepareUI(
             RHICommandList& cmdList
         ) override {
-            // the panel itself may flip it mid-frame; the frame keeps one
-            const bool docked = Debug().showPanel;
+            const bool docked = modes.Wants().panels;
             if(docked)
                 menuBar.Draw(menuActions());
             submitDockSpace(docked);
@@ -329,8 +386,17 @@ namespace Crowy
             if(docked)
                 drawPanels();
 
-            if(sceneView->UpdateOverlay())
+            if(sceneView->UpdateOverlay({.gizmo = modes.Wants().gizmo}))
                 panelDirty = true;
+            modeOverlay
+                .DrawOnImage(*sceneView, session().GetWorld(), modes.Mode());
+            if(viewport) {
+                drawModeLabel(
+                    *viewport,
+                    modes.Mode(),
+                    requests->Playing() != nullptr
+                );
+            }
 
             // the port, the keys or the panel itself may have moved it
             const auto& debug = Debug();
@@ -350,6 +416,16 @@ namespace Crowy
             saveAsDialog.Draw();
             unsavedPrompt.Draw(saveAsDialog.IsOpen());
 
+            // the UI's wish for the frame after: the mode decides who holds
+            // the mouse and the keys
+            const auto capture = captureOf(
+                modes.Wants(),
+                imageHot(),
+                sceneView->ImageHeld() && !modalUp()
+            );
+            ImGui::SetNextFrameWantCaptureMouse(capture.mouse);
+            ImGui::SetNextFrameWantCaptureKeyboard(capture.keyboard);
+
             uiRenderer->Prepare(cmdList);
 
             return uiRenderer->TextureAcquires();
@@ -360,6 +436,55 @@ namespace Crowy
         }
 
         WorldSession& session() { return document->Session(); }
+
+        bool modalUp() const {
+            return saveAsDialog.IsOpen() || unsavedPrompt.Asking();
+        }
+
+        // the image shows the document, so the mode's handlers have a view to
+        // act on; the Game tab shows the Play session
+        bool runsHandlers() const {
+            return SceneViewID() != 0 && tab == ViewTab::Scene;
+        }
+
+        // a modal holds the mouse even where a press on the image is held
+        bool imageHot() const { return sceneView->ImageHot() && !modalUp(); }
+
+        void note(const Transition& transition) {
+            pending.changed |= transition.changed;
+            pending.releaseHold |= transition.releaseHold;
+            pending.consumeEdge |= transition.consumeEdge;
+        }
+
+        // what a change of mode asks of the frame; whether the frame's edges
+        // are spent
+        bool applyPending(const InputProvider& input) {
+            const auto transition = std::exchange(pending, Transition{});
+            if(transition.releaseHold)
+                sceneView->ReleaseHold();
+            if(transition.changed) {
+                armHeldKeys(input, heldKeys);
+                modeOverlay.Forget();
+                sceneView->HaltCamera();
+            }
+
+            return transition.consumeEdge;
+        }
+
+        // Esc, from the key and from the verb alike
+        EscapeAction escape() {
+            auto& editor = sceneView->Editor();
+            const auto result = modes.Escape(
+                editor.Held() != GizmoHandle::None,
+                editor.Selection().has_value()
+            );
+            if(result.action == EscapeAction::CancelHandle ||
+               result.action == EscapeAction::ClearSelection)
+                sceneView->Escape();
+            note(result.transition);
+
+            return result.action;
+        }
 
         void show(WorldSession& next) {
             drawn = &next;
@@ -502,6 +627,7 @@ namespace Crowy
         void refreshView() {
             viewReport = ViewReport{
                 .tab = tab,
+                .mode = modes.Mode(),
                 .playing = requests->Playing() != nullptr,
                 .x = viewport ? viewport->origin.x : 0.0f,
                 .y = viewport ? viewport->origin.y : 0.0f,
@@ -576,8 +702,8 @@ namespace Crowy
                     },
                     []() -> void* {
                         throw std::runtime_error(
-                            "view is read-only: set_tab, play and stop change "
-                            "it"
+                            "view is read-only: set_tab, set_mode, play and "
+                            "stop change it"
                         );
                     },
                     *getDesc<ViewReport>()
@@ -673,6 +799,49 @@ namespace Crowy
                     reply.Ok(std::move(result));
                 }
             );
+            // the frame's input polling does what the change asks of it
+            port.RegisterVerb(
+                "set_mode",
+                {"mode"},
+                [this](const DOM::Value& args, Reply reply) {
+                    const auto name = args.get<Str>("mode");
+                    const auto next =
+                        name ? enumFromName<EditorMode>(*name) : std::nullopt;
+                    if(!next) {
+                        reply.Error("\"mode\" is Explore, Peek or Panel");
+
+                        return;
+                    }
+                    if(*next != EditorMode::Panel && modalUp()) {
+                        reply.Error(ModalRefusal);
+
+                        return;
+                    }
+                    note(modes.Enter(*next));
+                    DOM::Table result;
+                    result.emplace("mode", DOM::Value(Str(enumName(*next))));
+                    reply.Ok(std::move(result));
+                }
+            );
+            port.RegisterVerb(
+                "escape",
+                {},
+                [this](const DOM::Value&, Reply reply) {
+                    if(modalUp()) {
+                        reply.Error(ModalRefusal);
+
+                        return;
+                    }
+                    const auto action = escape();
+                    DOM::Table result;
+                    result.emplace("action", DOM::Value(Str(enumName(action))));
+                    result.emplace(
+                        "mode",
+                        DOM::Value(Str(enumName(modes.Mode())))
+                    );
+                    reply.Ok(std::move(result));
+                }
+            );
             port.RegisterVerb(
                 "save_scene",
                 {},
@@ -755,6 +924,7 @@ namespace Crowy
 
     CROWY_STRUCT(ViewReport)
         .AddProperty("tab", &ViewReport::tab)
+        .AddProperty("mode", &ViewReport::mode)
         .AddProperty("playing", &ViewReport::playing)
         .AddProperty("x", &ViewReport::x)
         .AddProperty("y", &ViewReport::y)

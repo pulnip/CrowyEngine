@@ -133,7 +133,9 @@ trap 'app_kill' EXIT
 port_wait 120 || exit 1
 frames_pass 3
 
-# 1. the viewport is the window
+# 1. the viewport is the window, in Explore: the Editor starts in Panel
+port_rpc set_mode '{"mode":"Explore"}' >/dev/null || fail "set_mode Explore answered"
+frames_pass 5
 [ "$(port_get view visible)" = true ] || fail "view.visible is true after launch"
 [ "$(port_get view tab)" = '"Scene"' ] || fail "view.tab is Scene after launch"
 [ "$(port_get view playing)" = false ] || fail "view.playing is false after launch"

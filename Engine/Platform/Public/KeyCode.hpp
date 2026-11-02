@@ -56,6 +56,8 @@ namespace Crowy
         F12,
         Ctrl,
         Alt,
+        // the Command key on macOS, the Windows key elsewhere
+        Gui,
         Shift,
         Tab,
         Space,
@@ -124,6 +126,7 @@ namespace Crowy
         CROWY_ENUM_VALUE(F12)
         CROWY_ENUM_VALUE(Ctrl)
         CROWY_ENUM_VALUE(Alt)
+        CROWY_ENUM_VALUE(Gui)
         CROWY_ENUM_VALUE(Shift)
         CROWY_ENUM_VALUE(Tab)
         CROWY_ENUM_VALUE(Space)

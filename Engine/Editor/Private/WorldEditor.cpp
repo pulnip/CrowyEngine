@@ -118,6 +118,24 @@ namespace Crowy
         Sync();
     }
 
+    std::optional<ActorId> WorldEditor::ActorAt(Vec2 point) const {
+        if(!inView(point))
+            return std::nullopt;
+        if(const auto marked = markerAt(point))
+            return marked;
+
+        const auto ray = rayThroughPixel(camera, point, *viewport);
+        if(!ray)
+            return std::nullopt;
+
+        const auto hit =
+            pickScene(scene, *ray, [this](PrimitiveHandle primitive) {
+                return meshesOf(primitive);
+            });
+
+        return hit ? primitives.ActorOf(hit->primitive) : std::nullopt;
+    }
+
     bool WorldEditor::Grab(Vec2 point) {
         state.grab = point;
         Sync();
@@ -334,21 +352,7 @@ namespace Crowy
             Report(std::format("{}, {} is outside the view", point.x, point.y));
             return;
         }
-        if(const auto marked = markerAt(point)) {
-            select(marked);
-            return;
-        }
-
-        std::optional<ActorId> actor;
-        if(const auto ray = rayThroughPixel(camera, point, *viewport)) {
-            const auto hit =
-                pickScene(scene, *ray, [this](PrimitiveHandle primitive) {
-                    return meshesOf(primitive);
-                });
-            if(hit)
-                actor = primitives.ActorOf(hit->primitive);
-        }
-        select(actor);
+        select(ActorAt(point));
     }
 
     void WorldEditor::applyGrab() {

@@ -11,6 +11,7 @@ namespace Crowy
     private:
         std::bitset<NUM_KEY> pressedState;
         std::bitset<NUM_KEY> releasedState;
+        std::bitset<NUM_KEY> ungatedPressedState;
 
         struct MouseState {
             Vec2 pos;
@@ -39,6 +40,18 @@ namespace Crowy
             return releasedState.test(ordKey);
         }
 
+        // The reads of a key the UI may be holding back: held, and a press
+        // this frame, whatever the UI took. A provider with no gate has no
+        // difference to show.
+        virtual bool IsKeyDownUngated(KeyCode keyCode) const noexcept {
+            return IsKeyDown(keyCode);
+        }
+        bool IsKeyPressedUngated(KeyCode keyCode) const noexcept {
+            auto ordKey = static_cast<usize>(keyCode);
+
+            return ungatedPressedState.test(ordKey);
+        }
+
         virtual bool IsKeyDown(MouseButton) const noexcept = 0;
 
         bool IsKeyPressed(MouseButton button) const noexcept {
@@ -60,6 +73,7 @@ namespace Crowy
         void ConsumeEdge() noexcept {
             pressedState.reset();
             releasedState.reset();
+            ungatedPressedState.reset();
 
             mouse.pressedState.reset();
             mouse.releasedState.reset();
@@ -70,6 +84,13 @@ namespace Crowy
             auto ordKey = static_cast<usize>(keyCode);
 
             pressedState.set(ordKey);
+            ungatedPressedState.set(ordKey);
+        }
+        // a press the UI took: only the ungated read sees it
+        void PressKeyBehindGate(KeyCode keyCode) noexcept {
+            auto ordKey = static_cast<usize>(keyCode);
+
+            ungatedPressedState.set(ordKey);
         }
         void ReleaseKey(KeyCode keyCode) noexcept {
             auto ordKey = static_cast<usize>(keyCode);

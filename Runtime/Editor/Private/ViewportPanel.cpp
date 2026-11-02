@@ -43,8 +43,8 @@ namespace Crowy
             return hooks.drawImage(std::nullopt);
 
         const auto* main = ImGui::GetMainViewport();
-        ImGui::SetNextWindowPos(main->WorkPos);
-        ImGui::SetNextWindowSize(main->WorkSize);
+        ImGui::SetNextWindowPos(main->Pos);
+        ImGui::SetNextWindowSize(main->Size);
         ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
         ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
         constexpr auto Flags =

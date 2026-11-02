@@ -110,6 +110,8 @@ namespace Crowy
         void Update(std::optional<Vec2> viewSize);
         void Select(std::optional<ActorId> actor);
         void PickAt(Vec2 point);
+        // what PickAt would select at a viewport point, with no selecting
+        std::optional<ActorId> ActorAt(Vec2 point) const;
         // whether a handle took the press
         bool Grab(Vec2 point);
         void DragTo(Vec2 point, bool snap);

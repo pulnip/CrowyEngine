@@ -131,6 +131,11 @@ trap 'app_stop' EXIT
 port_wait 120 || exit 1
 [ "$(port_rpc ping '{}' | port_field app)" = "\"$APP\"" ] || fail "port $PORT answers for $APP"
 step_frames 3
+# the Editor starts in Panel; the clicks below are on a full-window viewport
+if [ "$APP" = Editor ]; then
+    port_rpc set_mode '{"mode":"Explore"}' >/dev/null || fail "set_mode Explore answered"
+    step_frames 5
+fi
 
 # 1. a click on the sphere
 port_set editor pickAt "$SPHERE_POINT"
@@ -195,15 +200,36 @@ if [ "$APP" = Editor ]; then
     (
         CROWY_COMMAND_PORT=0 CROWY_WINDOW_DISPLAY=1 "$GAME" "$SCENE_FILE" --capture-frame 60 "$OUT/game.bmp" --exit-after-frame 60
     ) >/dev/null 2>&1 || fail "the Game captured frame 60"
+    # held, to take Explore (the Game's picture) before the frame is captured
     (
         CROWY_DEBUG='{"sceneView":false,"showPanel":false}'
         export CROWY_DEBUG
-        CROWY_COMMAND_PORT=0 CROWY_WINDOW_DISPLAY=1 "$EXE" "$SCENE_FILE" --capture-frame 60 "$OUT/fresh.bmp" --exit-after-frame 60
-    ) >/dev/null 2>&1 || fail "the fresh run captured frame 60"
+        CROWY_COMMAND_PORT="$PORT" CROWY_WINDOW_DISPLAY=1 exec "$EXE" "$SCENE_FILE" --hold --capture-frame 60 "$OUT/fresh.bmp" --exit-after-frame 60
+    ) >/dev/null 2>&1 &
+    APP_PID=$!
+    trap 'app_stop' EXIT
+    port_wait 120 || fail "the fresh run answers"
+    step_frames 3
+    port_rpc set_mode '{"mode":"Explore"}' >/dev/null || fail "the fresh run took Explore"
+    step_frames 5
+    port_rpc run '{}' >/dev/null || fail "the fresh run let go"
+    WAITED=0
+    while kill -0 "$APP_PID" 2>/dev/null; do
+        if [ "$WAITED" -ge 300 ]; then
+            kill -KILL "$APP_PID" 2>/dev/null
+            fail "the fresh run captured frame 60"
+        fi
+        WAITED=$((WAITED + 1))
+        sleep 0.1
+    done
+    wait "$APP_PID" || fail "the fresh run captured frame 60"
+    trap - EXIT
     "$TOOL" --convert "$OUT/game.bmp" "$OUT/game.png" >/dev/null || fail "the Game's picture converted"
     "$TOOL" --convert "$OUT/fresh.bmp" "$OUT/fresh.png" >/dev/null || fail "the fresh picture converted"
-    "$TOOL" "$OUT/fresh.png" "$OUT/game.png" --tolerance 0 >/dev/null || fail "the fresh run draws the Game's picture"
-    ok "a fresh run draws the Game's picture at tolerance 0"
+    # the port's status chip is the one thing the Game does not draw: it covers
+    # x 1213..1269, y 676..709 of the 1280x720 capture
+    "$TOOL" "$OUT/fresh.png" "$OUT/game.png" --tolerance 0 --ignore 1200,660,80,60 >/dev/null || fail "the fresh run draws the Game's picture"
+    ok "a fresh run draws the Game's picture at tolerance 0 but for the port's chip"
 else
     (
         unset CROWY_DEBUG

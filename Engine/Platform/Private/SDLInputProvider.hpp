@@ -32,6 +32,7 @@ namespace Crowy
         ~SDLInputProvider();
 
         bool IsKeyDown(KeyCode) const noexcept override;
+        bool IsKeyDownUngated(KeyCode) const noexcept override;
 
         bool IsKeyDown(MouseButton) const noexcept override;
 

@@ -1,9 +1,35 @@
+#include <bitset>
+
 #include <gtest/gtest.h>
 
 #include "EditorCamera.hpp"
+#include "InputProvider.hpp"
 #include "LinearAlgebra.hpp"
 
 using namespace Crowy;
+
+namespace
+{
+    class HeldInput final: public InputProvider {
+    private:
+        std::bitset<NUM_KEY> keys;
+        bool rightButton = false;
+
+    public:
+        bool IsKeyDown(KeyCode key) const noexcept override {
+            return keys.test(static_cast<usize>(key));
+        }
+        bool IsKeyDown(MouseButton button) const noexcept override {
+            return rightButton && button == MouseButton::RButton;
+        }
+
+        void Hold(KeyCode key) { keys.set(static_cast<usize>(key)); }
+        void HoldRightButton() { rightButton = true; }
+        void MoveMouse(Vec2 by) { SetMouseMotion(GetMousePos() + by, by); }
+    };
+
+    const EditorCut Level{.name = "level"};
+}
 
 TEST(EditorCut, ALookTurnedFromACameraSnapshotComesBackAsTheSameCut) {
     const EditorCut yawed{
@@ -32,4 +58,40 @@ TEST(EditorCut, ALookTurnedFromACameraSnapshotComesBackAsTheSameCut) {
     EXPECT_EQ(cut.lens.fovY, yawed.lens.fovY);
     EXPECT_EQ(cut.lens.nearZ, yawed.lens.nearZ);
     EXPECT_EQ(cut.lens.farZ, yawed.lens.farZ);
+}
+
+TEST(EditorCamera, ALookNeedsRightButtonHeldUnlessTheCallerSetsNoButton) {
+    HeldInput motion;
+    motion.MoveMouse({100.0f, 0.0f});
+    EditorCamera byDefault{Level};
+    EditorCamera buttonless{Level};
+    buttonless.SetLookButton(std::nullopt);
+
+    byDefault.PollInput(motion);
+    buttonless.PollInput(motion);
+
+    EXPECT_EQ(byDefault.yaw, 0.0f);
+    EXPECT_NEAR(buttonless.yaw, 100.0f * buttonless.lookSensitivity, 1e-6f);
+
+    motion.HoldRightButton();
+    byDefault.PollInput(motion);
+    EXPECT_NEAR(byDefault.yaw, 100.0f * byDefault.lookSensitivity, 1e-6f);
+}
+
+TEST(EditorCamera, AnIgnoredKeyDoesNotFlyTheCamera) {
+    HeldInput held;
+    held.Hold(KeyCode::W);
+    EditorCamera camera{Level};
+    std::bitset<NUM_KEY> ignored;
+    ignored.set(static_cast<usize>(KeyCode::W));
+    camera.SetIgnoredKeys(ignored);
+
+    camera.PollInput(held);
+    camera.Update(1.0);
+    EXPECT_EQ(camera.position, zeros());
+
+    camera.SetIgnoredKeys({});
+    camera.PollInput(held);
+    camera.Update(1.0);
+    EXPECT_GT(camera.position.z, 0.0f);
 }

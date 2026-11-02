@@ -6,8 +6,14 @@ struct ImDrawList;
 
 namespace Crowy
 {
+    // what of the overlay is drawn
+    struct OverlayShow {
+        bool gizmo = true;
+    };
+
     // what the editor shows over a view whose top-left is `origin` in window
-    // points: a marker for each actor with no mesh, the selection, the gizmo.
+    // points: an icon for each actor with no mesh (a camera, a light or an
+    // empty actor), the selection, the gizmo.
     // `draw` is the view's own window list, so windows above it cover it.
     void drawWorldEditorOverlay(
         const WorldEditor& editor,
@@ -16,6 +22,7 @@ namespace Crowy
         const EditorCamera& camera,
         ImDrawList& draw,
         Vec2 origin,
-        Vec2 size
+        Vec2 size,
+        OverlayShow show = {}
     );
 }

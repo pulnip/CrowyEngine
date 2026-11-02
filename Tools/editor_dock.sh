@@ -1,9 +1,11 @@
 #!/bin/sh
 # The Editor's dock over the command port, blind: a scripted run (--port-input,
-# held) opens Backlot with the dock on and checks where the viewport sits in
-# the window, then turns the dock off and checks that the viewport is the whole
-# window. The captures of the window and of SceneView stay in the out-dir to be
-# looked at; the Inspector's selection is only seen there.
+# held) opens Backlot and takes Panel mode, which shows the dock, and checks
+# where the viewport sits in the window, then takes Explore, which hides it,
+# and checks that the viewport is the whole window. The Editor starts in
+# Panel, so the run begins by taking Explore. The captures of the window and of
+# SceneView stay in the out-dir to be looked at; the Inspector's selection is
+# only seen there.
 #
 # usage: Tools/editor_dock.sh [out-dir] [exe] [port] [scene]
 #
@@ -106,14 +108,16 @@ trap 'app_kill' EXIT
 port_wait 120 || exit 1
 step_frames 3
 
-# 1. the dock starts off: the viewport is the window
+# 1. Explore hides the dock: the viewport is the window
+port_rpc set_mode '{"mode":"Explore"}' >/dev/null || fail "set_mode Explore answered"
+step_frames 5
 VIEW=$(port_get view)
 printf '%s' "$VIEW" | json_is "v['visible'] and v['x'] == 0 and v['y'] == 0 and v['width'] == $WIDTH and v['height'] == $HEIGHT" ||
     fail "the viewport is the whole ${WIDTH}x$HEIGHT window before the dock (got $VIEW)"
 ok "before the dock the viewport fills the window: $VIEW"
 
 # 2. the dock on: the viewport is a window among the panels
-port_set debug showPanel true
+port_rpc set_mode '{"mode":"Panel"}' >/dev/null
 step_frames 5
 VIEW=$(port_get view)
 printf '%s' "$VIEW" | json_is "v['visible'] and v['x'] >= 0 and v['y'] >= 0 and v['width'] > 1 and v['height'] > 1 and v['x'] + v['width'] <= $WIDTH and v['y'] + v['height'] <= $HEIGHT and v['width'] < $WIDTH and v['height'] < $HEIGHT" ||
@@ -144,7 +148,7 @@ png "$OUT/dock-view.bmp"
 ok "dock.bmp and dock-view.bmp are in $OUT, $ACTOR selected"
 
 # 3. the dock off: the window again
-port_set debug showPanel false
+port_rpc set_mode '{"mode":"Explore"}' >/dev/null
 step_frames 5
 VIEW=$(port_get view)
 printf '%s' "$VIEW" | json_is "v['visible'] and v['x'] == 0 and v['y'] == 0 and v['width'] == $WIDTH and v['height'] == $HEIGHT" ||
@@ -152,7 +156,7 @@ printf '%s' "$VIEW" | json_is "v['visible'] and v['x'] == 0 and v['y'] == 0 and 
 ok "with the dock off the viewport fills the window: $VIEW"
 
 # 4. and on again: the layout comes back
-port_set debug showPanel true
+port_rpc set_mode '{"mode":"Panel"}' >/dev/null
 step_frames 5
 printf '%s' "$(port_get view)" | json_is "v['width'] < $WIDTH and v['height'] < $HEIGHT" ||
     fail "the docked viewport is back after the dock was off"

@@ -120,6 +120,9 @@ pass that must be neutral), capture the affected samples and compare them
 with their baseline, or with captures from before the change:
 `ImageCompareCheck <a> <b> --tolerance 0`, into `captures/` (git-ignored).
 This is a manual step for that claim, not part of every run.
+`--ignore x,y,w,h` (pixels, repeatable) leaves a rectangle out of both
+pictures, for the one corner a host draws and the baseline does not, as
+`Tools/playground_edit` does for the Editor's port chip.
 
 ## The stage
 
@@ -158,11 +161,30 @@ drawing two pictures in alternation. Run it by hand when Play, the tabs, the
 viewport or `SceneViewEditor::DrawImage` change.
 
 `Tools/editor_dock.ps1` (and `.sh`) runs the `Editor` on Backlot with
-`--port-input --hold`, turns `debug.showPanel` on, checks that the `view` rect
-sits inside the window and is smaller than it, captures the back buffer and
-`SceneView` into the out-dir (the Inspector is only checked by eye), and turns
-it off again to check that the viewport is the whole window. Run it by hand
-when the dock, a panel or `UIRenderer` change.
+`--port-input --hold`, takes Explore to check that the viewport is the whole
+window (the Editor starts in Panel), takes Panel, checks that the `view` rect
+sits inside the window and is smaller than it, and captures the back buffer
+and `SceneView` into the out-dir (the Inspector is only checked by eye). Run
+it by hand when the dock, a panel or `UIRenderer` change.
+
+`Tools/editor_modes.ps1` (and `.sh`, with a scene and the name of a mesh actor
+as its fourth and fifth arguments: Playground's `metal-2-sphere` by default)
+runs the `Editor` held with `--port-input`, starts in Panel and takes each
+mode by `set_mode` and by the keys: `read_input` reports the mouse and
+keyboard the mode wants. In Panel the image takes the mouse like a Scene
+View: a click picks at the cursor, a handle grabs, drags past the image's edge
+and lets go with the button, Esc cancels it, a click over a panel is the UI's,
+the Game tab picks nothing, and the camera turns and flies only while the
+right button is held (the press that starts the look picks nothing, Alt in it
+does not peek). A motion turns and W flies the camera in Explore, a click
+picks at the crosshair in Explore and at the cursor in Peek, Esc and the
+`escape` verb cancel a held handle, open Panel keeping the selection, then
+clear it and close Panel, Alt peeks and lets go, Ctrl+S and Cmd+S
+(`push_input`'s `Gui`) save without flying the camera, and a key held across a
+change flies nothing until it is let go. The back buffer in each mode stays in
+the out-dir to be looked at: the crosshair's name tag, the Peek card, the dock
+with a click's pick. Run it by hand when the modes, the reserved keys or
+`SceneViewEditor`'s input calls change.
 
 ## The input
 

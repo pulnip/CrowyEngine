@@ -76,40 +76,67 @@ namespace Crowy
     }
 
     bool SceneViewEditor::PollInput(const InputProvider& input, bool viewRuns) {
-        if(input.IsKeyPressed(KeyCode::Escape)) {
-            if(editor.Held() != GizmoHandle::None)
-                editor.Cancel();
-            else
-                editor.Select(std::nullopt);
-        }
-        // a press ImGui wanted never arrives here; a look is not a press. A
-        // press on a handle takes it, elsewhere it picks
-        if(image) {
-            const auto point = input.GetMousePos() - image->origin;
-            if(input.IsKeyPressed(MouseButton::LButton) &&
-               !input.IsKeyDown(MouseButton::RButton)) {
-                mouseHolds = editor.Grab(point);
-                if(!mouseHolds)
-                    editor.PickAt(point);
-            }
-            else if(mouseHolds && editor.Held() == GizmoHandle::None) {
-                // the port or Esc let go already
-                mouseHolds = false;
-            }
-            else if(mouseHolds && input.IsKeyDown(MouseButton::LButton)) {
-                editor.DragTo(point, input.IsKeyDown(KeyCode::Ctrl));
-            }
-            else if(mouseHolds) {
-                editor.Release();
-                mouseHolds = false;
-            }
-        }
+        if(input.IsKeyPressed(KeyCode::Escape))
+            Escape();
+        // a press ImGui wanted never arrives here; a look is not a press
+        if(image)
+            PollMouse(input, input.GetMousePos() - image->origin, true);
 
         if(!viewRuns)
             return false;
 
-        camera.PollInput(input);
+        PollCamera(input);
         return input.IsKeyDown(MouseButton::RButton);
+    }
+
+    void SceneViewEditor::Escape() {
+        if(editor.Held() != GizmoHandle::None)
+            editor.Cancel();
+        else
+            editor.Select(std::nullopt);
+    }
+
+    void SceneViewEditor::PollMouse(
+        const InputProvider& input,
+        Vec2 point,
+        bool grabs
+    ) {
+        if(!image)
+            return;
+
+        // a press on a handle takes it, elsewhere it picks
+        if(input.IsKeyPressed(MouseButton::LButton) &&
+           !input.IsKeyDown(MouseButton::RButton)) {
+            mouseHolds = grabs && editor.Grab(point);
+            if(!mouseHolds)
+                editor.PickAt(point);
+        }
+        else if(mouseHolds && editor.Held() == GizmoHandle::None) {
+            // the port or Esc let go already
+            mouseHolds = false;
+        }
+        else if(mouseHolds && input.IsKeyDown(MouseButton::LButton)) {
+            editor.DragTo(point, input.IsKeyDown(KeyCode::Ctrl));
+        }
+        else if(mouseHolds) {
+            ReleaseHold();
+        }
+    }
+
+    void SceneViewEditor::ReleaseHold() {
+        if(!mouseHolds)
+            return;
+
+        editor.Release();
+        mouseHolds = false;
+    }
+
+    void SceneViewEditor::PollCamera(const InputProvider& input) {
+        camera.PollInput(input);
+    }
+
+    void SceneViewEditor::PollCameraKeys(const InputProvider& input) {
+        camera.PollKeys(input);
     }
 
     void SceneViewEditor::Update(f64 seconds, ViewCamera& view, bool viewRuns) {
@@ -124,6 +151,8 @@ namespace Crowy
         bool interactive
     ) {
         image.reset();
+        imageHovered = false;
+        imageHeld = false;
         // a zero side is a collapsed window
         if(sceneView == 0 || size.x <= 0.0f || size.y <= 0.0f)
             return std::nullopt;
@@ -132,6 +161,8 @@ namespace Crowy
             interactive ? drawSceneView(sceneView, ImVec2(size.x, size.y))
                         : drawPlainImage(sceneView, ImVec2(size.x, size.y));
         if(interactive) {
+            imageHovered = ImGui::IsItemHovered();
+            imageHeld = ImGui::IsItemActive();
             image = drawn;
             imageDraw = ImGui::GetWindowDrawList();
         }
@@ -141,6 +172,8 @@ namespace Crowy
 
     std::optional<Size2D> SceneViewEditor::DrawWindow(u64 sceneView) {
         image.reset();
+        imageHovered = false;
+        imageHeld = false;
         if(sceneView == 0)
             return std::nullopt;
 
@@ -166,7 +199,7 @@ namespace Crowy
         return content;
     }
 
-    bool SceneViewEditor::UpdateOverlay() {
+    bool SceneViewEditor::UpdateOverlay(OverlayShow show) {
         editor.Update(image ? std::optional(image->size) : std::nullopt);
         const auto changed =
             editor.TakeInspectorDirty() | editor.TakeSelectionChanged();
@@ -179,7 +212,8 @@ namespace Crowy
                 camera,
                 *imageDraw,
                 image->origin,
-                image->size
+                image->size,
+                show
             );
         }
 
