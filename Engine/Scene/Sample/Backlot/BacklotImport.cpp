@@ -251,10 +251,7 @@ namespace Crowy
                 addCopies();
                 world.Frame(0.0);
 
-                result.texts.emplace(
-                    BacklotSceneFile,
-                    emitJson(saveScene(world), JsonStyle::Pretty) + "\n"
-                );
+                result.texts.emplace(BacklotSceneFile, saveSceneText(world));
                 result.report = reportOf();
 
                 return std::move(result);

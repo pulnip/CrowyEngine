@@ -2,7 +2,6 @@
 
 #include <algorithm>
 #include <format>
-#include <fstream>
 #include <initializer_list>
 #include <optional>
 #include <stdexcept>
@@ -16,6 +15,7 @@
 #include "ClassRegistry.hpp"
 #include "Component.hpp"
 #include "ErasedValue.hpp"
+#include "FileUtil.hpp"
 #include "JsonLoader.hpp"
 #include "PathUtil.hpp"
 #include "RangeUtil.hpp"
@@ -406,16 +406,12 @@ namespace Crowy
         }
     }
 
-    void saveSceneFile(const World& world, const std::filesystem::path& path) {
-        const auto text = emitJson(saveScene(world), JsonStyle::Pretty) + "\n";
+    Str saveSceneText(const World& world) {
+        return emitJson(saveScene(world), JsonStyle::Pretty) + "\n";
+    }
 
-        std::ofstream file(path, std::ios::binary);
-        file << text;
-        if(!file) {
-            throw std::runtime_error(
-                std::format("cannot write scene file: {}", toUTF8String(path))
-            );
-        }
+    void saveSceneFile(const World& world, const std::filesystem::path& path) {
+        replaceFileContents(path, saveSceneText(world));
     }
 
     void loadSceneFile(World& world, const std::filesystem::path& path) {

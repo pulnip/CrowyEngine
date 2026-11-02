@@ -7,11 +7,13 @@
 #include <imgui.h>
 
 #include "ClassRegistry.hpp"
+#include "ConsoleLog.hpp"
 #include "FrameHost.hpp"
 #include "Log.hpp"
 #include "Main.hpp"
 #include "PortStatusChip.hpp"
 #include "PropertyWalker.hpp"
+#include "SceneDocument.hpp"
 #include "SceneViewEditor.hpp"
 #include "StatsOverlay.hpp"
 #include "UIRenderer.hpp"
@@ -30,7 +32,8 @@ namespace Crowy
         static constexpr auto PanelToggleKey = KeyCode::P;
         static constexpr auto StatsToggleKey = KeyCode::I;
 
-        RAII<WorldSession> session;
+        std::shared_ptr<ConsoleLog> console;
+        std::optional<SceneDocument> document;
         // before the panel, whose rotation fields point into it
         std::optional<SceneViewEditor> sceneView;
         RAII<UIRenderer> uiRenderer;
@@ -53,7 +56,8 @@ namespace Crowy
                       .showsSceneView = true
                   },
                   std::make_unique<ViewCamera>()
-              ) {
+              ),
+              console(ConsoleLog::Attach()) {
             Debug().showPanel = true;
             Debug().sceneView = true;
         }
@@ -64,24 +68,26 @@ namespace Crowy
             GeometryPool& pool,
             const AssetRoots& roots
         ) override {
-            session = std::make_unique<WorldSession>(
-                std::make_unique<RenderSession>(device, pool, roots),
-                SystemRegistry::Global().WithoutGameplay()
-            );
+            document.emplace([&device, &pool, roots] {
+                return std::make_unique<WorldSession>(
+                    std::make_unique<RenderSession>(device, pool, roots),
+                    SystemRegistry::Global().WithoutGameplay()
+                );
+            });
 
-            return session->Render();
+            return session().Render();
         }
 
         void buildGeometry(GeometryPool&) override {}
 
         void extractScene(RenderScene& scene) override {
-            session->Load(*Runtime().scene);
+            document->Open(*Runtime().scene);
             showStartCamera();
 
             sceneView.emplace(
-                session->GetWorld(),
+                session().GetWorld(),
                 scene,
-                editorCutOf(session->Camera()),
+                editorCutOf(session().Camera()),
                 Port()
             );
             shownDebug = Debug();
@@ -107,7 +113,7 @@ namespace Crowy
                 static_cast<ViewCamera&>(Camera()),
                 SceneViewID() != 0
             );
-            session->Frame(seconds);
+            session().Frame(seconds);
             showStartCamera();
         }
 
@@ -177,8 +183,10 @@ namespace Crowy
             uiRenderer->Record(cmdList);
         }
 
+        WorldSession& session() { return document->Session(); }
+
         void showStartCamera() {
-            static_cast<ViewCamera&>(Camera()).Snapshot() = session->Camera();
+            static_cast<ViewCamera&>(Camera()).Snapshot() = session().Camera();
         }
 
         Widget buildPanel() {

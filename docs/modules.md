@@ -57,8 +57,19 @@ gameplay and edits it in memory through a Scene View and a panel
 (`SceneViewEditor`; it starts with both on, and `CROWY_DEBUG` overrides them).
 They are built whether or not `CROWY_ENABLE_TEST` is on, declared with
 `crowy_declare_runtime`, and have no ctest entry. A root knows `App` and
-`Session`, and `Editor` also the `Editor` module; the two do not know each
-other. A scene with no environment actor draws a black sky in both.
+`Session`, and `Editor` also the `Editor` module and `Crowy::EditorApp`; the
+two do not know each other. A scene with no environment actor draws a black
+sky in both.
+
+`Crowy::EditorApp` (`Runtime/Editor/Public`, `Private`; the one `unit` binary
+under `Runtime/`) holds the editor's CPU rules, which a window run cannot
+corner. `SceneDocument` owns the edit session, its path, the text last saved
+(the baseline) and `Dirty()`: `Load` and `LoadSaved` build a new session
+beside the current one, `Adopt` swaps it in and hands the old one back, a
+failed `Save` or `SaveAs` keeps the path and dirty, and `Track`, once a
+frame, compares with the baseline only after `World::Revision()` stopped
+moving. `ConsoleLog` is the bounded store of log lines the editor's sink
+shares.
 
 ## What a module promises
 

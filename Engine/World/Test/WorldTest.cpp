@@ -1,4 +1,5 @@
 #include <format>
+#include <functional>
 #include <memory>
 #include <unordered_map>
 #include <utility>
@@ -513,6 +514,53 @@ TEST(World, AProvidedServiceIsFoundByItsType) {
     world.Provide(counter);
 
     EXPECT_EQ(&world.Service<i32>(), &counter);
+}
+
+TEST(World, EveryWriteThatCouldChangeASaveMovesTheRevision) {
+    World world;
+    const auto parent = world.Spawn();
+    const auto actor = world.Spawn();
+    const auto other = world.Spawn();
+    world.Add(actor, WorldMarker{});
+    world.Frame(0.0);
+
+    struct Write {
+        const char* name;
+        std::function<void()> run;
+    };
+    const std::vector<Write> writes{
+        {"Spawn", [&] { world.Spawn(); }},
+        {"Destroy", [&] { world.Destroy(other); }},
+        {"SetParent", [&] { world.SetParent(actor, parent); }},
+        {"SetName", [&] { world.SetName(actor, "named"); }},
+        {"SetFileId", [&] { world.SetFileId(actor, 40); }},
+        {"SetLocalTransform",
+         [&] { world.SetLocalTransform(actor, at({1.0f, 0.0f, 0.0f})); }},
+        {"TransformTarget", [&] { world.TransformTarget(actor).Write(); }},
+        {"Write", [&] { world.Write<WorldMarker>(actor); }},
+        {"Add", [&] { world.Add(parent, WorldMarker{}); }},
+        {"Remove", [&] { world.Remove<WorldMarker>(actor); }},
+    };
+
+    for(const auto& [name, run]: writes) {
+        SCOPED_TRACE(name);
+        const auto before = world.Revision();
+        run();
+        EXPECT_GT(world.Revision(), before);
+        world.Frame(0.0);
+    }
+}
+
+TEST(World, AFrameInWhichNothingChangedLeavesTheRevisionAlone) {
+    World world;
+    world.Add(world.Spawn(at({1.0f, 2.0f, 3.0f})), WorldMarker{});
+    world.Frame(0.0);
+
+    const auto before = world.Revision();
+    world.Frame(0.016);
+    world.Frame(0.016);
+
+    EXPECT_EQ(world.Revision(), before);
 }
 
 #if CROWY_DEBUG_BUILD

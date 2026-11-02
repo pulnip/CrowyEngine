@@ -3,6 +3,7 @@
 #include <format>
 #include <fstream>
 #include <stdexcept>
+#include <system_error>
 
 #include "PathUtil.hpp"
 
@@ -35,5 +36,47 @@ namespace Crowy
 
     std::vector<u8> readFileAsBinary(const std::filesystem::path& path) {
         return readWhole<std::vector<u8>>(path);
+    }
+
+    void replaceFileContents(
+        const std::filesystem::path& path,
+        StrView contents
+    ) {
+        auto temporary = path;
+        temporary += ".tmp";
+
+        const auto fail = [&](StrView reason) {
+            std::error_code ignored;
+            std::filesystem::remove(temporary, ignored);
+            throw std::runtime_error(
+                std::format("cannot write {}: {}", path, reason)
+            );
+        };
+
+        // POSIX renames over a read-only file, Windows refuses
+        std::error_code error;
+        const auto target = std::filesystem::status(path, error);
+        using std::filesystem::perms;
+        if(std::filesystem::exists(target) &&
+           (target.permissions() & perms::owner_write) == perms::none)
+            fail("the target is read-only");
+
+        {
+            std::ofstream file(temporary, std::ios::binary);
+            if(!file.is_open())
+                fail("cannot create the temporary file");
+
+            file.write(
+                contents.data(),
+                static_cast<std::streamsize>(contents.size())
+            );
+            file.close();
+            if(!file)
+                fail("the stream failed");
+        }
+
+        std::filesystem::rename(temporary, path, error);
+        if(error)
+            fail(error.message());
     }
 }

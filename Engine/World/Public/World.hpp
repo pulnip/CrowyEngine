@@ -69,6 +69,8 @@ namespace Crowy
 
         // the changes since the last Extract; starts above changedIn's zero
         u64 epoch = 1;
+        // moves with anything a saved scene could differ by
+        u64 revision = 0;
         PhaseSchedule schedule;
 
         // the game's fixed clock, fed the game's time
@@ -248,6 +250,10 @@ namespace Crowy
         // after the frame: the fixed ticks so far, and the last Frame's
         u64 Ticks() const noexcept { return ticks; }
         u32 FrameTicks() const noexcept { return frameTicks; }
+
+        // moves whenever the World is written to; a hint that a save may
+        // differ, not a promise that it does
+        u64 Revision() const noexcept { return revision; }
 
     private:
         static TransformHandle nodeOf(ActorId actor) noexcept;

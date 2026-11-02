@@ -11,6 +11,7 @@ namespace Crowy
 
     ActorId World::Spawn(const Transform& local, ActorId parent) {
         CROWY_ASSERT(!applyingStructure, "a spawn inside Sync");
+        ++revision;
 
         const auto actor = actorOf(
             parent.IsValid() ? hierarchy.CreateNode(nodeOf(parent), local)
@@ -27,6 +28,7 @@ namespace Crowy
 
     void World::Destroy(ActorId actor) {
         CROWY_ASSERT(!applyingStructure, "a destroy inside Sync");
+        ++revision;
         CROWY_ASSERT(IsValid(actor), "destroying an actor that is not alive");
 
         std::vector<TransformHandle> destroyed;
@@ -38,6 +40,7 @@ namespace Crowy
 
     void World::SetParent(ActorId actor, ActorId parent) {
         CROWY_ASSERT(!applyingStructure, "a reparent inside Sync");
+        ++revision;
         CROWY_ASSERT(IsValid(actor), "reparenting an actor that is not alive");
 
         hierarchy.SetParent(
@@ -63,6 +66,7 @@ namespace Crowy
     }
 
     void World::SetName(ActorId actor, Str name) {
+        ++revision;
         CROWY_ASSERT(IsValid(actor), "naming an actor that is not alive");
 
         const auto slot = actor.GetIndex();
@@ -78,6 +82,7 @@ namespace Crowy
     }
 
     void World::SetFileId(ActorId actor, i64 id) {
+        ++revision;
         CROWY_ASSERT(IsValid(actor), "giving an id to an actor not alive");
         CROWY_ASSERT(id >= 1, "a file id starts at 1");
 
@@ -93,6 +98,7 @@ namespace Crowy
         ActorId actor,
         const Transform& local
     ) noexcept {
+        ++revision;
         hierarchy.SetLocalTransform(nodeOf(actor), local);
     }
 
@@ -134,9 +140,11 @@ namespace Crowy
                            : nullptr;
             },
             [this, actor]() -> void* {
-                return IsValid(actor)
-                           ? &hierarchy.WriteLocalTransform(nodeOf(actor))
-                           : nullptr;
+                if(!IsValid(actor))
+                    return nullptr;
+
+                ++revision;
+                return &hierarchy.WriteLocalTransform(nodeOf(actor));
             },
             *getDesc<Transform>()
         );
@@ -201,6 +209,7 @@ namespace Crowy
         void* component
     ) {
         CROWY_ASSERT(!applyingStructure, "a component added inside Sync");
+        ++revision;
         CROWY_ASSERT(IsValid(actor), "adding to an actor that is not alive");
 
         auto& store = storeFor(desc);
@@ -215,6 +224,7 @@ namespace Crowy
 
     void World::removeComponent(const TypeDesc& desc, ActorId actor) {
         CROWY_ASSERT(!applyingStructure, "a component removed inside Sync");
+        ++revision;
         CROWY_ASSERT(
             IsValid(actor),
             "removing from an actor that is not alive"
@@ -284,6 +294,7 @@ namespace Crowy
 
     void World::markChanged(ComponentStore& store, ActorId actor) {
         CROWY_ASSERT(!extracting, "a component written inside Extract");
+        ++revision;
 
         const auto slot = actor.GetIndex();
         if(slot >= store.changedIn.size())
