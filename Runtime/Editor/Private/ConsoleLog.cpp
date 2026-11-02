@@ -18,7 +18,7 @@ namespace Crowy
                 : log(std::move(log)) {}
 
             void Write(const LogMessage& message) override {
-                log->Append(
+                log->Push(
                     ConsoleLog::Line{
                         .level = message.level,
                         .category = message.category,
@@ -36,6 +36,21 @@ namespace Crowy
         return log;
     }
 
+    void ConsoleLog::Push(Line line) {
+        const std::lock_guard guard(incomingMutex);
+        incoming.push_back(std::move(line));
+    }
+
+    void ConsoleLog::Drain() {
+        std::vector<Line> pending;
+        {
+            const std::lock_guard guard(incomingMutex);
+            pending.swap(incoming);
+        }
+        for(auto& line: pending)
+            Append(std::move(line));
+    }
+
     void ConsoleLog::Append(Line line) {
         if(lines.size() == Capacity) {
             --counts[static_cast<usize>(lines.front().level)];
@@ -48,6 +63,10 @@ namespace Crowy
     }
 
     void ConsoleLog::Clear() {
+        {
+            const std::lock_guard guard(incomingMutex);
+            incoming.clear();
+        }
         lines.clear();
         counts.fill(0);
         ++revision;

@@ -70,8 +70,10 @@ beside the current one, `Adopt` swaps it in and hands the old one back, a
 failed `Save` or `SaveAs` keeps the path and dirty, and `Track`, once a
 frame, compares with the baseline only after `World::Revision()` stopped
 moving. `ConsoleLog` is the bounded store of log lines the editor's sink
-shares. `SessionRequests` is the queue of what changes the session or the one
-drawn (`OpenScene`, `DiscardEdits`, `StartPlay`, `StopPlay`, `ShowTab`): the
+shares: the sink, which may run on any thread, only `Push`es into a guarded
+queue, and the main thread `Drain`s it into the store once a frame (and in the
+port's report refresh). `SessionRequests` is the queue of what changes the
+session or the one drawn (`OpenScene`, `DiscardEdits`, `StartPlay`, `StopPlay`, `ShowTab`): the
 `Editor` runs one at the top of `pollInput`, the one frame boundary, whether a
 verb or a panel asked; a load (an open, a discard, a Play) waits at the head
 while `GeometryPool::FreesInFlight()` is not zero, and a dirty document

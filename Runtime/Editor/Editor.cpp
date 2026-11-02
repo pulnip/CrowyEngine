@@ -356,6 +356,7 @@ namespace Crowy
         std::span<const RHITextureBarrier> prepareUI(
             RHICommandList& cmdList
         ) override {
+            console->Drain();
             const bool docked = modes.Wants().panels;
             if(docked)
                 menuBar.Draw(menuActions());

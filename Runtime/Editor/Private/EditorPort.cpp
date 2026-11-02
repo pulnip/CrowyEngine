@@ -210,6 +210,7 @@ namespace Crowy
     }
 
     void EditorPort::refreshReports() {
+        control.Console().Drain();
         const auto& document = control.Document();
         sceneReport.path = toUTF8String(document.Path());
         sceneReport.dirty = document.Dirty();
