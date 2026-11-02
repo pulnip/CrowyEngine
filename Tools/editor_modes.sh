@@ -536,7 +536,7 @@ step_frames 2
 
 # 8. Ctrl+S and Cmd+S save and the S flies nowhere
 SAVED="$OUT/modes-saved.json"
-port_rpc save_scene_as "{\"path\":\"$SAVED\"}" >/dev/null || fail "save_scene_as answered"
+port_rpc save_scene_as "{\"path\":\"$SAVED\",\"overwrite\":true}" >/dev/null || fail "save_scene_as answered"
 EDIT=7.0
 for MODIFIER in Ctrl Gui; do
     aim

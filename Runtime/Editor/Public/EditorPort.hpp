@@ -79,7 +79,8 @@ namespace Crowy
         // a failure is also logged
         virtual std::expected<void, Str> Save() = 0;
         virtual std::expected<void, Str> SaveAs(
-            const std::filesystem::path& file
+            const std::filesystem::path& file,
+            bool overwrite
         ) = 0;
     };
 

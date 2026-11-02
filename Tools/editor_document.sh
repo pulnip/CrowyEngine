@@ -154,7 +154,7 @@ sys.exit(0 if all(json.dumps(name) in text for name in ("editor", "gizmo", "scen
 ok "list_objects holds editor, gizmo and sceneCamera"
 
 # 4. save as: the opened file's bytes, and the path moved
-port_rpc save_scene_as "{\"path\":\"$B\"}" >/dev/null || fail "save_scene_as answered"
+port_rpc save_scene_as "{\"path\":\"$B\",\"overwrite\":true}" >/dev/null || fail "save_scene_as answered"
 cmp -s "$B" "$BACKLOT" || fail "save_scene_as wrote Backlot's bytes"
 [ "$(scene_path)" = "$(port_quote "$B")" ] || fail "scene.path moved to $B (got $(scene_path))"
 ok "save_scene_as writes Backlot's bytes and moves scene.path"
@@ -196,7 +196,7 @@ MISSING=$(why open_scene "{\"path\":\"$OUT/missing.json\"}")
 ok "open_scene of a missing file fails ($MISSING) and the console counts it"
 
 # 7. a save into a missing directory: refused, nothing moved
-port_rpc save_scene_as "{\"path\":\"$B\"}" >/dev/null || fail "save_scene_as answered"
+port_rpc save_scene_as "{\"path\":\"$B\",\"overwrite\":true}" >/dev/null || fail "save_scene_as answered"
 cp "$B" "$OUT/b.before.json"
 PATH_BEFORE=$(scene_path)
 DIRTY_BEFORE=$(scene_dirty)
@@ -206,6 +206,26 @@ LOST=$(why save_scene_as "{\"path\":\"$OUT/nowhere/c.json\"}")
 [ "$(scene_dirty)" = "$DIRTY_BEFORE" ] || fail "scene.dirty stands after a failed save"
 cmp -s "$B" "$OUT/b.before.json" || fail "the previous file's bytes stand after a failed save"
 ok "save_scene_as into a missing directory fails ($LOST); path, dirty and bytes stand"
+
+# 7b. a save over another existing file: refused unless overwrite, then written
+printf 'not a scene' > "$OUT/existing.json"
+cp "$OUT/existing.json" "$OUT/existing.before.json"
+PATH_BEFORE=$(scene_path)
+DIRTY_BEFORE=$(scene_dirty)
+KEPT=$(why save_scene_as "{\"path\":\"$OUT/existing.json\"}")
+case "$KEPT" in
+*overwrite*) ;;
+*) fail "save_scene_as over an existing file is refused with a reason naming overwrite (got '$KEPT')" ;;
+esac
+cmp -s "$OUT/existing.json" "$OUT/existing.before.json" || fail "the existing file's bytes stand after the refusal"
+[ "$(scene_path)" = "$PATH_BEFORE" ] || fail "scene.path stands after the refused save"
+[ "$(scene_dirty)" = "$DIRTY_BEFORE" ] || fail "scene.dirty stands after the refused save"
+port_rpc save_scene_as "{\"path\":\"$OUT/existing.json\",\"overwrite\":true}" >/dev/null || fail "save_scene_as with overwrite answered"
+cmp -s "$OUT/existing.json" "$BACKLOT" || fail "save_scene_as with overwrite wrote Backlot's bytes"
+[ "$(scene_path)" = "$(port_quote "$OUT/existing.json")" ] || fail "scene.path moved to the overwritten file"
+port_rpc save_scene '{}' >/dev/null || fail "save_scene to the open path answered without overwrite"
+port_rpc open_scene "{\"path\":\"$BACKLOT\"}" >/dev/null || fail "open_scene $BACKLOT answered"
+ok "save_scene_as over an existing file is refused ($KEPT), bytes and path stand; overwrite writes it; save_scene never asks"
 
 # 8. a swap right after the frame a capture was submitted in: the old session
 # dies while that capture may still be on the GPU

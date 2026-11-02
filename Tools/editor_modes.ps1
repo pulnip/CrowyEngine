@@ -490,7 +490,7 @@ try {
 
     # 8. Ctrl+S and Cmd+S save and the S flies nowhere
     $saved = Join-Path $Out "modes-saved.json"
-    $null = Invoke-Port save_scene_as @{ path = $saved }
+    $null = Invoke-Port save_scene_as @{ path = $saved; overwrite = $true }
     $edit = 7.0
     foreach ($modifier in "Ctrl", "Gui") {
         Set-Aim

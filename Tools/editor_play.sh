@@ -145,7 +145,7 @@ printf '%s' "$VIEW" | json_is 'v["x"] == 0 and v["y"] == 0 and v["width"] == 128
 ok "the viewport fills the window: $VIEW"
 
 # 2. the round trip: a Play for 120 frames leaves the document as it was
-port_rpc save_scene_as "{\"path\":\"$A\"}" >/dev/null || fail "save_scene_as A answered"
+port_rpc save_scene_as "{\"path\":\"$A\",\"overwrite\":true}" >/dev/null || fail "save_scene_as A answered"
 BEFORE=$(millis)
 port_rpc play '{}' >/dev/null || fail "play answered"
 COLD=$(($(millis) - BEFORE))
@@ -163,7 +163,7 @@ import json, sys
 text = sys.stdin.read()
 sys.exit(0 if all(json.dumps(name) in text for name in ("editor", "gizmo", "sceneCamera")) and json.dumps("game") not in text else 1)
 ' || fail "list_objects holds editor, gizmo and sceneCamera, and no game ($OBJECTS)"
-port_rpc save_scene_as "{\"path\":\"$B\"}" >/dev/null || fail "save_scene_as B answered"
+port_rpc save_scene_as "{\"path\":\"$B\",\"overwrite\":true}" >/dev/null || fail "save_scene_as B answered"
 cmp -s "$A" "$B" || fail "a Play left the scene as it was (a.json and b.json differ)"
 ok "a Play of 120 frames and a stop leave the scene byte for byte; the first Play took $COLD ms"
 
@@ -239,7 +239,7 @@ frames_pass 3
 [ "$(port_get scene dirty)" = false ] || fail "discard left the scene clean"
 
 # 6. Play = Game: a Play held at its first frame draws what the Game draws
-port_rpc save_scene_as "{\"path\":\"$T\"}" >/dev/null || fail "save_scene_as T answered"
+port_rpc save_scene_as "{\"path\":\"$T\",\"overwrite\":true}" >/dev/null || fail "save_scene_as T answered"
 port_rpc play '{"paused":true}' >/dev/null || fail "play paused answered"
 frames_pass 3
 VIEW=$(port_get view)

@@ -154,7 +154,7 @@ try {
     Assert-That (($objects -match '"editor"') -and ($objects -match '"gizmo"') -and ($objects -match '"sceneCamera"')) "list_objects holds editor, gizmo and sceneCamera"
 
     # 4. save as: the opened file's bytes, and the path moved
-    $null = Invoke-Port save_scene_as @{ path = $b }
+    $null = Invoke-Port save_scene_as @{ path = $b; overwrite = $true }
     Assert-That (Test-SameBytes $b (Join-Path $repoRoot $backlot)) "save_scene_as writes Backlot's bytes"
     Assert-That ((Get-PortProperty scene path) -eq $b) "scene.path moved to $b"
 
@@ -189,7 +189,7 @@ try {
     Assert-That ((Get-PortProperty console error) -gt $errors) "the console's error count grew"
 
     # 7. a save into a missing directory: refused, nothing moved
-    $null = Invoke-Port save_scene_as @{ path = $b }
+    $null = Invoke-Port save_scene_as @{ path = $b; overwrite = $true }
     Copy-Item $b (Join-Path $Out "b.before.json") -Force
     $pathBefore = Get-PortProperty scene path
     $dirtyBefore = Get-PortProperty scene dirty
@@ -198,6 +198,23 @@ try {
     Assert-That ((Get-PortProperty scene path) -eq $pathBefore) "scene.path stands after a failed save"
     Assert-That ((Get-PortProperty scene dirty) -eq $dirtyBefore) "scene.dirty stands after a failed save"
     Assert-That (Test-SameBytes $b (Join-Path $Out "b.before.json")) "the previous file's bytes stand after a failed save"
+
+    # 7b. a save over another existing file: refused unless overwrite, then written
+    $existing = Join-Path $Out "existing.json"
+    [IO.File]::WriteAllText($existing, "not a scene")
+    Copy-Item $existing (Join-Path $Out "existing.before.json") -Force
+    $pathBefore = Get-PortProperty scene path
+    $dirtyBefore = Get-PortProperty scene dirty
+    $kept = Get-Failure save_scene_as @{ path = $existing }
+    Assert-That ($kept -match "overwrite") "save_scene_as over an existing file is refused with a reason naming overwrite ($kept)"
+    Assert-That (Test-SameBytes $existing (Join-Path $Out "existing.before.json")) "the existing file's bytes stand after the refusal"
+    Assert-That ((Get-PortProperty scene path) -eq $pathBefore) "scene.path stands after the refused save"
+    Assert-That ((Get-PortProperty scene dirty) -eq $dirtyBefore) "scene.dirty stands after the refused save"
+    $null = Invoke-Port save_scene_as @{ path = $existing; overwrite = $true }
+    Assert-That (Test-SameBytes $existing (Join-Path $repoRoot $backlot)) "save_scene_as with overwrite wrote Backlot's bytes"
+    Assert-That ((Get-PortProperty scene path) -eq $existing) "scene.path moved to the overwritten file"
+    $null = Invoke-Port save_scene
+    $null = Invoke-Port open_scene @{ path = $backlot }
 
     # 8. a swap right after the frame a capture was submitted in: the old
     # session dies while that capture may still be on the GPU

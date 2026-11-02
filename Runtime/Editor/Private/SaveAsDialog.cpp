@@ -22,6 +22,7 @@ namespace Crowy
         std::ranges::copy_n(text.begin(), length, path.begin());
         path[length] = '\0';
         error.clear();
+        confirming = false;
         popupOwed = true;
     }
 
@@ -43,6 +44,15 @@ namespace Crowy
         if(!showing)
             return;
 
+        if(confirming)
+            drawConfirmation();
+        else
+            drawField();
+
+        ImGui::EndPopup();
+    }
+
+    void SaveAsDialog::drawField() {
         if(ImGui::IsWindowAppearing())
             ImGui::SetKeyboardFocusHere();
         ImGui::SetNextItemWidth(FieldWidth);
@@ -56,23 +66,45 @@ namespace Crowy
             drawErrorText(error, FieldWidth);
 
         if(ImGui::Button("Save") || entered)
-            submit();
+            submit(false);
         ImGui::SameLine();
         if(ImGui::Button("Cancel"))
             ImGui::CloseCurrentPopup();
-
-        ImGui::EndPopup();
     }
 
-    void SaveAsDialog::submit() {
+    void SaveAsDialog::drawConfirmation() {
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + FieldWidth);
+        ImGui::TextUnformatted(path.data());
+        ImGui::TextUnformatted("already exists. Replace it?");
+        ImGui::PopTextWrapPos();
+
+        if(ImGui::Button("Replace"))
+            submit(true);
+        ImGui::SameLine();
+        if(ImGui::Button("Back")) {
+            confirming = false;
+            error.clear();
+        }
+    }
+
+    void SaveAsDialog::submit(bool overwrite) {
         if(path[0] == '\0') {
             error = "type a path";
 
             return;
         }
 
-        const auto saved = saveTo(toPath(Str(path.data())));
+        const auto file = toPath(Str(path.data()));
+        if(!overwrite && wouldOverwrite(file)) {
+            confirming = true;
+            error.clear();
+
+            return;
+        }
+
+        const auto saved = saveTo(file, overwrite);
         if(!saved) {
+            confirming = false;
             error = saved.error();
 
             return;

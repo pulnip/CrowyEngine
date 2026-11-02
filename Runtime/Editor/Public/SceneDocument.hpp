@@ -52,7 +52,16 @@ namespace Crowy
 
         // a failure keeps the path, the baseline and dirty
         std::expected<void, Str> Save();
-        std::expected<void, Str> SaveAs(const std::filesystem::path& file);
+        // an existing file other than the open one is refused unless
+        // `overwrite`, the same as any failure
+        std::expected<void, Str> SaveAs(
+            const std::filesystem::path& file,
+            bool overwrite = false
+        );
+        // whether SaveAs to `file` would replace a file other than the open one
+        [[nodiscard]] bool WouldOverwrite(
+            const std::filesystem::path& file
+        ) const;
 
         // once per frame: the first call after a World write settles by
         // comparing with the baseline. Dirty sees a write before that call.

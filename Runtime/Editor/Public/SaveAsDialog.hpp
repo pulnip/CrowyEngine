@@ -9,23 +9,29 @@
 
 namespace Crowy
 {
-    // The modal that asks for a path and saves the document there. A failure
-    // stays in the modal, with its reason.
+    // The modal that asks for a path and saves the document there. A file it
+    // would replace is confirmed first; a failure stays in the modal, with its
+    // reason.
     class SaveAsDialog {
     public:
         using SaveTo = std::function<
-            std::expected<void, Str>(const std::filesystem::path&)>;
+            std::expected<void, Str>(const std::filesystem::path&, bool)>;
+        using WouldOverwrite =
+            std::function<bool(const std::filesystem::path&)>;
 
     private:
         SaveTo saveTo;
+        WouldOverwrite wouldOverwrite;
         std::array<char, 1024> path{};
         Str error;
         bool popupOwed = false;
         bool showing = false;
+        bool confirming = false;
 
     public:
-        explicit SaveAsDialog(SaveTo saveTo)
-            : saveTo(std::move(saveTo)) {}
+        SaveAsDialog(SaveTo saveTo, WouldOverwrite wouldOverwrite)
+            : saveTo(std::move(saveTo)),
+              wouldOverwrite(std::move(wouldOverwrite)) {}
 
         // the field starts as `current`
         void Open(const std::filesystem::path& current);
@@ -37,6 +43,8 @@ namespace Crowy
         void Draw();
 
     private:
-        void submit();
+        void drawField();
+        void drawConfirmation();
+        void submit(bool overwrite);
     };
 }

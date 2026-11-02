@@ -133,9 +133,14 @@ namespace Crowy
         ModeOverlay modeOverlay;
         // what the modes changed since the input was last polled
         Transition pending;
-        SaveAsDialog saveAsDialog{[this](const std::filesystem::path& file) {
-            return SaveAs(file);
-        }};
+        SaveAsDialog saveAsDialog{
+            [this](const std::filesystem::path& file, bool overwrite) {
+                return SaveAs(file, overwrite);
+            },
+            [this](const std::filesystem::path& file) {
+                return document->WouldOverwrite(file);
+            }
+        };
         UnsavedEditsPrompt unsavedPrompt{
             {.save = [this] { return Save(); },
              .open = [this](OpenScene open) { pushOpen(std::move(open)); },
@@ -203,9 +208,10 @@ namespace Crowy
         }
 
         std::expected<void, Str> SaveAs(
-            const std::filesystem::path& file
+            const std::filesystem::path& file,
+            bool overwrite
         ) override {
-            return logged(document->SaveAs(file));
+            return logged(document->SaveAs(file, overwrite));
         }
 
     private:

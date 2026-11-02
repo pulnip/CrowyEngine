@@ -67,13 +67,15 @@ under `Runtime/`) holds the editor's CPU rules, which a window run cannot
 corner. `SceneDocument` owns the edit session, its path, the text last saved
 (the baseline) and `Dirty()`: `Load` and `LoadSaved` build a new session
 beside the current one, `Adopt` swaps it in and hands the old one back, a
-failed `Save` or `SaveAs` keeps the path and dirty, and `Track`, once a
-frame, compares with the baseline only after `World::Revision()` stopped
-moving. `ConsoleLog` is the bounded store of log lines the editor's sink
-shares: the sink, which may run on any thread, only `Push`es into a guarded
-queue, and the main thread `Drain`s it into the store once a frame (and in the
-port's report refresh). `SessionRequests` is the queue of what changes the
-session or the one drawn (`OpenScene`, `DiscardEdits`, `StartPlay`, `StopPlay`, `ShowTab`): the
+failed `Save` or `SaveAs` keeps the path and dirty, `SaveAs` refuses an
+existing file other than the open one unless `overwrite` (`WouldOverwrite`
+asks), and `Track`, once a frame, compares with the baseline only after
+`World::Revision()` stopped moving. `ConsoleLog` is the bounded store of log
+lines the editor's sink shares: the sink, which may run on any thread, only
+`Push`es into a guarded queue, and the main thread `Drain`s it into the store
+once a frame (and in the port's report refresh). `SessionRequests` is the
+queue of what changes the session or the one drawn (`OpenScene`,
+`DiscardEdits`, `StartPlay`, `StopPlay`, `ShowTab`): the
 `Editor` runs one at the top of `pollInput`, the one frame boundary, whether a
 verb or a panel asked; a load (an open, a discard, a Play) waits at the head
 while `GeometryPool::FreesInFlight()` is not zero, and a dirty document
@@ -102,7 +104,8 @@ neither reads nor writes. The panels (`HierarchyPanel` over `HierarchyRows`,
 `ProjectPanel`, `ConsolePanel`, `InspectorPanel`) draw with ImGui and hold no
 session: what they read and do arrives as a parameter or a callback, and a
 request they push goes through `SessionRequests` as a verb's does. Two modals
-draw whatever the panels show: `SaveAsDialog` (a failure stays in it) and
+draw whatever the panels show: `SaveAsDialog` (a file it would replace is
+confirmed with Replace or Back, a failure stays in it) and
 `UnsavedEditsPrompt` (Save, Discard, Cancel, then the open or the quit that
 was refused). A window close and the `quit` verb ask `MainLoop::QuitRefusal`,
 which the `Editor` answers while the document is dirty; only a window close
@@ -147,7 +150,7 @@ not asked. `UIRenderer::DrawPanel(title, widget)` submits one window and
 
 | Looking for | Where |
 |---|---|
-| A port verb | `RegisterVerb` calls in five files of the engine: `Remote/Private/CommandPort.cpp` (the reflection verbs, whose bodies are in `ReflectionVerbs.cpp`) and, in `App/Private/`, `FramePort.cpp` (`FramePort::RegisterVerbs`, the frame-loop verbs), `FrameHost.cpp`, `FrameCaptures.cpp`, `FrameStatsLog.cpp`; the `Editor`'s own (`open_scene`, `discard`, `save_scene`, `save_scene_as`, `play`, `stop`, `set_tab`, `set_mode`, `escape`, and the `scene`, `console`, `view` and, while a Play runs, `game` targets) are in `Runtime/Editor/Private/EditorPort.cpp` (`EditorPort::Expose`, which reaches the editor through `EditorControl`). A running app's `GET /` lists every verb with its keys (`CommandPortImpl::listVerbs`); a key outside a verb's `VerbKeys` is refused. |
+| A port verb | `RegisterVerb` calls in five files of the engine: `Remote/Private/CommandPort.cpp` (the reflection verbs, whose bodies are in `ReflectionVerbs.cpp`) and, in `App/Private/`, `FramePort.cpp` (`FramePort::RegisterVerbs`, the frame-loop verbs), `FrameHost.cpp`, `FrameCaptures.cpp`, `FrameStatsLog.cpp`; the `Editor`'s own (`open_scene`, `discard`, `save_scene`, `save_scene_as` (`path`, and `overwrite` for an existing file), `play`, `stop`, `set_tab`, `set_mode`, `escape`, and the `scene`, `console`, `view` and, while a Play runs, `game` targets) are in `Runtime/Editor/Private/EditorPort.cpp` (`EditorPort::Expose`, which reaches the editor through `EditorControl`). A running app's `GET /` lists every verb with its keys (`CommandPortImpl::listVerbs`); a key outside a verb's `VerbKeys` is refused. |
 | A command-line flag | `applyCommandLine` in `Platform/Private/RuntimeConfig.cpp` parses them into `RuntimeConfig`, and its usage string lists them; the loop reads its own in `Platform/Private/OS.cpp`. An app that opens a scene file declares `static constexpr bool OpensScene = true`: `Main<T>` then takes exactly one positional argument into `RuntimeConfig::scene` and refuses its absence; any other app refuses a positional as an unknown argument. |
 | A struct on the port | `CROWY_STRUCT` (`Reflection/Public/ClassRegistry.hpp`) registers it, `CommandPort::Expose` puts an instance on the port; `Remote/Sample/HelloCommandPort.cpp` does both. |
 | The other registrations | `CROWY_COMPONENT` in `World/Public/Component.hpp`, `CROWY_SYSTEM` in `World/Public/System.hpp`, `CROWY_ENUM_BEGIN` in `Core/Public/EnumUtil.hpp`. |

@@ -190,7 +190,7 @@ namespace Crowy
         );
         commandPort.RegisterVerb(
             "save_scene_as",
-            {"path"},
+            {"path", "overwrite"},
             [this](const DOM::Value& args, Reply reply) {
                 const auto path = args.get<Str>("path");
                 if(!path || path->empty()) {
@@ -198,7 +198,12 @@ namespace Crowy
 
                     return;
                 }
-                answerSave(control.SaveAs(toPath(*path)), std::move(reply));
+                const bool overwrite =
+                    args.get<bool>("overwrite").value_or(false);
+                answerSave(
+                    control.SaveAs(toPath(*path), overwrite),
+                    std::move(reply)
+                );
             }
         );
     }

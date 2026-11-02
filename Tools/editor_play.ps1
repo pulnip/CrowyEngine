@@ -148,7 +148,7 @@ try {
     Assert-That (($view.x -eq 0) -and ($view.y -eq 0) -and ($view.width -eq 1280) -and ($view.height -eq 720)) "the viewport fills the 1280x720 window"
 
     # 2. the round trip: a Play for 120 frames leaves the document as it was
-    $null = Invoke-Port save_scene_as @{ path = $a }
+    $null = Invoke-Port save_scene_as @{ path = $a; overwrite = $true }
     $clock = [Diagnostics.Stopwatch]::StartNew()
     $null = Invoke-Port play
     $cold = $clock.ElapsedMilliseconds
@@ -162,7 +162,7 @@ try {
     Assert-That ((Get-PortProperty view tab) -eq "Scene") "stop shows the Scene tab"
     $objects = (Invoke-Port list_objects | ConvertTo-Json -Depth 8 -Compress)
     Assert-That (($objects -match '"editor"') -and ($objects -match '"gizmo"') -and ($objects -match '"sceneCamera"') -and ($objects -notmatch '"game"')) "list_objects holds editor, gizmo and sceneCamera, and no game"
-    $null = Invoke-Port save_scene_as @{ path = $b }
+    $null = Invoke-Port save_scene_as @{ path = $b; overwrite = $true }
     Assert-That (Test-SameBytes $a $b) "a Play of 120 frames and a stop leave the scene byte for byte; the first Play took $cold ms"
 
     # 3. while it plays the document refuses a change, and the camera is free
@@ -225,7 +225,7 @@ try {
     Assert-That ((Get-PortProperty scene dirty) -eq $false) "discard left the scene clean"
 
     # 6. Play = Game: a Play held at its first frame draws what the Game draws
-    $null = Invoke-Port save_scene_as @{ path = $t }
+    $null = Invoke-Port save_scene_as @{ path = $t; overwrite = $true }
     $null = Invoke-Port play @{ paused = $true }
     Wait-Frames 3
     $view = Get-PortProperty view

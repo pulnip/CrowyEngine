@@ -230,6 +230,46 @@ TEST_F(SceneDocumentTest, SaveAsMovesThePathOnlyWhenTheWriteSucceeds) {
     );
 }
 
+TEST_F(SceneDocumentTest, SaveAsRefusesAnotherExistingFileUnlessOverwrite) {
+    auto document = makeDocument();
+    const auto file = writeScene("box.scene.json");
+    document.Open(file);
+    moveBox(document.Session(), 2.0f);
+    document.Track();
+    const auto other = writeScene("other.scene.json");
+    const auto otherBytes = readFileAsString(other);
+
+    EXPECT_FALSE(document.WouldOverwrite(file));
+    EXPECT_TRUE(document.WouldOverwrite(other));
+    EXPECT_FALSE(document.WouldOverwrite(folder / "fresh.scene.json"));
+
+    const auto refused = document.SaveAs(other);
+    ASSERT_FALSE(refused.has_value());
+    EXPECT_NE(refused.error().find("overwrite"), Str::npos);
+    EXPECT_EQ(document.Path(), file);
+    EXPECT_TRUE(document.Dirty());
+    EXPECT_EQ(readFileAsString(other), otherBytes);
+
+    EXPECT_TRUE(document.SaveAs(other, true).has_value());
+    EXPECT_EQ(document.Path(), other);
+    EXPECT_FALSE(document.Dirty());
+    EXPECT_EQ(
+        readFileAsString(other),
+        saveSceneText(document.Session().GetWorld())
+    );
+}
+
+TEST_F(SceneDocumentTest, SaveAsToTheOpenPathNeverAsks) {
+    auto document = makeDocument();
+    const auto file = writeScene("box.scene.json");
+    document.Open(file);
+    moveBox(document.Session(), 2.0f);
+    document.Track();
+
+    EXPECT_TRUE(document.SaveAs(folder / "." / "box.scene.json").has_value());
+    EXPECT_FALSE(document.Dirty());
+}
+
 TEST_F(SceneDocumentTest, LoadSavedReturnsWhatWasSavedEvenWithTheFileGone) {
     auto document = makeDocument();
     const auto file = writeScene("box.scene.json");

@@ -1,10 +1,13 @@
 #include "SceneDocument.hpp"
 
 #include <exception>
+#include <format>
+#include <system_error>
 #include <utility>
 
 #include "FileUtil.hpp"
 #include "JsonLoader.hpp"
+#include "PathUtil.hpp"
 #include "Scene.hpp"
 
 namespace Crowy
@@ -67,9 +70,29 @@ namespace Crowy
         return write(path);
     }
 
-    std::expected<void, Str> SceneDocument::SaveAs(
+    bool SceneDocument::WouldOverwrite(
         const std::filesystem::path& file
+    ) const {
+        std::error_code error;
+        if(!std::filesystem::exists(file, error))
+            return false;
+
+        return !std::filesystem::equivalent(file, path, error);
+    }
+
+    std::expected<void, Str> SceneDocument::SaveAs(
+        const std::filesystem::path& file,
+        bool overwrite
     ) {
+        if(!overwrite && WouldOverwrite(file)) {
+            return std::unexpected(
+                std::format(
+                    "cannot write {}: it exists, pass overwrite to replace it",
+                    file
+                )
+            );
+        }
+
         auto result = write(file);
         if(result)
             path = file;
