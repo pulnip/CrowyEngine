@@ -1,5 +1,6 @@
 #include "RenderSession.hpp"
 
+#include <memory>
 #include <utility>
 
 namespace Crowy
@@ -9,34 +10,27 @@ namespace Crowy
         GeometryPool& pool,
         const AssetRoots& roots
     )
-        : meshes(
-              [&pool, roots](const AssetRef& ref) {
-                  return loadMeshAsset(pool, roots, ref);
-              },
-              [&pool](MeshAsset asset) {
-                  releaseMeshAsset(pool, std::move(asset));
-              }
-          ),
-          textures(
-              [&device, roots](const AssetRef& ref) {
-                  return loadTextureAsset(device, roots, ref);
-              },
-              [&device](TextureAsset asset) {
-                  releaseTextureAsset(device, std::move(asset));
-              }
-          ),
-          materials(
-              [this, roots](const AssetRef& ref) {
-                  return loadMaterialAsset(scene, textures, roots, ref);
-              },
-              [this](MaterialAsset asset) {
-                  releaseMaterialAsset(scene, std::move(asset));
-              }
-          ) {}
+        : ownedAssets(std::make_unique<RenderAssets>(device, pool, roots)),
+          assets(*ownedAssets),
+          materials(makeMaterials(roots)) {}
+
+    RenderSession::RenderSession(RenderAssets& shared, const AssetRoots& roots)
+        : assets(shared), materials(makeMaterials(roots)) {}
+
+    MaterialStore RenderSession::makeMaterials(const AssetRoots& roots) {
+        return MaterialStore(
+            [this, roots](const AssetRef& ref) {
+                return loadMaterialAsset(scene, assets.Textures(), roots, ref);
+            },
+            [this](MaterialAsset asset) {
+                releaseMaterialAsset(scene, std::move(asset));
+            }
+        );
+    }
 
     void RenderSession::Collect() {
-        meshes.Collect();
+        assets.Meshes().Collect();
         materials.Collect();
-        textures.Collect();
+        assets.Textures().Collect();
     }
 }

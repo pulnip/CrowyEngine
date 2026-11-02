@@ -38,11 +38,15 @@ if(CROWY_ENABLE_TEST)
         DIRECTORY ContentTest
         DEPENDS
             Crowy::Core
+            Crowy::Log
+            Crowy::RHITestSupport
             Crowy::Serialization
+            Crowy::Session
         LABELS "content"
     )
     target_compile_definitions(CrowySampleBacklotContentTest
     PRIVATE
         CROWY_CONTENT_ROOT="${CMAKE_SOURCE_DIR}/Content"
+        CROWY_ENGINE_ROOT="${PROJECT_SOURCE_DIR}/Engine"
     )
 endif()

@@ -13,6 +13,7 @@
 #include "Main.hpp"
 #include "PortStatusChip.hpp"
 #include "PropertyWalker.hpp"
+#include "RenderAssets.hpp"
 #include "SceneDocument.hpp"
 #include "SceneViewEditor.hpp"
 #include "StatsOverlay.hpp"
@@ -33,6 +34,8 @@ namespace Crowy
         static constexpr auto StatsToggleKey = KeyCode::I;
 
         std::shared_ptr<ConsoleLog> console;
+        // the meshes and textures every session of the document borrows
+        RAII<RenderAssets> assets;
         std::optional<SceneDocument> document;
         // before the panel, whose rotation fields point into it
         std::optional<SceneViewEditor> sceneView;
@@ -68,9 +71,10 @@ namespace Crowy
             GeometryPool& pool,
             const AssetRoots& roots
         ) override {
-            document.emplace([&device, &pool, roots] {
+            assets = std::make_unique<RenderAssets>(device, pool, roots);
+            document.emplace([&shared = *assets, roots] {
                 return std::make_unique<WorldSession>(
-                    std::make_unique<RenderSession>(device, pool, roots),
+                    std::make_unique<RenderSession>(shared, roots),
                     SystemRegistry::Global().WithoutGameplay()
                 );
             });

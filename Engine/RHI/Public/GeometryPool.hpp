@@ -125,6 +125,8 @@ namespace Crowy
         // For vertex pulling.
         u64 GetVertexBufferID();
 
+        u32 FreesInFlight() const noexcept { return freesInFlight; }
+
         void LogAllocationStats() const;
     };
 }
