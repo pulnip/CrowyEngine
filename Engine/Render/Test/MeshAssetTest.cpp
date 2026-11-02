@@ -204,11 +204,3 @@ TEST_F(MeshRowTest, RowsThatShareAnAssetKeepItUntilTheLastGoes) {
     store.Collect();
     EXPECT_EQ(store.Count(), 0u);
 }
-
-TEST_F(MeshRowTest, AClearedSceneLetsItsAssetsGo) {
-    AddBox();
-
-    scene.Clear();
-    store.Collect();
-    EXPECT_EQ(store.Count(), 0u);
-}

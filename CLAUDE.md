@@ -92,10 +92,12 @@ powershell -NoProfile -File Tools/build.ps1 -Status
 - Run from the repo root (samples load `Engine/Shader` and `Content` by
   relative path). Set `CROWY_WINDOW_DISPLAY=1` for every window you open.
 - `Tools/smoke_run.ps1 <exe>` runs one executable the way ctest does.
-- The command port (Debug only) listens on 27500; `StageEditor`'s scripts
-  use 27520, `Tools/input_checks.ps1` 27530, `Tools/playground_edit.ps1`
-  27540, `Tools/editor_document.ps1` 27550, `Tools/editor_play.ps1` 27560, `Tools/editor_dock.ps1` 27570, `Tools/editor_modes.ps1` 27580; `CROWY_COMMAND_PORT` overrides
-  (0 disables). A second worktree running at the same time needs its own port. `--hold` starts paused.
+- The command port (Debug only) listens on 27500; `Tools/input_checks.ps1`
+  uses 27530, `Tools/playground_edit.ps1` 27540,
+  `Tools/editor_document.ps1` 27550, `Tools/editor_play.ps1` 27560,
+  `Tools/editor_dock.ps1` 27570, `Tools/editor_modes.ps1` 27580;
+  `CROWY_COMMAND_PORT` overrides (0 disables). A second worktree running at
+  the same time needs its own port. `--hold` starts paused.
   `--capture-frame <frame> <path>` (any build, repeatable) writes that
   frame as a BMP and runs every frame as a fixed step; the spikes' goldens
   are frame 60 captured this way. `--exit-after-frame <frame>` quits after
@@ -129,7 +131,8 @@ or for a merge.
 | Physics, the puzzles, PhysicsSync | `-L scenario`, `-R "^PhysicsPlayground$"` |
 | The window path (OS, MainLoop, swapchain, FrameHost, UIRenderer, port verbs), a reflection registration, a CMake link | `-L app` |
 | Platform input, the OS event path | `-L app`, `Tools/input_checks.ps1` |
-| The Stage loader, a Backlot bump | `-L content`, `Tools/stage_cuts.ps1` |
+| The Backlot importer or its Stage reader, a Backlot bump | `-L content` |
+| `Runtime/Editor` | `Tools/editor_document.ps1`, `editor_play`, `editor_dock`, `editor_modes` |
 | A `Tools/` script | that script, by hand |
 | Anything else: CPU modules, tests, docs | nothing more |
 

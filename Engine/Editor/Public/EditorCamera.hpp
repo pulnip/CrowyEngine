@@ -38,7 +38,6 @@ namespace Crowy
     private:
         Vec3 moveInput{};
         bool fast = false;
-        bool moved = false;
         Mat4 view = unitMat();
         std::optional<MouseButton> lookButton = MouseButton::RButton;
         std::bitset<NUM_KEY> ignoredKeys;
@@ -68,7 +67,5 @@ namespace Crowy
         void Snap(const EditorCut& cut) noexcept;
         void RecomputeView() noexcept;
         Vec4 Rotation() const noexcept;
-        Vec3 Forward() const noexcept;
-        bool TakeMoved() noexcept;
     };
 }

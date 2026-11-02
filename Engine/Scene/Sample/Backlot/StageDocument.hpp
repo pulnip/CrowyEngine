@@ -71,10 +71,6 @@ namespace Crowy
     }
 
     // paths in the file resolve against `root`
-    StageDocument loadStageDocument(
-        const std::filesystem::path& root,
-        const std::filesystem::path& sceneFile
-    );
     StageDocument loadStageDocument(const std::filesystem::path& root);
     StageSprite loadStageSprite(
         const StageDocument& document,

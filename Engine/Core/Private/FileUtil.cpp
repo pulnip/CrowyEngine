@@ -39,6 +39,18 @@ namespace Crowy
         return readWhole<std::vector<u8>>(path);
     }
 
+    bool isLfsPointer(const std::filesystem::path& file) {
+        constexpr StrView Signature = "version https://git-lfs";
+
+        std::ifstream stream(file, std::ios::binary);
+        Str head(Signature.size(), '\0');
+        stream.read(head.data(), static_cast<std::streamsize>(head.size()));
+
+        return stream.gcount() ==
+                   static_cast<std::streamsize>(Signature.size()) &&
+               head == Signature;
+    }
+
     std::vector<DirectoryEntry> listDirectory(
         const std::filesystem::path& directory
     ) {

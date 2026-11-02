@@ -16,6 +16,9 @@ namespace Crowy
     Str readFileAsString(const std::filesystem::path&);
     std::vector<u8> readFileAsBinary(const std::filesystem::path&);
 
+    // Whether the file opens with a Git LFS pointer's signature.
+    bool isLfsPointer(const std::filesystem::path&);
+
     // The entries of a directory sorted by name; an unreadable or missing one
     // gives none.
     std::vector<DirectoryEntry> listDirectory(const std::filesystem::path&);

@@ -1,4 +1,0 @@
-# StageEditor's goldens: the Backlot commit they were taken at and the
-# lighting keys pinned for every cut; the launch picture is StageEditor.<backend>.png
-backlot 3bf2b9b80dded6f5dc7052e4374ddf0c602f5e24
-keys day night

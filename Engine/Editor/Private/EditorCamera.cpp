@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
-#include <utility>
 
 #include "ClassRegistry.hpp"
 #include "InputProvider.hpp"
@@ -45,7 +44,6 @@ namespace Crowy
                     -MaxPitch,
                     MaxPitch
                 );
-                moved = true;
                 RecomputeView();
             }
         }
@@ -83,7 +81,6 @@ namespace Crowy
         const auto speed = moveSpeed * (fast ? 4.0f : 1.0f);
 
         position = position + direction * (speed * static_cast<f32>(deltaTime));
-        moved = true;
         RecomputeView();
     }
 
@@ -106,14 +103,6 @@ namespace Crowy
 
     Vec4 EditorCamera::Rotation() const noexcept {
         return quat(rotateY(yaw), rotateX(pitch));
-    }
-
-    Vec3 EditorCamera::Forward() const noexcept {
-        return static_cast<Vec3>(rotateMat(Rotation())[2]);
-    }
-
-    bool EditorCamera::TakeMoved() noexcept {
-        return std::exchange(moved, false);
     }
 
     // clang-format off

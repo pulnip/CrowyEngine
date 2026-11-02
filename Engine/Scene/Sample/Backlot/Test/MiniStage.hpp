@@ -1,10 +1,24 @@
 #pragma once
 
 #include "JsonLoader.hpp"
+#include "MeshGenerator.hpp"
 #include "StageLoad.hpp"
 
 namespace Crowy
 {
+    // a unit square facing +Z, u along -X and v down: the contract's corner
+    // for (u0, v0) is its front's top-left
+    inline MeshData makeStageUnitQuad() {
+        return MakePlane(unitZ(), -unitX(), Vec2{0.5f, 0.5f});
+    }
+
+    // a unit quad facing +Z stretched to width x height, then yawed and moved
+    inline Mat4 quadToWorld(const StageQuad& quad) {
+        return translateMat(quad.position) *
+               rotateYMat(static_cast<f32>(toRadian(quad.yaw))) *
+               scaleMat({quad.width, quad.height, 1.0f});
+    }
+
     // the models as the loader leaves them: a slot per material and a box of
     // the model's size standing on the ground
     inline LoadedStage miniStage() {
@@ -57,11 +71,6 @@ namespace Crowy
                     ModelSlot{.material = material, .bounds = data.bounds}
                 );
         }
-        for(const auto& material: stage.document.materials)
-            stage.samplers.emplace(material.texture, material.sampler);
-        stage.unitQuad = makeStageUnitQuad();
-        stage.capacities.materials = countStageMaterials(stage);
-        stage.capacities.draws = countStageDraws(stage);
 
         return stage;
     }

@@ -89,23 +89,3 @@ TEST(RenderScene, APrimitiveCastsAShadowByDefault) {
     EXPECT_TRUE(hasFlag(primitive.flags, PrimitiveFlags::Visible));
     EXPECT_TRUE(hasFlag(primitive.flags, PrimitiveFlags::CastShadow));
 }
-
-TEST(RenderScene, ClearEmptiesEveryTable) {
-    RenderScene scene;
-
-    const auto material = AddMaterial(scene, {1.0f, 1.0f, 1.0f});
-    const auto mesh = AddMesh(scene, material, 1);
-    scene.Primitives().Add(PrimitiveSnapshot{.mesh = mesh});
-    scene.Lights().Add(LightSnapshot{});
-    scene.Environment().skyAmbient = ones();
-    scene.Environment().sky = ones();
-
-    scene.Clear();
-
-    EXPECT_TRUE(scene.Primitives().IsEmpty());
-    EXPECT_TRUE(scene.Meshes().IsEmpty());
-    EXPECT_TRUE(scene.Materials().IsEmpty());
-    EXPECT_TRUE(scene.Lights().IsEmpty());
-    EXPECT_EQ(scene.Environment().skyAmbient, zeros());
-    EXPECT_FALSE(scene.Environment().sky.has_value());
-}

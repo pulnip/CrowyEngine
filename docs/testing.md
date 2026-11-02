@@ -2,7 +2,7 @@
 
 What to run for a change is in `CLAUDE.md` (Verification). This file holds
 the rules behind it: the kinds of test, when one is added, goldens,
-baselines, the stage, the other machine, and what a test has to prove.
+baselines, Backlot, the other machine, and what a test has to prove.
 
 ## Kinds
 
@@ -16,13 +16,13 @@ a change adds is the Verification table in `CLAUDE.md`.
 | `render` | a window | `*Spike`: one backend semantic pinned by its frame-60 golden |
 | `app` | a window and content | a host starts, runs its frames and shuts down by itself, with no assert or debug-layer error |
 | `scenario` | CPU, long simulations | sample content behaves: the puzzles solve, their pinned hashes hold |
-| `content` | `../Backlot`, or `Content/Backlot` alone | the external set imports at its pinned commit, skipped without it; the imported set against its source copy, which needs no checkout |
+| `content` | `../Backlot`, or `Content/Backlot` alone | the external set's scene file held to its own totals, known rows, instance and quad counts and lighting keys, skipped without it; the imported set against its source copy, which needs no checkout |
 
 Outside ctest:
 - An example whose declaration names no `TEST` is built only.
   `Tools/smoke_run.ps1 <exe>` runs one when you want to look at it.
 - Tolerance-0 baselines (below), benchmarks (`Tools/bench_run.ps1`), and
-  the stage scripts.
+  the editor scripts.
 
 Words used here:
 - **Smoke** run: one executable through `Tools/smoke_run`, the way its
@@ -78,8 +78,8 @@ which runs it through `Tools/smoke_run.ps1` (macOS: `smoke_run.sh`).
 - A check gets no arguments and must also exit within 60 s.
 - The run fails on a crash, a nonzero exit, a hang, or a D3D12 debug-layer
   error (the script sets `CROWY_D3D_DEBUG_BREAK=1`).
-- Exit 77 is a skip: the program's content is missing (`StageEditor`
-  without `../Backlot`).
+- Exit 77 is a skip: the program's content is missing. The skip is
+  generic; a program may use it, and `smoke_run` reports it as skipped.
 
 By hand, `Tools/smoke_run.ps1 <exe> [capture-path]` runs it the same way.
 - A capture path writes one frame there as a BMP; without one,
@@ -110,7 +110,7 @@ A golden is a spike's frame-60 picture at
 
 A sample's picture under `Engine/*/Sample/Golden/` is a baseline, not a
 golden. ctest never compares it. It is the "before" of a tolerance-0
-comparison, and the stage scripts' launch picture. It is re-recorded only
+comparison, and the editor scripts' launch picture. It is re-recorded only
 when the owner accepts a new look, once, not after every tweak.
 
 ## Tolerance-0 baselines
@@ -124,21 +124,23 @@ This is a manual step for that claim, not part of every run.
 pictures, for the one corner a host draws and the baseline does not, as
 `Tools/playground_edit` does for the Editor's port chip.
 
-## The stage
+## Backlot
 
-`Tools/stage_cuts.ps1` checks every cut of Backlot's scene in the pinned
-keys against `Engine/Render/Sample/Golden/StageEditor/*.<dx12|metal>.png`.
-Run it by hand when the Stage loader or Backlot changes.
-- The pictures are stamped with a Backlot commit
-  (`StageEditor.backlot.txt`).
-- A Backlot at another commit, or with changes to files the editor reads,
-  is captured but not compared (77).
-- `-Record` re-records and re-stamps.
+`CrowySampleBacklotSourceTest` (`content`) reads the sibling `../Backlot`
+checkout in place: its scene file against the totals and known rows, and the
+cuts. It is a gtest binary that ctest runs directly, not through `smoke_run`.
+Without the checkout, or with its palette still a Git LFS pointer, it exits 77
+before any test runs. Run it when the importer, the Backlot reader or Backlot
+changes.
 
-`Tools/stage_task.ps1` performs the owner's hand task over the port and
-asserts each step. The `content` label covers Backlot's import itself.
+`ImportBacklot` writes `Content/Backlot`; run to a scratch folder
+(`--out`), `diff -r` against `Content/Backlot` shows whether a change moved
+the output. `CrowySampleBacklotContentTest` covers that copy without the
+checkout.
 
-`Tools/playground_edit.ps1` (and `.sh`) does the same for Scene View editing: a
+## The editor
+
+`Tools/playground_edit.ps1` (and `.sh`) drives Scene View editing: a
 pick, the gizmo, then a fresh run held against the baseline at tolerance 0.
 Given the `Editor` executable it opens Playground's scene file there, and holds
 the fresh run (view and panel off) against `Game`'s picture of the file.

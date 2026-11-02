@@ -140,9 +140,6 @@ namespace Crowy
         // that ended
         u64 FrameNumber() const { return OS::Get()->Clock().Frame(); }
 
-        // the lit views' clear, as a lighting key's sky, from the next frame;
-        // the pipeline stays as it is
-        void SetClearColor(Color color) noexcept { config.clearColor = color; }
         // the scene view's size from the next frame on; a zero side is
         // ignored, as a collapsed window's
         void SetSceneViewSize(u32 width, u32 height) noexcept;
@@ -152,11 +149,6 @@ namespace Crowy
         // the cursor hidden for this frame, as a look turning the camera
         // asks; asked again every frame it holds
         void RequestRelativeMouse() noexcept { relativeMouse = true; }
-        // the back buffer of `frame` to `path` as a BMP, with the
-        // capture_frame verb's checks; why not, empty once queued
-        Str RequestCapture(Str path, u64 frame) {
-            return captures->Request(std::move(path), frame);
-        }
 
         // the session the next frame draws, which the subclass owns; never
         // inside record

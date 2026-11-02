@@ -113,10 +113,11 @@ TEST(BacklotImport, AQuadsFrontTopLeftTakesItsFirstUVWhereStageDrawsIt) {
     const auto toWorld =
         imported.GetWorld().WorldMatrix(imported.Actor("sign-a"));
     const auto built = MakePlane(-unitZ(), unitX(), 0.5f);
-    ASSERT_EQ(built.vertices.size(), stage.unitQuad.vertices.size());
+    const auto unitQuad = makeStageUnitQuad();
+    ASSERT_EQ(built.vertices.size(), unitQuad.vertices.size());
     for(usize i = 0; i < built.vertices.size(); ++i) {
         const auto& ours = built.vertices[i];
-        const auto& stages = stage.unitQuad.vertices[i];
+        const auto& stages = unitQuad.vertices[i];
         ASSERT_EQ(ours.texCoord, stages.texCoord);
 
         expectNear(

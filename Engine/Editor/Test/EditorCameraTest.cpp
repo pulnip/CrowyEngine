@@ -1,4 +1,5 @@
 #include <bitset>
+#include <numbers>
 
 #include <gtest/gtest.h>
 
@@ -94,4 +95,24 @@ TEST(EditorCamera, AnIgnoredKeyDoesNotFlyTheCamera) {
     camera.PollInput(held);
     camera.Update(1.0);
     EXPECT_GT(camera.position.z, 0.0f);
+}
+
+TEST(EditorCamera, AnOrthographicLookStraightDownKeepsNorthUp) {
+    EditorCamera camera{EditorCut{
+        .name = "plan",
+        .position = {0.0f, 100.0f, 0.0f},
+        .pitch = std::numbers::pi_v<f32> / 2,
+        .lens = {
+            .nearZ = 0.3f,
+            .farZ = 200.0f,
+            .orthographic = true,
+            .orthoHalfHeight = 52.0f
+        }
+    }};
+
+    const auto clip = camera.Projection(1.0f) * camera.View() *
+                      toVec4(Vec3{0.0f, 0.0f, 52.0f}, 1.0f);
+
+    EXPECT_NEAR(clip.y / clip.w, 1.0f, 1e-4f);
+    EXPECT_NEAR(clip.x / clip.w, 0.0f, 1e-4f);
 }

@@ -4,9 +4,9 @@
 #
 #   . Tools/port.ps1
 #   Wait-Port
-#   Set-PortProperty editor cut street
+#   Set-PortProperty editor snap true
 #   Get-PortProperty camera position
-#   Save-PortFrame captures/street.bmp
+#   Save-PortFrame captures/frame.bmp
 #   Invoke-Port quit
 #
 # Every function throws when the port answers with an error.

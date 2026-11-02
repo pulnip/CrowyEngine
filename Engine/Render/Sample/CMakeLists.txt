@@ -1,14 +1,6 @@
-# the film set the stage samples and their tests read, a sibling checkout
-# with Git LFS; tests skip when it is missing
-cmake_path(ABSOLUTE_PATH CMAKE_SOURCE_DIR NORMALIZE OUTPUT_VARIABLE CROWY_SOURCE_PARENT)
-cmake_path(GET CROWY_SOURCE_PARENT PARENT_PATH CROWY_SOURCE_PARENT)
-set(CROWY_BACKLOT_DIR "${CROWY_SOURCE_PARENT}/Backlot" CACHE PATH "Backlot's checkout")
-
-add_subdirectory(Editor)
 if(CROWY_ENABLE_PHYSICS)
     add_subdirectory(PhysicsSync)
 endif()
-add_subdirectory(Stage)
 
 # the sample class every windowed render sample, spike and the Island derive,
 # and the cameras they share
@@ -85,21 +77,3 @@ if(CROWY_ENABLE_PHYSICS)
         Crowy::SampleRenderApp
     )
 endif()
-
-# Backlot's film set, read from the sibling checkout CROWY_BACKLOT_DIR names;
-# exits 77 (skipped) without it
-crowy_declare_example(StageEditor
-    TEST app
-SOURCES
-    StageContent.cpp
-    StageEditor.cpp
-DEPENDS
-    Crowy::Reflection
-    Crowy::SampleEditor
-    Crowy::SampleRenderApp
-    Crowy::SampleStage
-)
-set_source_files_properties(StageEditor.cpp
-PROPERTIES
-    COMPILE_DEFINITIONS "CROWY_BACKLOT_DIR=\"${CROWY_BACKLOT_DIR}\""
-)

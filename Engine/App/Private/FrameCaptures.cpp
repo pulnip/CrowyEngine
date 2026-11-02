@@ -141,16 +141,6 @@ namespace Crowy
         return {};
     }
 
-    Str FrameCaptures::Request(Str path, u64 frame) {
-        const std::array frames{frame};
-        const std::array paths{std::move(path)};
-        if(auto refusal = refuse({}, frames, paths); !refusal.empty())
-            return refusal;
-        queue({}, frames, paths);
-
-        return {};
-    }
-
     Str FrameCaptures::refuse(
         StrView target,
         std::span<const u64> frames,

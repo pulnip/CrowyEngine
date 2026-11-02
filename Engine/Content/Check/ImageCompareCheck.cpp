@@ -431,7 +431,6 @@ namespace Crowy
             return comparison.similar ? 0 : 1;
         }
 
-        // Tools/stage_cuts.ps1 and .sh read the row's columns by position
         int compareEdgeFiles(const Args& args) {
             const auto& pathA = args.paths[0];
             const auto& pathB = args.paths[1];

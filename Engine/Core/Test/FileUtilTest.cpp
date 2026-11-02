@@ -97,3 +97,27 @@ TEST(ListDirectoryTest, EntriesComeSortedByNameAndAMissingDirectoryIsEmpty) {
 
     std::filesystem::remove_all(base);
 }
+
+TEST(FileUtil, RecognizesAnLfsPointer) {
+    const auto directory = std::filesystem::temp_directory_path();
+    const auto pointer = directory / "FileUtilTest_pointer.png";
+    const auto real = directory / "FileUtilTest_real.png";
+    const auto tiny = directory / "FileUtilTest_tiny.png";
+    {
+        std::ofstream(pointer, std::ios::binary)
+            << "version https://git-lfs.github.com/spec/v1\noid "
+               "sha256:00\nsize 268\n";
+        std::ofstream(real, std::ios::binary)
+            << "\x89PNG\r\n\x1a\n and more bytes than the signature";
+        std::ofstream(tiny, std::ios::binary) << "ver";
+    }
+
+    EXPECT_TRUE(isLfsPointer(pointer));
+    EXPECT_FALSE(isLfsPointer(real));
+    EXPECT_FALSE(isLfsPointer(tiny));
+    EXPECT_FALSE(isLfsPointer(directory / "FileUtilTest_missing.png"));
+
+    std::filesystem::remove(pointer);
+    std::filesystem::remove(real);
+    std::filesystem::remove(tiny);
+}

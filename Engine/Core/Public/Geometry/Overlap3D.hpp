@@ -1,5 +1,8 @@
 #pragma once
 
+#include <algorithm>
+#include <cmath>
+
 #include "LinearAlgebra.hpp"
 #include "Primitives.hpp"
 
@@ -45,5 +48,16 @@ namespace Crowy
                          reach(m[1], box.halfScale.y) +
                          reach(m[2], box.halfScale.z)
         };
+    }
+
+    // zero inside the box
+    inline f32 distanceToBox(Vec3 point, const AABB3D& box) noexcept {
+        const auto outside = Vec3{
+            std::max(0.0f, std::abs(point.x - box.center.x) - box.halfScale.x),
+            std::max(0.0f, std::abs(point.y - box.center.y) - box.halfScale.y),
+            std::max(0.0f, std::abs(point.z - box.center.z) - box.halfScale.z)
+        };
+
+        return norm(outside);
     }
 }

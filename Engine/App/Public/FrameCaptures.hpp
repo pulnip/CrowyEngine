@@ -42,9 +42,6 @@ namespace Crowy
         // capture_frame
         void RegisterVerbs(CommandPort& port);
 
-        // the back buffer of `frame` to `path` as a BMP, with the
-        // capture_frame verb's checks; why not, empty once queued
-        Str Request(Str path, u64 frame);
         // the requests due this frame, one per target, resolved by name
         std::span<TargetReadback> TakeDue();
         // after the walker recorded what TakeDue gave it

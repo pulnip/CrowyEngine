@@ -615,18 +615,11 @@ namespace Crowy
         return sprite;
     }
 
-    StageDocument loadStageDocument(
-        const std::filesystem::path& root,
-        const std::filesystem::path& sceneFile
-    ) {
-        auto document = loadJsonFile<StageDocument>(sceneFile);
+    StageDocument loadStageDocument(const std::filesystem::path& root) {
+        auto document = loadJsonFile<StageDocument>(root / StageScenePath);
         document.root = root;
 
         return document;
-    }
-
-    StageDocument loadStageDocument(const std::filesystem::path& root) {
-        return loadStageDocument(root, root / StageScenePath);
     }
 
     StageSprite loadStageSprite(
