@@ -7,8 +7,18 @@
 
 namespace Crowy
 {
+    struct DirectoryEntry {
+        Str name;
+        std::filesystem::path path;
+        bool isDirectory = false;
+    };
+
     Str readFileAsString(const std::filesystem::path&);
     std::vector<u8> readFileAsBinary(const std::filesystem::path&);
+
+    // The entries of a directory sorted by name; an unreadable or missing one
+    // gives none.
+    std::vector<DirectoryEntry> listDirectory(const std::filesystem::path&);
 
     // Writes `<path>.tmp` beside the target and renames it over; on failure
     // the temporary is removed, the target is untouched and it throws.

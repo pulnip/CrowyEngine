@@ -244,7 +244,8 @@ namespace Crowy
                 }
             );
 
-            uiRenderer->Prepare(cmdList, panel->Get());
+            uiRenderer->DrawPanel("Crowy", panel->Get());
+            uiRenderer->Prepare(cmdList);
 
             auto colorAttachment = backBuffer;
             colorAttachment.clearColor = SKY_COLOR;

@@ -157,6 +157,13 @@ the file at tolerance 0, and a hundred `set_tab` in a hundred held frames
 drawing two pictures in alternation. Run it by hand when Play, the tabs, the
 viewport or `SceneViewEditor::DrawImage` change.
 
+`Tools/editor_dock.ps1` (and `.sh`) runs the `Editor` on Backlot with
+`--port-input --hold`, turns `debug.showPanel` on, checks that the `view` rect
+sits inside the window and is smaller than it, captures the back buffer and
+`SceneView` into the out-dir (the Inspector is only checked by eye), and turns
+it off again to check that the viewport is the whole window. Run it by hand
+when the dock, a panel or `UIRenderer` change.
+
 ## The input
 
 `Tools/input_checks.ps1` (and `.sh`) runs Playground held with

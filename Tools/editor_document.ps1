@@ -233,6 +233,11 @@ try {
     Assert-That ((Get-PortProperty console lines) -eq 0) "clear empties the console"
     Assert-That ((Get-PortProperty console error) -eq 0) "clear zeroes the error count"
     Assert-That ((Get-PortProperty console clear) -eq $false) "clear reads back false"
+    Assert-That ((Get-PortProperty console filter) -eq 'Trace') "console.filter starts at Trace"
+    Set-PortProperty console filter 'Warn'
+    Assert-That ((Get-PortProperty console filter) -eq 'Warn') "console.filter reads back Warn"
+    Set-PortProperty console filter 'Trace'
+    Assert-That ((Get-PortProperty console filter) -eq 'Trace') "console.filter reads back Trace"
 
     # 10. quit is refused while dirty, and works once discarded
     Set-PortProperty editor selected $sphere

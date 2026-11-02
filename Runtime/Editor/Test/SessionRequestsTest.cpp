@@ -1,3 +1,4 @@
+#include <expected>
 #include <filesystem>
 #include <fstream>
 #include <memory>
@@ -14,6 +15,7 @@
 #include "SceneDocument.hpp"
 #include "SessionRequests.hpp"
 #include "System.hpp"
+#include "UnsavedEditsPrompt.hpp"
 
 using namespace Crowy;
 
@@ -110,6 +112,7 @@ namespace
         std::filesystem::path opened;
         int sessionsMade = 0;
         bool playFails = false;
+        Refusal refusal = Refusal::None;
 
         void SetUp() override {
             folder = std::filesystem::temp_directory_path() /
@@ -192,8 +195,9 @@ namespace
         }
 
         RequestDone recordInto(Str& result, int& done) {
-            return [&](const Str& error) {
+            return [&](const Str& error, Refusal why) {
                 result = error;
+                refusal = why;
                 ++done;
                 bindings.calls.push_back(Call::Done);
             };
@@ -264,6 +268,55 @@ TEST_F(SessionRequestsTest, ADirtyDocumentRefusesAnOpenUnlessEditsAreDropped) {
     requests->RunNext();
 
     EXPECT_TRUE(error.empty());
+    EXPECT_EQ(document->Path(), other);
+    EXPECT_FALSE(document->Dirty());
+}
+
+TEST_F(SessionRequestsTest, OnlyTheDirtyRefusalIsOneAPersonMaySettle) {
+    const auto other = writeScene("other.scene.json");
+    Str error;
+    int done = 0;
+
+    requests->Push(
+        OpenScene{folder / "missing.scene.json"},
+        recordInto(error, done)
+    );
+    requests->RunNext();
+    EXPECT_FALSE(error.empty());
+    EXPECT_EQ(refusal, Refusal::None);
+
+    edit();
+    requests->Push(OpenScene{other}, recordInto(error, done));
+    requests->RunNext();
+    EXPECT_FALSE(error.empty());
+    EXPECT_EQ(refusal, Refusal::UnsavedEdits);
+
+    requests->Push(OpenScene{other, true}, recordInto(error, done));
+    requests->RunNext();
+    EXPECT_TRUE(error.empty());
+    EXPECT_EQ(refusal, Refusal::None);
+}
+
+TEST_F(SessionRequestsTest, ARefusedOpenAsksThePromptWhichDiscardOpens) {
+    edit();
+    const auto other = writeScene("other.scene.json");
+    UnsavedEditsPrompt prompt{
+        {.save = []() -> std::expected<void, Str> { return {}; },
+         .open =
+             [this](OpenScene open) { requests->Push(std::move(open), {}); },
+         .quit = [] {}}
+    };
+    requests->Push(OpenScene{other}, [&](const Str&, Refusal why) {
+        if(why == Refusal::UnsavedEdits)
+            prompt.AskOpen(OpenScene{other}, "first.scene.json");
+    });
+    requests->RunNext();
+    ASSERT_TRUE(prompt.Asking());
+    ASSERT_EQ(document->Path(), opened);
+
+    prompt.Resolve(UnsavedEditsPrompt::Choice::Discard);
+    requests->RunNext();
+
     EXPECT_EQ(document->Path(), other);
     EXPECT_FALSE(document->Dirty());
 }

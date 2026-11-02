@@ -12,21 +12,31 @@
 
 #include "ClassRegistry.hpp"
 #include "ConsoleLog.hpp"
+#include "ConsolePanel.hpp"
 #include "DOM.hpp"
+#include "DockLayout.hpp"
 #include "FrameHost.hpp"
 #include "GameSession.hpp"
+#include "HierarchyPanel.hpp"
+#include "InspectorPanel.hpp"
 #include "Log.hpp"
 #include "Main.hpp"
+#include "MainMenuBar.hpp"
 #include "PathUtil.hpp"
 #include "PortStatusChip.hpp"
+#include "ProjectPanel.hpp"
 #include "PropertyWalker.hpp"
 #include "RenderAssets.hpp"
+#include "SaveAsDialog.hpp"
 #include "SceneDocument.hpp"
 #include "SceneViewEditor.hpp"
 #include "SessionRequests.hpp"
 #include "StatsOverlay.hpp"
+#include "ToolStrip.hpp"
 #include "UIRenderer.hpp"
+#include "UnsavedEditsPrompt.hpp"
 #include "ViewCamera.hpp"
+#include "ViewportPanel.hpp"
 #include "WorldSession.hpp"
 
 namespace Crowy
@@ -37,8 +47,8 @@ namespace Crowy
         bool dirty = false;
     };
 
-    // the `console` target: lines held per level; a write of clear empties
-    // the store and reads back false
+    // the `console` target: lines held per level and the panel's minimum
+    // level; a write of clear empties the store and reads back false
     struct ConsoleReport {
         u32 trace = 0;
         u32 debug = 0;
@@ -47,6 +57,7 @@ namespace Crowy
         u32 error = 0;
         u32 fatal = 0;
         u32 lines = 0;
+        LogLevel filter = LogLevel::Trace;
         bool clear = false;
     };
 
@@ -79,6 +90,7 @@ namespace Crowy
     private:
         static constexpr auto PanelToggleKey = KeyCode::P;
         static constexpr auto StatsToggleKey = KeyCode::I;
+        static constexpr CStr IniFile = "Editor.imgui.ini";
         static constexpr CStr PlayLock =
             "Play is running: stop it before changing the scene";
 
@@ -94,6 +106,7 @@ namespace Crowy
 
             void Unbind() override {
                 editor.panel = Column({});
+                editor.hierarchyPanel.Reset();
                 static_cast<ViewCamera&>(editor.Camera()).Show(nullptr);
                 editor.sceneView.reset();
             }
@@ -124,6 +137,7 @@ namespace Crowy
 
         std::shared_ptr<ConsoleLog> console;
         Bindings bindings{*this};
+        AssetRoots roots;
         // the meshes and textures every session of the document borrows
         RAII<RenderAssets> assets;
         std::optional<SceneDocument> document;
@@ -151,6 +165,20 @@ namespace Crowy
         GameReport gameReport;
         // where the viewport's image was drawn this frame
         std::optional<SceneImage> viewport;
+        HierarchyPanel hierarchyPanel;
+        ProjectPanel projectPanel;
+        ConsolePanel consolePanel;
+        InspectorPanel inspectorPanel;
+        ViewportPanel viewportPanel;
+        MainMenuBar menuBar;
+        SaveAsDialog saveAsDialog{[this](const std::filesystem::path& file) {
+            return logged(document->SaveAs(file));
+        }};
+        UnsavedEditsPrompt unsavedPrompt{
+            {.save = [this] { return logged(document->Save()); },
+             .open = [this](OpenScene open) { pushOpen(std::move(open)); },
+             .quit = [] { OS::Get()->Clock().RequestQuit(); }}
+        };
         // after everything the targets' callbacks reach
         PortExposures exposures;
         // before the queue, which owns the Play session they point at
@@ -169,7 +197,7 @@ namespace Crowy
                   std::make_unique<ViewCamera>()
               ),
               console(ConsoleLog::Attach()) {
-            Debug().showPanel = true;
+            Debug().showPanel = false;
             Debug().sceneView = true;
         }
 
@@ -177,20 +205,22 @@ namespace Crowy
         RenderSession& openSession(
             RHIDevice& device,
             GeometryPool& pool,
-            const AssetRoots& roots
+            const AssetRoots& assetRoots
         ) override {
+            roots = assetRoots;
             assets = std::make_unique<RenderAssets>(device, pool, roots);
-            document.emplace([&shared = *assets, roots] {
+            document.emplace([&shared = *assets, assetRoots] {
                 return std::make_unique<WorldSession>(
-                    std::make_unique<RenderSession>(shared, roots),
+                    std::make_unique<RenderSession>(shared, assetRoots),
                     SystemRegistry::Global().WithoutGameplay()
                 );
             });
-            requests.emplace(*document, bindings, [&shared = *assets, roots] {
-                return std::make_unique<GameSession>(
-                    std::make_unique<RenderSession>(shared, roots)
-                );
-            });
+            requests
+                .emplace(*document, bindings, [&shared = *assets, assetRoots] {
+                    return std::make_unique<GameSession>(
+                        std::make_unique<RenderSession>(shared, assetRoots)
+                    );
+                });
 
             return session().Render();
         }
@@ -206,6 +236,10 @@ namespace Crowy
 
         Str quitRefusal() override {
             return document->Dirty() ? unsavedEdits(*document) : Str{};
+        }
+
+        void windowCloseRefused() override {
+            unsavedPrompt.AskQuit(documentName());
         }
 
         void pollInput(const InputProvider& input) override {
@@ -254,57 +288,69 @@ namespace Crowy
                 formats.color,
                 formats.depth
             );
+            // a scripted or captured run sees the default layout
+            const auto& runtime = Runtime();
+            ImGui::GetIO().IniFilename =
+                runtime.portInput || !runtime.captures.empty() ? nullptr
+                                                               : IniFile;
 
-            LOG_INFO(
-                "Editor",
-                "P toggles the inspector panel, I the frame stats"
-            );
+            LOG_INFO("Editor", "P toggles the panels, I the frame stats");
         }
 
         std::span<const RHITextureBarrier> prepareUI(
             RHICommandList& cmdList
         ) override {
-            // first, so the windows after it sit above the full-window view
-            const auto& debug = Debug();
-            drawViewport();
+            // the panel itself may flip it mid-frame; the frame keeps one
+            const bool docked = Debug().showPanel;
+            if(docked)
+                menuBar.Draw(menuActions());
+            submitDockSpace(docked);
 
-            // their own windows, closed before the SetNextWindow* below land
+            // first, so the windows after it sit above the full-window view
+            const bool hasImage = SceneViewID() != 0;
+            if(docked) {
+                viewport = viewportPanel.DrawDocked(
+                    hasImage,
+                    toolState(),
+                    toolActions(),
+                    viewportHooks()
+                );
+            }
+            else {
+                viewport = viewportPanel.DrawFull(hasImage, viewportHooks());
+            }
+
+            // their own windows
             if(auto* port = Port())
                 drawPortStatusChip(port->Status());
-            if(debug.showStats)
+            if(Debug().showStats)
                 statsOverlay.Draw(LastFrameStats());
 
-            // the port, the keys or the panel itself may have moved it
-            if(debug != shownDebug) {
-                shownDebug = debug;
-                panelDirty = true;
-            }
-            // here, before Prepare: a callback runs inside the tree's submit
-            // and may only raise the flag
-            if(std::exchange(panelDirty, false))
-                panel = buildPanel();
+            if(docked)
+                drawPanels();
 
             if(sceneView->UpdateOverlay())
                 panelDirty = true;
 
-            if(debug.showPanel) {
-                // Prepare opens the shared "Crowy" window, whose saved rect
-                // may have been left collapsed or off-screen
-                ImGui::SetNextWindowPos(
-                    ImVec2(8.0f, 8.0f),
-                    ImGuiCond_Appearing
-                );
-                ImGui::SetNextWindowSize(
-                    ImVec2(360.0f, 640.0f),
-                    ImGuiCond_Appearing
-                );
-                ImGui::SetNextWindowCollapsed(false, ImGuiCond_Appearing);
+            // the port, the keys or the panel itself may have moved it
+            const auto& debug = Debug();
+            if(debug != shownDebug) {
+                shownDebug = debug;
+                panelDirty = true;
+            }
+            // here, before the draw: a callback runs inside the tree's submit
+            // and may only raise the flag
+            if(std::exchange(panelDirty, false))
+                panel = buildPanel();
 
-                uiRenderer->Prepare(cmdList, panel);
+            if(docked) {
+                inspectorPanel
+                    .Draw(*uiRenderer, panel, requests->Playing() != nullptr);
             }
-            else {
-                uiRenderer->Prepare(cmdList);
-            }
+            saveAsDialog.Draw();
+            unsavedPrompt.Draw(saveAsDialog.IsOpen());
+
+            uiRenderer->Prepare(cmdList);
 
             return uiRenderer->TextureAcquires();
         }
@@ -325,54 +371,97 @@ namespace Crowy
             static_cast<ViewCamera&>(Camera()).Snapshot() = drawn->Camera();
         }
 
-        // the image fills the window; the Game tab shows it with no input
-        void drawViewport() {
-            viewport.reset();
-            const auto sceneViewId = SceneViewID();
-            if(sceneViewId == 0) {
-                sceneView->DrawImage(0, Vec2{}, false);
+        ViewportPanel::Hooks viewportHooks() {
+            return {
+                .drawImage =
+                    [this](std::optional<Vec2> size) {
+                        // the Game tab shows the image with no input
+                        return size ? sceneView->DrawImage(
+                                          SceneViewID(),
+                                          *size,
+                                          tab == ViewTab::Scene
+                                      )
+                                    : sceneView->DrawImage(0, Vec2{}, false);
+                    },
+                .resize =
+                    [this](u32 width, u32 height) {
+                        SetSceneViewSize(width, height);
+                    }
+            };
+        }
 
-                return;
-            }
-
-            const auto* main = ImGui::GetMainViewport();
-            ImGui::SetNextWindowPos(main->WorkPos);
-            ImGui::SetNextWindowSize(main->WorkSize);
-            ImGui::PushStyleVar(
-                ImGuiStyleVar_WindowPadding,
-                ImVec2(0.0f, 0.0f)
+        void drawPanels() {
+            hierarchyPanel.Draw(
+                session().GetWorld(),
+                sceneView->Editor().Selection(),
+                [this](ActorId actor) { sceneView->Editor().Select(actor); }
             );
-            ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
-            constexpr auto Flags = ImGuiWindowFlags_NoDecoration |
-                                   ImGuiWindowFlags_NoMove |
-                                   ImGuiWindowFlags_NoSavedSettings |
-                                   ImGuiWindowFlags_NoBringToFrontOnFocus |
-                                   ImGuiWindowFlags_NoBackground;
-            if(ImGui::Begin("Viewport", nullptr, Flags)) {
-                const auto size = ImGui::GetContentRegionAvail();
-                viewport = sceneView->DrawImage(
-                    sceneViewId,
-                    Vec2{size.x, size.y},
-                    tab == ViewTab::Scene
-                );
-            }
-            else {
-                sceneView->DrawImage(0, Vec2{}, false);
-            }
-            ImGui::End();
-            ImGui::PopStyleVar(2);
+            projectPanel.Draw(roots, [this](const std::filesystem::path& file) {
+                pushOpen(OpenScene{file});
+            });
+            consolePanel.Draw(*console);
+        }
 
-            if(viewport) {
-                SetSceneViewSize(
-                    static_cast<u32>(viewport->size.x),
-                    static_cast<u32>(viewport->size.y)
-                );
-            }
+        MainMenuBar::Actions menuActions() {
+            return {
+                .save = [this] { logged(document->Save()); },
+                .saveAs = [this] { saveAsDialog.Open(document->Path()); }
+            };
+        }
+
+        ToolStrip::State toolState() {
+            const auto* playing = requests->Playing();
+
+            return {
+                .tab = tab,
+                .playing = playing != nullptr,
+                .paused = playing != nullptr && playing->Paused()
+            };
+        }
+
+        ToolStrip::Actions toolActions() {
+            return {
+                .showTab =
+                    [this](ViewTab next) { requests->Push(ShowTab{next}, {}); },
+                .play = [this] { requests->Push(StartPlay{}, {}); },
+                .togglePause =
+                    [this] {
+                        if(auto* playing = requests->Playing())
+                            playing->SetPaused(!playing->Paused());
+                    },
+                .stop = [this] { requests->Push(StopPlay{}, {}); }
+            };
+        }
+
+        // a refused open asks what to do with the edits; any other failure is
+        // already in the Console
+        void pushOpen(OpenScene open) {
+            const auto file = open.path;
+            requests->Push(
+                std::move(open),
+                [this, file](const Str&, Refusal refusal) {
+                    if(refusal == Refusal::UnsavedEdits)
+                        unsavedPrompt.AskOpen(OpenScene{file}, documentName());
+                }
+            );
+        }
+
+        Str documentName() const {
+            return toUTF8String(document->Path().filename());
+        }
+
+        std::expected<void, Str> logged(std::expected<void, Str> saved) {
+            if(!saved)
+                LOG_ERROR("Editor", "cannot save: {}", saved.error());
+
+            return saved;
         }
 
         void lock(GameSession* playing) {
             gameExposures = PortExposures(Port());
             sceneView->Editor().SetReadOnly(playing ? Str(PlayLock) : Str{});
+            // a field mid-edit would commit through the read-only inspector
+            inspectorPanel.CloseEdit();
             panelDirty = true;
             if(playing != nullptr)
                 exposeGame(*playing);
@@ -406,6 +495,7 @@ namespace Crowy
                 .error = count(LogLevel::Error),
                 .fatal = count(LogLevel::Fatal),
                 .lines = static_cast<u32>(console->Lines().size()),
+                .filter = consolePanel.Minimum()
             };
         }
 
@@ -511,6 +601,7 @@ namespace Crowy
                 [this] {
                     if(consoleReport.clear)
                         console->Clear();
+                    consolePanel.SetMinimum(consoleReport.filter);
                     refreshReports();
                 }
             );
@@ -586,7 +677,7 @@ namespace Crowy
                 "save_scene",
                 {},
                 [this](const DOM::Value&, Reply reply) {
-                    answerSave(document->Save(), std::move(reply));
+                    answerSave(logged(document->Save()), std::move(reply));
                 }
             );
             port.RegisterVerb(
@@ -600,7 +691,7 @@ namespace Crowy
                         return;
                     }
                     answerSave(
-                        document->SaveAs(toPath(*path)),
+                        logged(document->SaveAs(toPath(*path))),
                         std::move(reply)
                     );
                 }
@@ -610,7 +701,8 @@ namespace Crowy
         void push(SessionRequest request, Reply reply) {
             requests->Push(
                 std::move(request),
-                [this, reply = std::move(reply)](const Str& error) mutable {
+                [this,
+                 reply = std::move(reply)](const Str& error, Refusal) mutable {
                     answer(error, std::move(reply));
                 }
             );
@@ -618,7 +710,6 @@ namespace Crowy
 
         void answerSave(const std::expected<void, Str>& saved, Reply reply) {
             if(!saved) {
-                LOG_ERROR("Editor", "cannot save: {}", saved.error());
                 reply.Error(saved.error());
 
                 return;
@@ -686,6 +777,7 @@ namespace Crowy
         .AddProperty("error", &ConsoleReport::error)
         .AddProperty("fatal", &ConsoleReport::fatal)
         .AddProperty("lines", &ConsoleReport::lines)
+        .AddProperty("filter", &ConsoleReport::filter)
         .AddProperty("clear", &ConsoleReport::clear)
     CROWY_STRUCT_END(ConsoleReport)
     // clang-format on

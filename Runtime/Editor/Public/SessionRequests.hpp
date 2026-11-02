@@ -50,8 +50,12 @@ namespace Crowy
 
     using SessionRequest =
         std::variant<OpenScene, DiscardEdits, StartPlay, StopPlay, ShowTab>;
-    // empty: it ran; else why not
-    using RequestDone = std::move_only_function<void(const Str& error)>;
+    // why a request did not run, when a person may settle it
+    enum class Refusal : u8 { None, UnsavedEdits };
+
+    // `error` empty: it ran; else why not
+    using RequestDone =
+        std::move_only_function<void(const Str& error, Refusal refusal)>;
 
     // why the document's unsaved edits stop an open or a quit
     [[nodiscard]] Str unsavedEdits(const SceneDocument& document);
@@ -76,8 +80,7 @@ namespace Crowy
     };
 
     // The requests that change the document's session or the one drawn, run
-    // one at a time at the frame boundary. It owns the Play session, which
-    // dies before the document does.
+    // one at a time at the frame boundary. It owns the Play session.
     class SessionRequests {
     public:
         using PlayMaker = std::function<RAII<GameSession>()>;

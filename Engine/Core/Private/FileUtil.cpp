@@ -1,5 +1,6 @@
 #include "FileUtil.hpp"
 
+#include <algorithm>
 #include <format>
 #include <fstream>
 #include <stdexcept>
@@ -36,6 +37,28 @@ namespace Crowy
 
     std::vector<u8> readFileAsBinary(const std::filesystem::path& path) {
         return readWhole<std::vector<u8>>(path);
+    }
+
+    std::vector<DirectoryEntry> listDirectory(
+        const std::filesystem::path& directory
+    ) {
+        std::vector<DirectoryEntry> entries;
+        std::error_code error;
+        std::filesystem::directory_iterator it(directory, error);
+        for(; !error && it != std::filesystem::directory_iterator{};
+            it.increment(error)) {
+            std::error_code statusError;
+            entries.push_back(
+                DirectoryEntry{
+                    .name = toUTF8String(it->path().filename()),
+                    .path = it->path(),
+                    .isDirectory = it->is_directory(statusError)
+                }
+            );
+        }
+        std::ranges::sort(entries, {}, &DirectoryEntry::name);
+
+        return entries;
     }
 
     void replaceFileContents(

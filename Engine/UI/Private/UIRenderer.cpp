@@ -187,12 +187,10 @@ namespace Crowy
         );
     }
 
-    void UIRenderer::Prepare(RHICommandList& cmdList, Widget& widget) {
-        ImGui::Begin("Crowy");
+    void UIRenderer::DrawPanel(CStr title, Widget& widget) {
+        ImGui::Begin(title);
         std::visit([](auto& w) { w.submit(); }, widget);
         ImGui::End();
-
-        Prepare(cmdList);
     }
 
     void UIRenderer::Prepare(RHICommandList& cmdList) {

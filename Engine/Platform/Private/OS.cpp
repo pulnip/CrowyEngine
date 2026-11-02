@@ -372,6 +372,7 @@ namespace Crowy
             return false;
 
         LOG_WARN("the window cannot close: {}", why);
+        mainLoop.WindowCloseRefused();
         return true;
     }
 

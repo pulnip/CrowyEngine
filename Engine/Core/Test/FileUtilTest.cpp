@@ -75,3 +75,25 @@ TEST_F(ReplaceFileContentsTest, AFailureLeavesTheTargetAndNoTemporary) {
     EXPECT_EQ(readFileAsString(target), "old");
     EXPECT_FALSE(std::filesystem::exists(base / "target.txt.tmp"));
 }
+
+TEST(ListDirectoryTest, EntriesComeSortedByNameAndAMissingDirectoryIsEmpty) {
+    const auto base =
+        std::filesystem::temp_directory_path() / "CrowyListDirectoryTest";
+    std::filesystem::remove_all(base);
+    std::filesystem::create_directories(base / "beta");
+    std::ofstream(base / "gamma.json") << "{}";
+    std::ofstream(base / "alpha.txt") << "a";
+
+    const auto entries = listDirectory(base);
+
+    ASSERT_EQ(entries.size(), 3u);
+    EXPECT_EQ(entries[0].name, "alpha.txt");
+    EXPECT_FALSE(entries[0].isDirectory);
+    EXPECT_EQ(entries[1].name, "beta");
+    EXPECT_TRUE(entries[1].isDirectory);
+    EXPECT_EQ(entries[1].path, base / "beta");
+    EXPECT_EQ(entries[2].name, "gamma.json");
+    EXPECT_TRUE(listDirectory(base / "missing").empty());
+
+    std::filesystem::remove_all(base);
+}

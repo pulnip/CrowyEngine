@@ -131,7 +131,6 @@ namespace Crowy
         const std::vector<ActorSection>& Sections() const noexcept {
             return sections;
         }
-        const Str& ReadOnlyReason() const noexcept { return readOnlyReason; }
         GizmoHandle Held() const noexcept {
             return hold ? hold->drag.handle : GizmoHandle::None;
         }

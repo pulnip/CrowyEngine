@@ -10,6 +10,8 @@
 #include "ViewCamera.hpp"
 #include "WorldEditor.hpp"
 
+struct ImDrawList;
+
 namespace Crowy
 {
     // the Scene View's image, window points
@@ -31,6 +33,8 @@ namespace Crowy
         EulerInspector eulerInspector;
         WorldEditor editor;
         std::optional<SceneImage> image;
+        // the window list the image went into
+        ImDrawList* imageDraw = nullptr;
         // a hold the mouse took, which only the mouse drags and lets go
         bool mouseHolds = false;
         // after everything its callback reaches

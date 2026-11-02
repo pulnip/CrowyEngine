@@ -201,11 +201,12 @@ namespace Crowy
         const World& world,
         const RenderScene& scene,
         const EditorCamera& camera,
+        ImDrawList& draw,
         Vec2 origin,
         Vec2 size
     ) {
         const OverlayView view{
-            .draw = ImGui::GetForegroundDrawList(),
+            .draw = &draw,
             .origin = origin,
             .size = size,
             .viewProj = camera.ViewProj(size.x / size.y)

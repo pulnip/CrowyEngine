@@ -44,11 +44,13 @@ namespace Crowy
 
         ++counts[static_cast<usize>(line.level)];
         lines.push_back(std::move(line));
+        ++revision;
     }
 
     void ConsoleLog::Clear() {
         lines.clear();
         counts.fill(0);
+        ++revision;
     }
 
     usize ConsoleLog::Count(LogLevel level) const noexcept {

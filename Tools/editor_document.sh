@@ -242,6 +242,12 @@ port_set console clear true
 [ "$(console_errors)" = 0 ] || fail "clear zeroes the error count"
 [ "$(port_get console clear)" = false ] || fail "clear reads back false"
 ok "console clear reads zero"
+[ "$(port_get console filter)" = '"Trace"' ] || fail "console.filter starts at Trace (got $(port_get console filter))"
+port_set console filter Warn
+[ "$(port_get console filter)" = '"Warn"' ] || fail "console.filter reads back Warn (got $(port_get console filter))"
+port_set console filter Trace
+[ "$(port_get console filter)" = '"Trace"' ] || fail "console.filter reads back Trace (got $(port_get console filter))"
+ok "console filter round trips"
 
 # 10. quit is refused while dirty, and works once discarded
 port_set editor selected "$SPHERE"

@@ -111,7 +111,8 @@ namespace Crowy
             if(state.showDemo)
                 ImGui::ShowDemoWindow(&state.showDemo);
 
-            uiRenderer->Prepare(cmdList, panel);
+            uiRenderer->DrawPanel("Crowy", panel);
+            uiRenderer->Prepare(cmdList);
 
             std::array colorAttachments = {RHIColorAttachment{
                 .texture = backBuffer.texture,

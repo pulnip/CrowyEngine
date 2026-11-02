@@ -28,6 +28,7 @@ namespace Crowy
             EnumTraits<LogLevel>::entries.size();
 
         LineList lines;
+        u64 revision = 0;
         std::array<usize, LevelCount> counts{};
 
     public:
@@ -40,5 +41,7 @@ namespace Crowy
 
         const LineList& Lines() const noexcept { return lines; }
         usize Count(LogLevel level) const noexcept;
+        // moves whenever a line is added or the store is cleared
+        u64 Revision() const noexcept { return revision; }
     };
 }

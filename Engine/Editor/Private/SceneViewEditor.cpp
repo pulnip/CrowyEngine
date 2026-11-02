@@ -131,8 +131,10 @@ namespace Crowy
         const auto drawn =
             interactive ? drawSceneView(sceneView, ImVec2(size.x, size.y))
                         : drawPlainImage(sceneView, ImVec2(size.x, size.y));
-        if(interactive)
+        if(interactive) {
             image = drawn;
+            imageDraw = ImGui::GetWindowDrawList();
+        }
 
         return drawn;
     }
@@ -175,6 +177,7 @@ namespace Crowy
                 world,
                 scene,
                 camera,
+                *imageDraw,
                 image->origin,
                 image->size
             );
@@ -189,17 +192,6 @@ namespace Crowy
         const auto selection = editor.Selection();
         if(!selection)
             return std::nullopt;
-
-        if(!editor.ReadOnlyReason().empty()) {
-            return Collapsing{
-                .label = std::format(
-                    "selection · {}",
-                    editor.DisplayName(*selection)
-                ),
-                .children = {Text{.data = editor.ReadOnlyReason()}},
-                .defaultOpen = true
-            };
-        }
 
         const auto overrides = eulerInspector.Overrides();
         std::vector<Widget> selected;

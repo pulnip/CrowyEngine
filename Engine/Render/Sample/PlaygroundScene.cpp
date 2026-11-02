@@ -261,8 +261,8 @@ namespace Crowy
             panelDirty = true;
 
         if(debug.showPanel) {
-            // Prepare opens the shared "Crowy" window, whose saved rect
-            // another sample may have left collapsed or off-screen
+            // the shared "Crowy" window's saved rect may have been left
+            // collapsed or off-screen by another sample
             ImGui::SetNextWindowPos(ImVec2(8.0f, 8.0f), ImGuiCond_Appearing);
             ImGui::SetNextWindowSize(
                 ImVec2(360.0f, 640.0f),
@@ -270,11 +270,9 @@ namespace Crowy
             );
             ImGui::SetNextWindowCollapsed(false, ImGuiCond_Appearing);
 
-            uiRenderer->Prepare(cmdList, panel);
+            uiRenderer->DrawPanel("Crowy", panel);
         }
-        else {
-            uiRenderer->Prepare(cmdList);
-        }
+        uiRenderer->Prepare(cmdList);
 
         return uiRenderer->TextureAcquires();
     }

@@ -259,6 +259,16 @@ TEST(World, AnActorIsNamedOnceItIsAlive) {
     EXPECT_EQ(world.Name(second), "post");
 }
 
+TEST(World, AnUnnamedActorIsShownByItsFileId) {
+    World world;
+    const auto actor = world.Spawn();
+    world.SetFileId(actor, 42);
+    EXPECT_EQ(world.DisplayName(actor), "actor-42");
+
+    world.SetName(actor, "lamp");
+    EXPECT_EQ(world.DisplayName(actor), "lamp");
+}
+
 TEST(World, AReusedSlotStartsUnnamed) {
     World world;
     const auto old = world.Spawn();

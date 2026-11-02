@@ -109,6 +109,9 @@ namespace Crowy
         // unique by the caller, as a load keeps it; later spawns go above it
         void SetFileId(ActorId actor, i64 id);
 
+        // the name, or "actor-<FileId>" while it has none
+        Str DisplayName(ActorId actor) const;
+
         const Transform& LocalTransform(ActorId actor) const noexcept;
         void SetLocalTransform(ActorId actor, const Transform& local) noexcept;
         // as of the last Sync

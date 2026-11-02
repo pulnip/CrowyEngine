@@ -38,13 +38,17 @@ namespace Crowy
 
         auto pending = std::move(queue.front());
         queue.pop_front();
+        const auto* open = std::get_if<OpenScene>(&pending.request);
+        const auto refusal = open != nullptr && refusesOpen(document, *open)
+                                 ? Refusal::UnsavedEdits
+                                 : Refusal::None;
         const auto error = std::visit(
             [this](const auto& request) { return run(request); },
             pending.request
         );
 
         if(pending.done)
-            pending.done(error);
+            pending.done(error, refusal);
     }
 
     bool SessionRequests::loads(const SessionRequest& request) const {

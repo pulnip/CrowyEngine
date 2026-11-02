@@ -54,7 +54,8 @@ What a module links is the `PUBLIC` and `PRIVATE` lists in its
 `GameSession` and shows it through the scene's start camera. `Editor` opens
 the same kind of file on a `WorldSession` over the systems that are not
 gameplay and edits it in memory through a Scene View and a panel
-(`SceneViewEditor`; it starts with both on, and `CROWY_DEBUG` overrides them).
+(`SceneViewEditor`; it starts with the view on and the panels off, and
+`CROWY_DEBUG` overrides them).
 They are built whether or not `CROWY_ENABLE_TEST` is on, declared with
 `crowy_declare_runtime`, and have no ctest entry. A root knows `App` and
 `Session`, and `Editor` also the `Editor` module and `Crowy::EditorApp`; the
@@ -84,11 +85,27 @@ session, `Adopt`, then `Bind`, which hands the new one to
 `FrameHost::DrawSession` (never inside `record`); `Show` draws another
 session in a tab, and `Lock` makes the document read-only
 (`WorldEditor::SetReadOnly`: the `selection` writers throw the reason, no
-gizmo grab) for as long as a Play runs. The center view is one full-window
-image of the `SceneView` target; the Game tab draws it with no input and no
-overlay. A window close and the
-`quit` verb ask `MainLoop::QuitRefusal`, which the `Editor` answers while the
-document is dirty; a counted run's end is not asked.
+gizmo grab) for as long as a Play runs. The center view is one image of the
+`SceneView` target, full-window with `debug.showPanel` off; the Game tab draws
+it with no input and no overlay. With `showPanel` on the window is a dock
+(`DockLayout.hpp`, the only `imgui_internal.h` user besides `InspectorPanel`):
+Hierarchy left, Inspector right, Project and Console as tabs below, the image
+in "Viewport" under a tool strip (`ToolStrip`: Scene and Game, Play, Pause,
+Stop) and a main menu bar (`MainMenuBar`: Save, Save As). The default layout
+is built by `DockBuilder` unless a saved one names the space; the layout is
+saved to `Editor.imgui.ini`, which a `--port-input` or `--capture-frame` run
+neither reads nor writes. The panels (`HierarchyPanel` over `HierarchyRows`,
+`ProjectPanel`, `ConsolePanel`, `InspectorPanel`) draw with ImGui and hold no
+session: what they read and do arrives as a parameter or a callback, and a
+request they push goes through `SessionRequests` as a verb's does. Two modals
+draw whatever the panels show: `SaveAsDialog` (a failure stays in it) and
+`UnsavedEditsPrompt` (Save, Discard, Cancel, then the open or the quit that
+was refused). A window close and the `quit` verb ask `MainLoop::QuitRefusal`,
+which the `Editor` answers while the document is dirty; only a window close
+then calls `MainLoop::WindowCloseRefused`, where the `Editor` raises the
+prompt, so a refused `quit` verb leaves no modal up. A counted run's end is
+not asked. `UIRenderer::DrawPanel(title, widget)` submits one window and
+`Prepare` ends the frame.
 
 ## What a module promises
 

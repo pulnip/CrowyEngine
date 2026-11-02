@@ -1,6 +1,7 @@
 #include "World.hpp"
 
 #include <algorithm>
+#include <format>
 
 #include "ClassRegistry.hpp"
 
@@ -79,6 +80,12 @@ namespace Crowy
         CROWY_ASSERT(IsValid(actor), "reading the id of an actor not alive");
 
         return fileIds[actor.GetIndex()];
+    }
+
+    Str World::DisplayName(ActorId actor) const {
+        const auto& name = Name(actor);
+
+        return name.empty() ? std::format("actor-{}", FileId(actor)) : name;
     }
 
     void World::SetFileId(ActorId actor, i64 id) {

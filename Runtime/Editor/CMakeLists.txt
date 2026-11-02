@@ -1,9 +1,13 @@
 # the editor's document and modes hold rules a window run cannot corner
 crowy_declare_module(EditorApp
 PUBLIC
+    Crowy::Asset
     Crowy::Core
+    Crowy::Editor
     Crowy::Log
     Crowy::Session
+    Crowy::UI
+    imgui
 PRIVATE
     Crowy::Scene
     Crowy::Serialization

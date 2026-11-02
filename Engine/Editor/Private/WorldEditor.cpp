@@ -158,10 +158,7 @@ namespace Crowy
     }
 
     Str WorldEditor::DisplayName(ActorId actor) const {
-        const auto& name = world.Name(actor);
-
-        return name.empty() ? std::format("actor-{}", world.FileId(actor))
-                            : name;
+        return world.DisplayName(actor);
     }
 
     std::optional<GizmoLayout> WorldEditor::SelectionGizmo() const {
