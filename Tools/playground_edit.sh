@@ -35,23 +35,24 @@ Darwin) BACKEND=metal ;;
 *) BACKEND=dx12 ;;
 esac
 SCENE_FILE=Engine/Render/Sample/Playground/Playground.json
+# SPHERE_POINT: dielectric-2-sphere's middle in the Scene View's image at
+# launch, viewport points (measured)
 case "$APP" in
 Editor)
     LAUNCH_ARGS="$SCENE_FILE"
     SUN_TARGET=selection
+    SPHERE_POINT='[630, 364]'
     ;;
 *)
     LAUNCH_ARGS=""
     SUN_TARGET=light.sun.transform
+    SPHERE_POINT='[312, 183]'
     BASELINE="Engine/Render/Sample/Golden/Playground.$BACKEND.png"
     ;;
 esac
 
 mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
-# dielectric-2-sphere's middle in the Scene View's image at launch, viewport
-# points (measured)
-SPHERE_POINT='[312, 183]'
 SPHERE=dielectric-2-sphere
 
 ok() {

@@ -1,5 +1,6 @@
 #include <numbers>
 #include <optional>
+#include <stdexcept>
 
 #include <gmock/gmock.h>
 #include <gtest/gtest.h>
@@ -307,4 +308,57 @@ TEST_F(WorldEditorTest, CancelPutsTheGrabbedTransformBack) {
 
     EXPECT_EQ(editor->Held(), GizmoHandle::None);
     EXPECT_EQ(world.LocalTransform(box).position, (Vec3{0.0f, 0.0f, 0.0f}));
+}
+
+TEST_F(WorldEditorTest, AReadOnlyEditorRefusesASelectionWriteWithItsReason) {
+    editor->Select(box);
+    editor->SetReadOnly("playing");
+
+    const auto& target = editor->Sections()[0].target;
+    EXPECT_THAT(
+        [&] { target.Write(); },
+        testing::ThrowsMessage<std::runtime_error>("playing")
+    );
+    EXPECT_NE(target.Read(), nullptr);
+
+    editor->SetReadOnly("");
+    EXPECT_EQ(target.Write(), &world.LocalTransform(box));
+}
+
+TEST_F(WorldEditorTest, AReadOnlyEditorTakesNoGrabButStillSelects) {
+    editor->Select(box);
+    const auto aim = editor->Gizmo().moveX;
+    editor->SetReadOnly("playing");
+
+    EXPECT_FALSE(editor->Grab(aim.grab));
+    editor->DragTo(aim.reach, false);
+    EXPECT_EQ(editor->Held(), GizmoHandle::None);
+    EXPECT_EQ(world.LocalTransform(box).position, (Vec3{0.0f, 0.0f, 0.0f}));
+
+    editor->State().grab = aim.grab;
+    editor->Sync();
+    EXPECT_EQ(editor->State().grab, EditorNoPick);
+    EXPECT_EQ(editor->Held(), GizmoHandle::None);
+    EXPECT_EQ(editor->State().status, "playing");
+
+    editor->PickAt(pointOf(world.WorldPosition(sun)));
+    EXPECT_EQ(editor->Selection(), sun);
+}
+
+TEST_F(WorldEditorTest, AReadOnlySyncKeepsAStatusThatNoWriteWasRefusedFor) {
+    editor->Select(box);
+    editor->SetReadOnly("playing");
+    editor->Report("selected something");
+
+    editor->Sync();
+
+    EXPECT_EQ(editor->State().status, "selected something");
+}
+
+TEST_F(WorldEditorTest, ReadOnlyLetsGoOfAHeldHandle) {
+    editor->Select(box);
+    ASSERT_TRUE(editor->Grab(editor->Gizmo().moveX.grab));
+
+    editor->SetReadOnly("playing");
+    EXPECT_EQ(editor->Held(), GizmoHandle::None);
 }

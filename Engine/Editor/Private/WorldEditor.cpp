@@ -2,6 +2,7 @@
 
 #include <array>
 #include <format>
+#include <stdexcept>
 #include <utility>
 
 #include "ClassRegistry.hpp"
@@ -82,14 +83,19 @@ namespace Crowy
             applyPickAt();
         else if(state.selected != applied.selected && !applySelected())
             state.selected = applied.selected;
-        if(state.cancel)
-            applyCancel();
-        if(state.handle != Held())
-            applyHandle();
-        if(state.grab != EditorNoPick)
-            applyGrab();
-        if(state.drag != EditorNoPick)
-            applyDrag();
+        if(!readOnlyReason.empty()) {
+            refuseGizmoWrites();
+        }
+        else {
+            if(state.cancel)
+                applyCancel();
+            if(state.handle != Held())
+                applyHandle();
+            if(state.grab != EditorNoPick)
+                applyGrab();
+            if(state.drag != EditorNoPick)
+                applyDrag();
+        }
         refreshGizmo();
         applied = state;
     }
@@ -138,6 +144,17 @@ namespace Crowy
     void WorldEditor::Report(Str status) {
         state.status = std::move(status);
         applied.status = state.status;
+    }
+
+    void WorldEditor::SetReadOnly(Str reason) {
+        if(reason == readOnlyReason)
+            return;
+
+        readOnlyReason = std::move(reason);
+        if(!readOnlyReason.empty())
+            release();
+        inspectorDirty = true;
+        Report(readOnlyReason);
     }
 
     Str WorldEditor::DisplayName(ActorId actor) const {
@@ -223,13 +240,16 @@ namespace Crowy
         state.selected = actor ? DisplayName(*actor) : Str{};
         applied.selected = state.selected;
         if(actor) {
-            sections.push_back({"transform", world.TransformTarget(*actor)});
+            sections.push_back(
+                {"transform", guarded(world.TransformTarget(*actor))}
+            );
             world.EachComponent(
                 *actor,
                 [&](const ComponentInfo& info, const void*) {
                     if(!info.desc->PropertiesInChain().empty())
                         sections.push_back(
-                            {info.desc->name, world.Target(*actor, *info.desc)}
+                            {info.desc->name,
+                             guarded(world.Target(*actor, *info.desc))}
                         );
                 }
             );
@@ -252,6 +272,33 @@ namespace Crowy
             actor ? std::format("selected {}", state.selected)
                   : Str("nothing selected")
         );
+    }
+
+    PropertyTarget WorldEditor::guarded(PropertyTarget target) {
+        const auto& desc = target.Desc();
+
+        return PropertyTarget(
+            [target]() -> const void* { return target.Read(); },
+            [this, target]() -> void* {
+                if(!readOnlyReason.empty())
+                    throw std::runtime_error(readOnlyReason);
+
+                return target.Write();
+            },
+            desc
+        );
+    }
+
+    void WorldEditor::refuseGizmoWrites() {
+        const auto asked = state.grab != EditorNoPick ||
+                           state.drag != EditorNoPick ||
+                           state.handle != Held() || state.cancel;
+        state.grab = EditorNoPick;
+        state.drag = EditorNoPick;
+        state.handle = Held();
+        state.cancel = false;
+        if(asked)
+            Report(readOnlyReason);
     }
 
     bool WorldEditor::applySelected() {

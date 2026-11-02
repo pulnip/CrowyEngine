@@ -43,7 +43,7 @@ What a module links is the `PUBLIC` and `PRIVATE` lists in its
 | `WorldEffects` | an actor's position written into an effect's origin | `EffectComponent.hpp` | Test |
 | `Scene` | a World's actors saved to a scene file and loaded back | `Scene.hpp` | Test; Sample: `HelloScene`, a scene file of built-in meshes, two material files and its own environment opened and drawn; `Backlot/` (`BacklotImport.hpp`), the headless `ImportBacklot`, which reads Backlot's `scene.json` through Stage and writes the default lighting key as a scene file, material files, the models and images they name and a copy of the source scene under one content folder (`--backlot`, `--out`; default `Content/Backlot`), the only code in Scene that sees the Stage reader; Test, and a `content` test of the real set; Spike: `BacklotSceneSpike`, the imported `Content/Backlot/Backlot.json` opened and drawn |
 | `Session` | `WorldSession`: a World with the `RenderSession` it draws into and the services it asks for (`RenderScene`, the mesh and material stores, `PrimitiveActors`, a `CameraSnapshot`), built from the `RenderSession` handed to it, which it then owns, and a registry, loading one scene from a file or a DOM, destroyed together (the World first); `GameSession`: that on every system, plus the game clock (real time times a scale, nothing while paused) the World is advanced by | `WorldSession.hpp`, `GameSession.hpp` | Test; Spike: `BacklotSceneSpike` runs on a `GameSession` |
-| `Editor` | editing a World: the session that selects actors by `ActorId` and moves them, the camera outside the World, picking against a `RenderScene`, the gizmo's layout, hover and drag; `SceneViewEditor`: what a host adds to edit through a Scene View (the camera the view looks through, the `WorldEditor` on its image, the "Scene View" window, the overlay, the panel's selection section, the `sceneCamera` target), shared by `Playground` and `Runtime/Editor`; `ViewCamera`: the World's camera or the editor's | `SceneViewEditor.hpp`, `WorldEditor.hpp`, `EulerInspector.hpp`, `EditorGizmo.hpp`, `EditorPick.hpp`, `EditorCamera.hpp` | Test |
+| `Editor` | editing a World: the session that selects actors by `ActorId` and moves them, the camera outside the World, picking against a `RenderScene`, the gizmo's layout, hover and drag; `SceneViewEditor`: what a host adds to edit through a Scene View (the camera the view looks through, the `WorldEditor` on its image, the "Scene View" window, or its image alone in a window of the caller's (`DrawImage`, interactive or not), the overlay, the panel's selection section, the `sceneCamera` target), shared by `Playground` and `Runtime/Editor`; `ViewCamera`: the World's camera or the editor's | `SceneViewEditor.hpp`, `WorldEditor.hpp`, `EulerInspector.hpp`, `EditorGizmo.hpp`, `EditorPick.hpp`, `EditorCamera.hpp` | Test |
 | `Asset` | asset names by mount and normalized path (`engine:` or the content root), each loaded once | `AssetRef.hpp`, `AssetStore.hpp` | Test |
 | `Content` | image, mip, mesh and model (FBX) loading, image writing and comparison | `ImageLoader.hpp`, `MeshData.hpp`, `ModelLoader.hpp`, `ImageCompare.hpp` | Test; Check: `ImageCompareCheck`, the picture comparer the goldens use |
 
@@ -69,14 +69,24 @@ beside the current one, `Adopt` swaps it in and hands the old one back, a
 failed `Save` or `SaveAs` keeps the path and dirty, and `Track`, once a
 frame, compares with the baseline only after `World::Revision()` stopped
 moving. `ConsoleLog` is the bounded store of log lines the editor's sink
-shares. `SessionRequests` is the queue of what changes the session
-(`OpenScene`, `DiscardEdits`): the `Editor` runs one at the top of
-`pollInput`, the one frame boundary, whether a verb or a panel asked; a load
-waits at the head while `GeometryPool::FreesInFlight()` is not zero, and a
-dirty document refuses an open that does not drop its edits. The session
+shares. `SessionRequests` is the queue of what changes the session or the one
+drawn (`OpenScene`, `DiscardEdits`, `StartPlay`, `StopPlay`, `ShowTab`): the
+`Editor` runs one at the top of `pollInput`, the one frame boundary, whether a
+verb or a panel asked; a load (an open, a discard, a Play) waits at the head
+while `GeometryPool::FreesInFlight()` is not zero, and a dirty document
+refuses an open that does not drop its edits. It owns the Play session, a
+`GameSession` on the document's `RenderAssets` made from the edit World's
+`saveScene`, unsaved edits included; `StopPlay` with none is ignored, an open
+stops a Play first, and the Scene tab draws the document through the editor
+camera, the Game tab the Play session through its camera. The session
 changes through `SessionBindings`: `Unbind` drops what points into the old
 session, `Adopt`, then `Bind`, which hands the new one to
-`FrameHost::DrawSession` (never inside `record`). A window close and the
+`FrameHost::DrawSession` (never inside `record`); `Show` draws another
+session in a tab, and `Lock` makes the document read-only
+(`WorldEditor::SetReadOnly`: the `selection` writers throw the reason, no
+gizmo grab) for as long as a Play runs. The center view is one full-window
+image of the `SceneView` target; the Game tab draws it with no input and no
+overlay. A window close and the
 `quit` verb ask `MainLoop::QuitRefusal`, which the `Editor` answers while the
 document is dirty; a counted run's end is not asked.
 
@@ -116,7 +126,7 @@ document is dirty; a counted run's end is not asked.
 
 | Looking for | Where |
 |---|---|
-| A port verb | `RegisterVerb` calls in five files of the engine: `Remote/Private/CommandPort.cpp` (the reflection verbs, whose bodies are in `ReflectionVerbs.cpp`) and, in `App/Private/`, `FramePort.cpp` (`FramePort::RegisterVerbs`, the frame-loop verbs), `FrameHost.cpp`, `FrameCaptures.cpp`, `FrameStatsLog.cpp`; the `Editor`'s own (`open_scene`, `discard`, `save_scene`, `save_scene_as`, and the `scene` and `console` targets) are in `Runtime/Editor/Editor.cpp` (`Editor::exposeToPort`). A running app's `GET /` lists every verb with its keys (`CommandPortImpl::listVerbs`); a key outside a verb's `VerbKeys` is refused. |
+| A port verb | `RegisterVerb` calls in five files of the engine: `Remote/Private/CommandPort.cpp` (the reflection verbs, whose bodies are in `ReflectionVerbs.cpp`) and, in `App/Private/`, `FramePort.cpp` (`FramePort::RegisterVerbs`, the frame-loop verbs), `FrameHost.cpp`, `FrameCaptures.cpp`, `FrameStatsLog.cpp`; the `Editor`'s own (`open_scene`, `discard`, `save_scene`, `save_scene_as`, `play`, `stop`, `set_tab`, and the `scene`, `console`, `view` and, while a Play runs, `game` targets) are in `Runtime/Editor/Editor.cpp` (`Editor::exposeToPort`). A running app's `GET /` lists every verb with its keys (`CommandPortImpl::listVerbs`); a key outside a verb's `VerbKeys` is refused. |
 | A command-line flag | `applyCommandLine` in `Platform/Private/RuntimeConfig.cpp` parses them into `RuntimeConfig`, and its usage string lists them; the loop reads its own in `Platform/Private/OS.cpp`. An app that opens a scene file declares `static constexpr bool OpensScene = true`: `Main<T>` then takes exactly one positional argument into `RuntimeConfig::scene` and refuses its absence; any other app refuses a positional as an unknown argument. |
 | A struct on the port | `CROWY_STRUCT` (`Reflection/Public/ClassRegistry.hpp`) registers it, `CommandPort::Expose` puts an instance on the port; `Remote/Sample/HelloCommandPort.cpp` does both. |
 | The other registrations | `CROWY_COMPONENT` in `World/Public/Component.hpp`, `CROWY_SYSTEM` in `World/Public/System.hpp`, `CROWY_ENUM_BEGIN` in `Core/Public/EnumUtil.hpp`. |

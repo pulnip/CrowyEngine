@@ -38,8 +38,8 @@ $null = New-Item -ItemType Directory -Force -Path $Out
 $Out = (Resolve-Path $Out).Path
 
 # dielectric-2-sphere's middle in the Scene View's image at launch, viewport
-# points (measured on Metal)
-$spherePoint = @(312, 183)
+# points (measured on Metal; the Editor's viewport fills its 1280x720 window)
+$spherePoint = if ($isEditor) { @(630, 364) } else { @(312, 183) }
 $sphere = "dielectric-2-sphere"
 
 function Assert-That([bool]$Condition, [string]$What) {

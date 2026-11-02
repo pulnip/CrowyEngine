@@ -53,8 +53,17 @@ namespace Crowy
         bool PollInput(const InputProvider& input, bool viewRuns);
         // shows the camera in `view` while the view runs
         void Update(f64 seconds, ViewCamera& view, bool viewRuns);
-        // the window around `sceneView` (0: none); its content size, while
-        // the window is open
+        // `sceneView` as an image of `size` at the cursor of the window being
+        // drawn (0: none); where it is, and none for no room. Only an
+        // interactive image takes the mouse and the editor's overlay; any
+        // other lets go of what the last one held.
+        std::optional<SceneImage> DrawImage(
+            u64 sceneView,
+            Vec2 size,
+            bool interactive
+        );
+        // the interactive image in a "Scene View" window of its own (0:
+        // none); the window's content size, while it is open
         std::optional<Size2D> DrawWindow(u64 sceneView);
         // the editor's update on this frame's image, and the overlay over
         // it; whether the selection section needs building again

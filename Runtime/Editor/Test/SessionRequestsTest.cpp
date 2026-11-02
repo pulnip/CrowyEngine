@@ -1,12 +1,14 @@
 #include <filesystem>
 #include <fstream>
 #include <memory>
+#include <stdexcept>
 #include <utility>
 #include <vector>
 
 #include <gtest/gtest.h>
 
 #include "FakeDevice.hpp"
+#include "GameSession.hpp"
 #include "GeometryPool.hpp"
 #include "PathUtil.hpp"
 #include "SceneDocument.hpp"
@@ -34,7 +36,7 @@ namespace
     ]
 })";
 
-    enum class Call { Unbind, Bind, Destroy, Done };
+    enum class Call { Unbind, Bind, Show, Lock, Destroy, Done };
 
     class RecordingSession: public WorldSession {
         std::vector<Call>* calls;
@@ -56,10 +58,16 @@ namespace
     class RecordingBindings: public SessionBindings {
     public:
         SceneDocument* document = nullptr;
+        SessionRequests* requests = nullptr;
         bool landed = true;
         std::vector<Call> calls;
         const WorldSession* unboundFrom = nullptr;
         const WorldSession* boundTo = nullptr;
+        const WorldSession* shown = nullptr;
+        ViewTab shownIn = ViewTab::Scene;
+        const GameSession* locked = nullptr;
+        std::vector<bool> playAliveAtShow;
+        std::vector<bool> playAliveAtLock;
 
         void Unbind() override {
             calls.push_back(Call::Unbind);
@@ -72,6 +80,19 @@ namespace
         }
 
         bool FreesLanded() const override { return landed; }
+
+        void Show(WorldSession& drawn, ViewTab tab) override {
+            calls.push_back(Call::Show);
+            shown = &drawn;
+            shownIn = tab;
+            playAliveAtShow.push_back(requests->Playing() != nullptr);
+        }
+
+        void Lock(GameSession* playing) override {
+            calls.push_back(Call::Lock);
+            locked = playing;
+            playAliveAtLock.push_back(requests->Playing() != nullptr);
+        }
     };
 
     class SessionRequestsTest: public testing::Test {
@@ -88,6 +109,7 @@ namespace
         std::unique_ptr<SessionRequests> requests;
         std::filesystem::path opened;
         int sessionsMade = 0;
+        bool playFails = false;
 
         void SetUp() override {
             folder = std::filesystem::temp_directory_path() /
@@ -105,7 +127,19 @@ namespace
             opened = writeScene("first.scene.json");
             document->Open(opened);
             bindings.document = document.get();
-            requests = std::make_unique<SessionRequests>(*document, bindings);
+            requests = std::make_unique<SessionRequests>(
+                *document,
+                bindings,
+                [this]() -> RAII<GameSession> {
+                    if(playFails)
+                        throw std::runtime_error("no play");
+
+                    return std::make_unique<GameSession>(
+                        std::make_unique<RenderSession>(device, pool, roots)
+                    );
+                }
+            );
+            bindings.requests = requests.get();
         }
 
         void TearDown() override { std::filesystem::remove_all(folder); }
@@ -114,6 +148,16 @@ namespace
             const auto file = folder / name;
             std::ofstream(file, std::ios::binary) << BoxScene;
             return file;
+        }
+
+        void writeWithoutTracking() {
+            auto& world = document->Session().GetWorld();
+            world.EachActor([&](ActorId actor, ActorId) {
+                world.SetLocalTransform(
+                    actor,
+                    Transform{.position = {2.0f, 0.0f, 0.0f}}
+                );
+            });
         }
 
         void edit() {
@@ -126,6 +170,25 @@ namespace
             });
             document->Session().Frame(0.0);
             document->Track();
+        }
+
+        Vec3 boxPosition(const WorldSession& session) {
+            Vec3 position;
+            session.GetWorld().EachActor([&](ActorId actor, ActorId) {
+                position = session.GetWorld().LocalTransform(actor).position;
+            });
+
+            return position;
+        }
+
+        Str run(SessionRequest request) {
+            Str error = "unset";
+            int done = 0;
+            requests->Push(std::move(request), recordInto(error, done));
+            requests->RunNext();
+            EXPECT_EQ(done, 1);
+
+            return error;
         }
 
         RequestDone recordInto(Str& result, int& done) {
@@ -205,6 +268,18 @@ TEST_F(SessionRequestsTest, ADirtyDocumentRefusesAnOpenUnlessEditsAreDropped) {
     EXPECT_FALSE(document->Dirty());
 }
 
+TEST_F(SessionRequestsTest, AWriteNotYetTrackedStillRefusesAnOpenDuringAPlay) {
+    writeWithoutTracking();
+    ASSERT_TRUE(run(StartPlay{}).empty());
+    const auto* playing = requests->Playing();
+
+    const auto error = run(OpenScene{writeScene("other.scene.json")});
+
+    EXPECT_NE(error.find("discard"), Str::npos);
+    EXPECT_EQ(requests->Playing(), playing);
+    EXPECT_EQ(document->Path(), opened);
+}
+
 TEST_F(SessionRequestsTest, DiscardReloadsWhatWasLastSaved) {
     edit();
     ASSERT_TRUE(document->Dirty());
@@ -250,4 +325,163 @@ TEST_F(SessionRequestsTest, ALoadWaitsForFreesAndOneRunsPerBoundary) {
     requests->RunNext();
     EXPECT_EQ(secondDone, 1);
     EXPECT_EQ(document->Path(), second);
+}
+
+TEST_F(SessionRequestsTest, APlayCarriesTheUnsavedEditsAndLocksTheDocument) {
+    edit();
+    ASSERT_TRUE(document->Dirty());
+
+    EXPECT_TRUE(run(StartPlay{}).empty());
+
+    ASSERT_NE(requests->Playing(), nullptr);
+    EXPECT_EQ(boxPosition(*requests->Playing()), (Vec3{2.0f, 0.0f, 0.0f}));
+    EXPECT_EQ(bindings.shown, requests->Playing());
+    EXPECT_EQ(bindings.shownIn, ViewTab::Game);
+    EXPECT_EQ(bindings.locked, requests->Playing());
+    EXPECT_EQ(requests->Tab(), ViewTab::Game);
+    EXPECT_TRUE(document->Dirty());
+}
+
+TEST_F(SessionRequestsTest, APlayStartedPausedHoldsTheGameClock) {
+    ASSERT_TRUE(run(StartPlay{.paused = true}).empty());
+
+    EXPECT_TRUE(requests->Playing()->Paused());
+}
+
+TEST_F(SessionRequestsTest, StoppingWithNoPlayIsIgnored) {
+    EXPECT_TRUE(run(StopPlay{}).empty());
+
+    EXPECT_EQ(bindings.calls, (std::vector{Call::Done}));
+    EXPECT_EQ(requests->Playing(), nullptr);
+}
+
+TEST_F(SessionRequestsTest, StoppingDrawsTheDocumentBeforeThePlayDies) {
+    ASSERT_TRUE(run(StartPlay{}).empty());
+    bindings.calls.clear();
+    bindings.playAliveAtShow.clear();
+    bindings.playAliveAtLock.clear();
+
+    EXPECT_TRUE(run(StopPlay{}).empty());
+
+    EXPECT_EQ(bindings.playAliveAtShow, (std::vector{true}));
+    EXPECT_EQ(bindings.playAliveAtLock, (std::vector{true}));
+    EXPECT_EQ(requests->Playing(), nullptr);
+    EXPECT_EQ(requests->Tab(), ViewTab::Scene);
+    EXPECT_EQ(bindings.shown, &document->Session());
+    EXPECT_EQ(bindings.shownIn, ViewTab::Scene);
+    EXPECT_EQ(bindings.locked, nullptr);
+    EXPECT_EQ(
+        bindings.calls,
+        (std::vector{Call::Show, Call::Lock, Call::Done})
+    );
+}
+
+TEST_F(SessionRequestsTest, ASecondPlayIsRefusedAndTheFirstRuns) {
+    ASSERT_TRUE(run(StartPlay{}).empty());
+    const auto* first = requests->Playing();
+    bindings.calls.clear();
+
+    const auto error = run(StartPlay{});
+
+    EXPECT_NE(error.find("already playing"), Str::npos);
+    EXPECT_EQ(requests->Playing(), first);
+    EXPECT_EQ(bindings.calls, (std::vector{Call::Done}));
+}
+
+TEST_F(SessionRequestsTest, AFailedPlayChangesNothing) {
+    playFails = true;
+
+    const auto error = run(StartPlay{});
+
+    EXPECT_NE(error.find("no play"), Str::npos);
+    EXPECT_EQ(requests->Playing(), nullptr);
+    EXPECT_EQ(requests->Tab(), ViewTab::Scene);
+    EXPECT_EQ(bindings.calls, (std::vector{Call::Done}));
+}
+
+TEST_F(SessionRequestsTest, AnOpenDuringAPlayStopsItBeforeTheLoad) {
+    ASSERT_TRUE(run(StartPlay{}).empty());
+    const auto other = writeScene("other.scene.json");
+    bindings.calls.clear();
+
+    EXPECT_TRUE(run(OpenScene{other}).empty());
+
+    EXPECT_EQ(requests->Playing(), nullptr);
+    EXPECT_EQ(requests->Tab(), ViewTab::Scene);
+    EXPECT_EQ(bindings.locked, nullptr);
+    EXPECT_EQ(
+        bindings.calls,
+        (std::vector{
+            Call::Show,
+            Call::Lock,
+            Call::Unbind,
+            Call::Bind,
+            Call::Destroy,
+            Call::Done
+        })
+    );
+    EXPECT_EQ(document->Path(), other);
+}
+
+TEST_F(SessionRequestsTest, ADirtyRefusalLeavesThePlayRunning) {
+    edit();
+    ASSERT_TRUE(run(StartPlay{}).empty());
+    const auto* playing = requests->Playing();
+    bindings.calls.clear();
+
+    const auto error = run(OpenScene{writeScene("other.scene.json")});
+
+    EXPECT_NE(error.find("discard"), Str::npos);
+    EXPECT_EQ(requests->Playing(), playing);
+    EXPECT_EQ(bindings.locked, playing);
+    EXPECT_EQ(document->Path(), opened);
+    EXPECT_EQ(bindings.calls, (std::vector{Call::Done}));
+}
+
+TEST_F(
+    SessionRequestsTest,
+    AFailedOpenDuringAPlayLeavesItStoppedAndTheOldDocument
+) {
+    ASSERT_TRUE(run(StartPlay{}).empty());
+    const auto* session = &document->Session();
+
+    const auto error = run(OpenScene{folder / "missing.scene.json"});
+
+    EXPECT_FALSE(error.empty());
+    EXPECT_EQ(requests->Playing(), nullptr);
+    EXPECT_EQ(requests->Tab(), ViewTab::Scene);
+    EXPECT_EQ(&document->Session(), session);
+    EXPECT_EQ(bindings.shown, session);
+    EXPECT_EQ(document->Path(), opened);
+}
+
+TEST_F(SessionRequestsTest, ThePlayWaitsForFreesLikeALoad) {
+    Str error = "unset";
+    int done = 0;
+    requests->Push(StartPlay{}, recordInto(error, done));
+
+    bindings.landed = false;
+    requests->RunNext();
+    EXPECT_EQ(done, 0);
+    EXPECT_EQ(requests->Playing(), nullptr);
+
+    bindings.landed = true;
+    requests->RunNext();
+    EXPECT_EQ(done, 1);
+    EXPECT_NE(requests->Playing(), nullptr);
+}
+
+TEST_F(SessionRequestsTest, ATabChoosesTheSessionDrawn) {
+    EXPECT_TRUE(run(ShowTab{ViewTab::Game}).empty());
+    EXPECT_EQ(bindings.shown, &document->Session());
+    EXPECT_EQ(bindings.shownIn, ViewTab::Game);
+
+    ASSERT_TRUE(run(StartPlay{}).empty());
+    EXPECT_TRUE(run(ShowTab{ViewTab::Scene}).empty());
+    EXPECT_EQ(bindings.shown, &document->Session());
+    EXPECT_EQ(bindings.shownIn, ViewTab::Scene);
+
+    EXPECT_TRUE(run(ShowTab{ViewTab::Game}).empty());
+    EXPECT_EQ(bindings.shown, requests->Playing());
+    EXPECT_EQ(requests->Tab(), ViewTab::Game);
 }

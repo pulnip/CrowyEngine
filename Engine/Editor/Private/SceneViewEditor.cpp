@@ -14,26 +14,7 @@ namespace Crowy
 {
     namespace
     {
-        // the scene as a button the size of the image, so a drag on it turns
-        // the camera instead of moving the window; nullopt with no room for it
-        std::optional<SceneImage> drawSceneView(u64 sceneView, ImVec2 size) {
-            constexpr auto Buttons = ImGuiButtonFlags_MouseButtonLeft |
-                                     ImGuiButtonFlags_MouseButtonRight |
-                                     ImGuiButtonFlags_MouseButtonMiddle;
-
-            // a zero side is a collapsed window, which the button asserts on
-            if(size.x <= 0.0f || size.y <= 0.0f)
-                return std::nullopt;
-
-            const auto origin = ImGui::GetCursorScreenPos();
-            ImGui::InvisibleButton("scene", size, Buttons);
-            // the scene's input is the scene's: the mouse over it, the keys
-            // too while a press on it holds the button
-            if(ImGui::IsItemHovered() || ImGui::IsItemActive())
-                ImGui::SetNextFrameWantCaptureMouse(false);
-            if(ImGui::IsItemActive())
-                ImGui::SetNextFrameWantCaptureKeyboard(false);
-
+        SceneImage addImage(u64 sceneView, ImVec2 origin, ImVec2 size) {
             ImGui::GetWindowDrawList()->AddImage(
                 static_cast<ImTextureID>(sceneView),
                 origin,
@@ -44,6 +25,34 @@ namespace Crowy
                 .origin = {origin.x, origin.y},
                 .size = {size.x, size.y}
             };
+        }
+
+        // the image alone: it takes no input, so the keys and the mouse stay
+        // with the UI
+        SceneImage drawPlainImage(u64 sceneView, ImVec2 size) {
+            const auto origin = ImGui::GetCursorScreenPos();
+            ImGui::Dummy(size);
+
+            return addImage(sceneView, origin, size);
+        }
+
+        // the scene as a button the size of the image, so a drag on it turns
+        // the camera instead of moving the window
+        SceneImage drawSceneView(u64 sceneView, ImVec2 size) {
+            constexpr auto Buttons = ImGuiButtonFlags_MouseButtonLeft |
+                                     ImGuiButtonFlags_MouseButtonRight |
+                                     ImGuiButtonFlags_MouseButtonMiddle;
+
+            const auto origin = ImGui::GetCursorScreenPos();
+            ImGui::InvisibleButton("scene", size, Buttons);
+            // the scene's input is the scene's: the mouse over it, the keys
+            // too while a press on it holds the button
+            if(ImGui::IsItemHovered() || ImGui::IsItemActive())
+                ImGui::SetNextFrameWantCaptureMouse(false);
+            if(ImGui::IsItemActive())
+                ImGui::SetNextFrameWantCaptureKeyboard(false);
+
+            return addImage(sceneView, origin, size);
         }
     }
 
@@ -109,6 +118,25 @@ namespace Crowy
             camera.Update(seconds);
     }
 
+    std::optional<SceneImage> SceneViewEditor::DrawImage(
+        u64 sceneView,
+        Vec2 size,
+        bool interactive
+    ) {
+        image.reset();
+        // a zero side is a collapsed window
+        if(sceneView == 0 || size.x <= 0.0f || size.y <= 0.0f)
+            return std::nullopt;
+
+        const auto drawn =
+            interactive ? drawSceneView(sceneView, ImVec2(size.x, size.y))
+                        : drawPlainImage(sceneView, ImVec2(size.x, size.y));
+        if(interactive)
+            image = drawn;
+
+        return drawn;
+    }
+
     std::optional<Size2D> SceneViewEditor::DrawWindow(u64 sceneView) {
         image.reset();
         if(sceneView == 0)
@@ -129,7 +157,7 @@ namespace Crowy
                 static_cast<u32>(std::max(size.x, 0.0f)),
                 static_cast<u32>(std::max(size.y, 0.0f))
             };
-            image = drawSceneView(sceneView, size);
+            DrawImage(sceneView, Vec2{size.x, size.y}, true);
         }
         ImGui::End();
 
@@ -161,6 +189,17 @@ namespace Crowy
         const auto selection = editor.Selection();
         if(!selection)
             return std::nullopt;
+
+        if(!editor.ReadOnlyReason().empty()) {
+            return Collapsing{
+                .label = std::format(
+                    "selection · {}",
+                    editor.DisplayName(*selection)
+                ),
+                .children = {Text{.data = editor.ReadOnlyReason()}},
+                .defaultOpen = true
+            };
+        }
 
         const auto overrides = eulerInspector.Overrides();
         std::vector<Widget> selected;

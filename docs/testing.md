@@ -148,6 +148,15 @@ session swap between a capture's request and its frame, the `console` target
 and a `quit` refused while the document is dirty. Run it by hand when the
 document, `SessionRequests` or `FrameHost::DrawSession` change.
 
+`Tools/editor_play.ps1` (and `.sh`, with a scene file as its fourth argument:
+Playground's by default, `Content/Backlot/Backlot.json` once) drives the
+`Editor`'s Play: 120 frames and a stop leaving the scene byte for byte, the
+document refusing a change while it plays, stop and play in any order, an open
+that stops a Play, a Play held at its first frame against `Game`'s picture of
+the file at tolerance 0, and a hundred `set_tab` in a hundred held frames
+drawing two pictures in alternation. Run it by hand when Play, the tabs, the
+viewport or `SceneViewEditor::DrawImage` change.
+
 ## The input
 
 `Tools/input_checks.ps1` (and `.sh`) runs Playground held with

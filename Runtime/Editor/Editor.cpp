@@ -14,6 +14,7 @@
 #include "ConsoleLog.hpp"
 #include "DOM.hpp"
 #include "FrameHost.hpp"
+#include "GameSession.hpp"
 #include "Log.hpp"
 #include "Main.hpp"
 #include "PathUtil.hpp"
@@ -49,6 +50,26 @@ namespace Crowy
         bool clear = false;
     };
 
+    // the `view` target: the center view's tab and where its image is, in
+    // window points
+    struct ViewReport {
+        ViewTab tab = ViewTab::Scene;
+        bool playing = false;
+        f32 x = 0.0f;
+        f32 y = 0.0f;
+        f32 width = 0.0f;
+        f32 height = 0.0f;
+        bool visible = false;
+    };
+
+    // the `game` target, while a Play session runs: the clock's scale and
+    // pause, and the World's ticks, which a write leaves as they were
+    struct GameReport {
+        f64 timeScale = 1.0;
+        bool paused = false;
+        u64 ticks = 0;
+    };
+
     // The scene file named on the command line, edited in memory through a
     // Scene View. The World runs no gameplay system.
     class Editor: public FrameHost {
@@ -58,6 +79,8 @@ namespace Crowy
     private:
         static constexpr auto PanelToggleKey = KeyCode::P;
         static constexpr auto StatsToggleKey = KeyCode::I;
+        static constexpr CStr PlayLock =
+            "Play is running: stop it before changing the scene";
 
         // what points into the document's session, taken down and put up
         // around a swap
@@ -76,8 +99,7 @@ namespace Crowy
             }
 
             void Bind(WorldSession& session) override {
-                editor.DrawSession(session.Render());
-                editor.showStartCamera();
+                editor.show(session);
                 editor.sceneView.emplace(
                     session.GetWorld(),
                     session.Render().Scene(),
@@ -91,6 +113,13 @@ namespace Crowy
             bool FreesLanded() const override {
                 return editor.Geometry().FreesInFlight() == 0;
             }
+
+            void Show(WorldSession& drawn, ViewTab tab) override {
+                editor.tab = tab;
+                editor.show(drawn);
+            }
+
+            void Lock(GameSession* playing) override { editor.lock(playing); }
         };
 
         std::shared_ptr<ConsoleLog> console;
@@ -99,6 +128,10 @@ namespace Crowy
         RAII<RenderAssets> assets;
         std::optional<SceneDocument> document;
         std::optional<SessionRequests> requests;
+        // what the host draws, which is the document's session or the Play
+        // session
+        WorldSession* drawn = nullptr;
+        ViewTab tab = ViewTab::Scene;
         // before the panel, whose rotation fields point into it
         std::optional<SceneViewEditor> sceneView;
         RAII<UIRenderer> uiRenderer;
@@ -114,8 +147,14 @@ namespace Crowy
         bool titledDirty = false;
         SceneReport sceneReport;
         ConsoleReport consoleReport;
+        ViewReport viewReport;
+        GameReport gameReport;
+        // where the viewport's image was drawn this frame
+        std::optional<SceneImage> viewport;
         // after everything the targets' callbacks reach
         PortExposures exposures;
+        // before the queue, which owns the Play session they point at
+        PortExposures gameExposures;
 
     public:
         Editor()
@@ -147,7 +186,11 @@ namespace Crowy
                     SystemRegistry::Global().WithoutGameplay()
                 );
             });
-            requests.emplace(*document, bindings);
+            requests.emplace(*document, bindings, [&shared = *assets, roots] {
+                return std::make_unique<GameSession>(
+                    std::make_unique<RenderSession>(shared, roots)
+                );
+            });
 
             return session().Render();
         }
@@ -178,7 +221,10 @@ namespace Crowy
 
             // the cursor hides while it turns, so a look never meets a screen
             // edge
-            if(sceneView->PollInput(input, SceneViewID() != 0))
+            if(sceneView->PollInput(
+                   input,
+                   SceneViewID() != 0 && tab == ViewTab::Scene
+               ))
                 RequestRelativeMouse();
         }
 
@@ -186,11 +232,19 @@ namespace Crowy
             sceneView->Update(
                 seconds,
                 static_cast<ViewCamera&>(Camera()),
-                SceneViewID() != 0
+                SceneViewID() != 0 && tab == ViewTab::Scene
             );
-            session().Frame(seconds);
-            showStartCamera();
-            document->Track();
+            if(auto* playing = requests->Playing()) {
+                // the document is frozen: no frame, no tracking
+                playing->Frame(seconds);
+                // the host collects the one it draws
+                (drawn == playing ? session() : *playing).Render().Collect();
+            }
+            else {
+                session().Frame(seconds);
+                document->Track();
+            }
+            showDrawnCamera();
             showTitle();
         }
 
@@ -210,10 +264,13 @@ namespace Crowy
         std::span<const RHITextureBarrier> prepareUI(
             RHICommandList& cmdList
         ) override {
+            // first, so the windows after it sit above the full-window view
+            const auto& debug = Debug();
+            drawViewport();
+
             // their own windows, closed before the SetNextWindow* below land
             if(auto* port = Port())
                 drawPortStatusChip(port->Status());
-            const auto& debug = Debug();
             if(debug.showStats)
                 statsOverlay.Draw(LastFrameStats());
 
@@ -227,10 +284,6 @@ namespace Crowy
             if(std::exchange(panelDirty, false))
                 panel = buildPanel();
 
-            // the running list's, not debug's, which the panel may flip
-            // mid-frame
-            if(const auto size = sceneView->DrawWindow(SceneViewID()))
-                SetSceneViewSize(size->x, size->y);
             if(sceneView->UpdateOverlay())
                 panelDirty = true;
 
@@ -262,8 +315,67 @@ namespace Crowy
 
         WorldSession& session() { return document->Session(); }
 
-        void showStartCamera() {
-            static_cast<ViewCamera&>(Camera()).Snapshot() = session().Camera();
+        void show(WorldSession& next) {
+            drawn = &next;
+            DrawSession(next.Render());
+            showDrawnCamera();
+        }
+
+        void showDrawnCamera() {
+            static_cast<ViewCamera&>(Camera()).Snapshot() = drawn->Camera();
+        }
+
+        // the image fills the window; the Game tab shows it with no input
+        void drawViewport() {
+            viewport.reset();
+            const auto sceneViewId = SceneViewID();
+            if(sceneViewId == 0) {
+                sceneView->DrawImage(0, Vec2{}, false);
+
+                return;
+            }
+
+            const auto* main = ImGui::GetMainViewport();
+            ImGui::SetNextWindowPos(main->WorkPos);
+            ImGui::SetNextWindowSize(main->WorkSize);
+            ImGui::PushStyleVar(
+                ImGuiStyleVar_WindowPadding,
+                ImVec2(0.0f, 0.0f)
+            );
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+            constexpr auto Flags = ImGuiWindowFlags_NoDecoration |
+                                   ImGuiWindowFlags_NoMove |
+                                   ImGuiWindowFlags_NoSavedSettings |
+                                   ImGuiWindowFlags_NoBringToFrontOnFocus |
+                                   ImGuiWindowFlags_NoBackground;
+            if(ImGui::Begin("Viewport", nullptr, Flags)) {
+                const auto size = ImGui::GetContentRegionAvail();
+                viewport = sceneView->DrawImage(
+                    sceneViewId,
+                    Vec2{size.x, size.y},
+                    tab == ViewTab::Scene
+                );
+            }
+            else {
+                sceneView->DrawImage(0, Vec2{}, false);
+            }
+            ImGui::End();
+            ImGui::PopStyleVar(2);
+
+            if(viewport) {
+                SetSceneViewSize(
+                    static_cast<u32>(viewport->size.x),
+                    static_cast<u32>(viewport->size.y)
+                );
+            }
+        }
+
+        void lock(GameSession* playing) {
+            gameExposures = PortExposures(Port());
+            sceneView->Editor().SetReadOnly(playing ? Str(PlayLock) : Str{});
+            panelDirty = true;
+            if(playing != nullptr)
+                exposeGame(*playing);
         }
 
         void showTitle() {
@@ -297,6 +409,50 @@ namespace Crowy
             };
         }
 
+        void refreshView() {
+            viewReport = ViewReport{
+                .tab = tab,
+                .playing = requests->Playing() != nullptr,
+                .x = viewport ? viewport->origin.x : 0.0f,
+                .y = viewport ? viewport->origin.y : 0.0f,
+                .width = viewport ? viewport->size.x : 0.0f,
+                .height = viewport ? viewport->size.y : 0.0f,
+                .visible = viewport.has_value()
+            };
+        }
+
+        void refreshGame(const GameSession& playing) {
+            gameReport = GameReport{
+                .timeScale = playing.TimeScale(),
+                .paused = playing.Paused(),
+                .ticks = playing.GetWorld().Ticks()
+            };
+        }
+
+        void exposeGame(GameSession& playing) {
+            gameExposures.Expose(
+                "game",
+                PropertyTarget(
+                    [this, &playing]() -> const void* {
+                        refreshGame(playing);
+
+                        return &gameReport;
+                    },
+                    [this, &playing]() -> void* {
+                        refreshGame(playing);
+
+                        return &gameReport;
+                    },
+                    *getDesc<GameReport>()
+                ),
+                [this, &playing] {
+                    playing.SetTimeScale(gameReport.timeScale);
+                    playing.SetPaused(gameReport.paused);
+                    refreshGame(playing);
+                }
+            );
+        }
+
         u32 count(LogLevel level) const {
             return static_cast<u32>(console->Count(level));
         }
@@ -318,6 +474,23 @@ namespace Crowy
                         );
                     },
                     *getDesc<SceneReport>()
+                )
+            );
+            exposures.Expose(
+                "view",
+                PropertyTarget(
+                    [this]() -> const void* {
+                        refreshView();
+
+                        return &viewReport;
+                    },
+                    []() -> void* {
+                        throw std::runtime_error(
+                            "view is read-only: set_tab, play and stop change "
+                            "it"
+                        );
+                    },
+                    *getDesc<ViewReport>()
                 )
             );
             exposures.Expose(
@@ -362,6 +535,51 @@ namespace Crowy
                 {},
                 [this](const DOM::Value&, Reply reply) {
                     push(DiscardEdits{}, std::move(reply));
+                }
+            );
+            port.RegisterVerb(
+                "play",
+                {"paused"},
+                [this](const DOM::Value& args, Reply reply) {
+                    const auto* paused = args.at("paused");
+                    if(paused != nullptr && !args.get<bool>("paused")) {
+                        reply.Error("\"paused\" is not a boolean");
+
+                        return;
+                    }
+                    push(
+                        StartPlay{
+                            .paused = args.get<bool>("paused").value_or(false)
+                        },
+                        std::move(reply)
+                    );
+                }
+            );
+            port.RegisterVerb(
+                "stop",
+                {},
+                [this](const DOM::Value&, Reply reply) {
+                    push(StopPlay{}, std::move(reply));
+                }
+            );
+            // answers at once: it cannot fail, and a held loop queues as
+            // many as it likes
+            port.RegisterVerb(
+                "set_tab",
+                {"tab"},
+                [this](const DOM::Value& args, Reply reply) {
+                    const auto name = args.get<Str>("tab");
+                    const auto next =
+                        name ? enumFromName<ViewTab>(*name) : std::nullopt;
+                    if(!next) {
+                        reply.Error("\"tab\" is Scene or Game");
+
+                        return;
+                    }
+                    requests->Push(ShowTab{*next}, {});
+                    DOM::Table result;
+                    result.emplace("tab", DOM::Value(Str(enumName(*next))));
+                    reply.Ok(std::move(result));
                 }
             );
             port.RegisterVerb(
@@ -443,6 +661,22 @@ namespace Crowy
         .AddProperty("path", &SceneReport::path)
         .AddProperty("dirty", &SceneReport::dirty)
     CROWY_STRUCT_END(SceneReport)
+
+    CROWY_STRUCT(ViewReport)
+        .AddProperty("tab", &ViewReport::tab)
+        .AddProperty("playing", &ViewReport::playing)
+        .AddProperty("x", &ViewReport::x)
+        .AddProperty("y", &ViewReport::y)
+        .AddProperty("width", &ViewReport::width)
+        .AddProperty("height", &ViewReport::height)
+        .AddProperty("visible", &ViewReport::visible)
+    CROWY_STRUCT_END(ViewReport)
+
+    CROWY_STRUCT(GameReport)
+        .AddProperty("timeScale", &GameReport::timeScale)
+        .AddProperty("paused", &GameReport::paused)
+        .AddProperty("ticks", &GameReport::ticks)
+    CROWY_STRUCT_END(GameReport)
 
     CROWY_STRUCT(ConsoleReport)
         .AddProperty("trace", &ConsoleReport::trace)
