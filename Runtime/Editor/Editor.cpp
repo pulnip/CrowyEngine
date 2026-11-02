@@ -4,7 +4,6 @@
 #include <memory>
 #include <optional>
 #include <span>
-#include <stdexcept>
 #include <utility>
 #include <vector>
 
@@ -13,9 +12,9 @@
 #include "ClassRegistry.hpp"
 #include "ConsoleLog.hpp"
 #include "ConsolePanel.hpp"
-#include "DOM.hpp"
 #include "DockLayout.hpp"
 #include "EditorModes.hpp"
+#include "EditorPort.hpp"
 #include "FrameHost.hpp"
 #include "GameSession.hpp"
 #include "HierarchyPanel.hpp"
@@ -44,50 +43,9 @@
 
 namespace Crowy
 {
-    // the `scene` target
-    struct SceneReport {
-        Str path;
-        bool dirty = false;
-    };
-
-    // the `console` target: lines held per level and the panel's minimum
-    // level; a write of clear empties the store and reads back false
-    struct ConsoleReport {
-        u32 trace = 0;
-        u32 debug = 0;
-        u32 info = 0;
-        u32 warn = 0;
-        u32 error = 0;
-        u32 fatal = 0;
-        u32 lines = 0;
-        LogLevel filter = LogLevel::Trace;
-        bool clear = false;
-    };
-
-    // the `view` target: the center view's tab, the mode and where its image
-    // is, in window points
-    struct ViewReport {
-        ViewTab tab = ViewTab::Scene;
-        EditorMode mode = EditorMode::Panel;
-        bool playing = false;
-        f32 x = 0.0f;
-        f32 y = 0.0f;
-        f32 width = 0.0f;
-        f32 height = 0.0f;
-        bool visible = false;
-    };
-
-    // the `game` target, while a Play session runs: the clock's scale and
-    // pause, and the World's ticks, which a write leaves as they were
-    struct GameReport {
-        f64 timeScale = 1.0;
-        bool paused = false;
-        u64 ticks = 0;
-    };
-
     // The scene file named on the command line, edited in memory through a
     // Scene View. The World runs no gameplay system.
-    class Editor: public FrameHost {
+    class Editor: public FrameHost, public EditorControl {
     public:
         static constexpr bool OpensScene = true;
 
@@ -95,8 +53,6 @@ namespace Crowy
         static constexpr CStr IniFile = "Editor.imgui.ini";
         static constexpr CStr PlayLock =
             "Play is running: stop it before changing the scene";
-        static constexpr CStr ModalRefusal =
-            "a dialog is open: answer it first, it holds Panel";
 
         // what points into the document's session, taken down and put up
         // around a swap
@@ -164,10 +120,6 @@ namespace Crowy
         // what the window title was last made from
         std::filesystem::path titledPath;
         bool titledDirty = false;
-        SceneReport sceneReport;
-        ConsoleReport consoleReport;
-        ViewReport viewReport;
-        GameReport gameReport;
         // where the viewport's image was drawn this frame
         std::optional<SceneImage> viewport;
         HierarchyPanel hierarchyPanel;
@@ -182,17 +134,16 @@ namespace Crowy
         // what the modes changed since the input was last polled
         Transition pending;
         SaveAsDialog saveAsDialog{[this](const std::filesystem::path& file) {
-            return logged(document->SaveAs(file));
+            return SaveAs(file);
         }};
         UnsavedEditsPrompt unsavedPrompt{
-            {.save = [this] { return logged(document->Save()); },
+            {.save = [this] { return Save(); },
              .open = [this](OpenScene open) { pushOpen(std::move(open)); },
              .quit = [] { OS::Get()->Clock().RequestQuit(); }}
         };
-        // after everything the targets' callbacks reach
-        PortExposures exposures;
-        // before the queue, which owns the Play session they point at
-        PortExposures gameExposures;
+        // after everything the targets' callbacks reach, and before the
+        // queue's Play session in destruction
+        EditorPort editorPort{*this};
 
     public:
         Editor()
@@ -208,6 +159,53 @@ namespace Crowy
               ),
               console(ConsoleLog::Attach()) {
             Debug().sceneView = true;
+        }
+
+        SceneDocument& Document() override { return *document; }
+
+        SessionRequests& Requests() override { return *requests; }
+
+        ConsoleLog& Console() override { return *console; }
+
+        ConsolePanel& ConsoleView() override { return consolePanel; }
+
+        ViewTab Tab() const override { return tab; }
+
+        EditorMode Mode() const override { return modes.Mode(); }
+
+        const std::optional<SceneImage>& Viewport() const override {
+            return viewport;
+        }
+
+        bool ModalUp() const override {
+            return saveAsDialog.IsOpen() || unsavedPrompt.Asking();
+        }
+
+        void SetMode(EditorMode mode) override { note(modes.Enter(mode)); }
+
+        // Esc, from the key and from the verb alike
+        EscapeAction Escape() override {
+            auto& editor = sceneView->Editor();
+            const auto result = modes.Escape(
+                editor.Held() != GizmoHandle::None,
+                editor.Selection().has_value()
+            );
+            if(result.action == EscapeAction::CancelHandle ||
+               result.action == EscapeAction::ClearSelection)
+                sceneView->Escape();
+            note(result.transition);
+
+            return result.action;
+        }
+
+        std::expected<void, Str> Save() override {
+            return logged(document->Save());
+        }
+
+        std::expected<void, Str> SaveAs(
+            const std::filesystem::path& file
+        ) override {
+            return logged(document->SaveAs(file));
         }
 
     private:
@@ -240,7 +238,7 @@ namespace Crowy
             document->Open(*Runtime().scene);
             bindings.Bind(session());
             if(auto* port = Port())
-                exposeToPort(*port);
+                editorPort.Expose(*port);
         }
 
         Str quitRefusal() override {
@@ -257,7 +255,7 @@ namespace Crowy
             requests->RunNext();
 
             // a modal needs the UI's mouse and keys, whatever mode it came in
-            if(modalUp()) {
+            if(ModalUp()) {
                 note(modes.Enter(EditorMode::Panel));
                 sceneView->ReleaseHold();
             }
@@ -271,10 +269,10 @@ namespace Crowy
                                     )
             );
             if(keys.escape)
-                escape();
+                Escape();
             note(modes.PollAlt(keys.altPressed, keys.altDown));
             if(keys.save) {
-                logged(document->Save());
+                Save();
                 // the S of Ctrl+S is not a step back
                 armHeldKeys(input, heldKeys);
             }
@@ -291,7 +289,7 @@ namespace Crowy
                     OS::Get()->ReadInput().relativeMouse,
                     edgesSpent,
                     imageHot(),
-                    sceneView->ImageHeld() && !modalUp()
+                    sceneView->ImageHeld() && !ModalUp()
                 };
                 switch(modes.Mode()) {
                     using enum EditorMode;
@@ -421,7 +419,7 @@ namespace Crowy
             const auto capture = captureOf(
                 modes.Wants(),
                 imageHot(),
-                sceneView->ImageHeld() && !modalUp()
+                sceneView->ImageHeld() && !ModalUp()
             );
             ImGui::SetNextFrameWantCaptureMouse(capture.mouse);
             ImGui::SetNextFrameWantCaptureKeyboard(capture.keyboard);
@@ -437,10 +435,6 @@ namespace Crowy
 
         WorldSession& session() { return document->Session(); }
 
-        bool modalUp() const {
-            return saveAsDialog.IsOpen() || unsavedPrompt.Asking();
-        }
-
         // the image shows the document, so the mode's handlers have a view to
         // act on; the Game tab shows the Play session
         bool runsHandlers() const {
@@ -448,7 +442,7 @@ namespace Crowy
         }
 
         // a modal holds the mouse even where a press on the image is held
-        bool imageHot() const { return sceneView->ImageHot() && !modalUp(); }
+        bool imageHot() const { return sceneView->ImageHot() && !ModalUp(); }
 
         void note(const Transition& transition) {
             pending.changed |= transition.changed;
@@ -469,21 +463,6 @@ namespace Crowy
             }
 
             return transition.consumeEdge;
-        }
-
-        // Esc, from the key and from the verb alike
-        EscapeAction escape() {
-            auto& editor = sceneView->Editor();
-            const auto result = modes.Escape(
-                editor.Held() != GizmoHandle::None,
-                editor.Selection().has_value()
-            );
-            if(result.action == EscapeAction::CancelHandle ||
-               result.action == EscapeAction::ClearSelection)
-                sceneView->Escape();
-            note(result.transition);
-
-            return result.action;
         }
 
         void show(WorldSession& next) {
@@ -529,7 +508,7 @@ namespace Crowy
 
         MainMenuBar::Actions menuActions() {
             return {
-                .save = [this] { logged(document->Save()); },
+                .save = [this] { Save(); },
                 .saveAs = [this] { saveAsDialog.Open(document->Path()); }
             };
         }
@@ -583,13 +562,11 @@ namespace Crowy
         }
 
         void lock(GameSession* playing) {
-            gameExposures = PortExposures(Port());
+            editorPort.SetGame(playing);
             sceneView->Editor().SetReadOnly(playing ? Str(PlayLock) : Str{});
             // a field mid-edit would commit through the read-only inspector
             inspectorPanel.CloseEdit();
             panelDirty = true;
-            if(playing != nullptr)
-                exposeGame(*playing);
         }
 
         void showTitle() {
@@ -609,295 +586,6 @@ namespace Crowy
             );
         }
 
-        void refreshReports() {
-            sceneReport.path = toUTF8String(document->Path());
-            sceneReport.dirty = document->Dirty();
-            consoleReport = ConsoleReport{
-                .trace = count(LogLevel::Trace),
-                .debug = count(LogLevel::Debug),
-                .info = count(LogLevel::Info),
-                .warn = count(LogLevel::Warn),
-                .error = count(LogLevel::Error),
-                .fatal = count(LogLevel::Fatal),
-                .lines = static_cast<u32>(console->Lines().size()),
-                .filter = consolePanel.Minimum()
-            };
-        }
-
-        void refreshView() {
-            viewReport = ViewReport{
-                .tab = tab,
-                .mode = modes.Mode(),
-                .playing = requests->Playing() != nullptr,
-                .x = viewport ? viewport->origin.x : 0.0f,
-                .y = viewport ? viewport->origin.y : 0.0f,
-                .width = viewport ? viewport->size.x : 0.0f,
-                .height = viewport ? viewport->size.y : 0.0f,
-                .visible = viewport.has_value()
-            };
-        }
-
-        void refreshGame(const GameSession& playing) {
-            gameReport = GameReport{
-                .timeScale = playing.TimeScale(),
-                .paused = playing.Paused(),
-                .ticks = playing.GetWorld().Ticks()
-            };
-        }
-
-        void exposeGame(GameSession& playing) {
-            gameExposures.Expose(
-                "game",
-                PropertyTarget(
-                    [this, &playing]() -> const void* {
-                        refreshGame(playing);
-
-                        return &gameReport;
-                    },
-                    [this, &playing]() -> void* {
-                        refreshGame(playing);
-
-                        return &gameReport;
-                    },
-                    *getDesc<GameReport>()
-                ),
-                [this, &playing] {
-                    playing.SetTimeScale(gameReport.timeScale);
-                    playing.SetPaused(gameReport.paused);
-                    refreshGame(playing);
-                }
-            );
-        }
-
-        u32 count(LogLevel level) const {
-            return static_cast<u32>(console->Count(level));
-        }
-
-        void exposeToPort(CommandPort& port) {
-            exposures = PortExposures(&port);
-            exposures.Expose(
-                "scene",
-                PropertyTarget(
-                    [this]() -> const void* {
-                        refreshReports();
-
-                        return &sceneReport;
-                    },
-                    []() -> void* {
-                        throw std::runtime_error(
-                            "scene is read-only: open_scene, save_scene_as "
-                            "and discard change it"
-                        );
-                    },
-                    *getDesc<SceneReport>()
-                )
-            );
-            exposures.Expose(
-                "view",
-                PropertyTarget(
-                    [this]() -> const void* {
-                        refreshView();
-
-                        return &viewReport;
-                    },
-                    []() -> void* {
-                        throw std::runtime_error(
-                            "view is read-only: set_tab, set_mode, play and "
-                            "stop change it"
-                        );
-                    },
-                    *getDesc<ViewReport>()
-                )
-            );
-            exposures.Expose(
-                "console",
-                PropertyTarget(
-                    [this]() -> const void* {
-                        refreshReports();
-
-                        return &consoleReport;
-                    },
-                    [this]() -> void* {
-                        refreshReports();
-
-                        return &consoleReport;
-                    },
-                    *getDesc<ConsoleReport>()
-                ),
-                [this] {
-                    if(consoleReport.clear)
-                        console->Clear();
-                    consolePanel.SetMinimum(consoleReport.filter);
-                    refreshReports();
-                }
-            );
-
-            // a held loop runs no frame, so a queued verb answers when the
-            // loop runs again
-            port.RegisterVerb(
-                "open_scene",
-                {"path"},
-                [this](const DOM::Value& args, Reply reply) {
-                    const auto path = args.get<Str>("path");
-                    if(!path || path->empty()) {
-                        reply.Error("\"path\" is missing or not a string");
-
-                        return;
-                    }
-                    push(OpenScene{toPath(*path)}, std::move(reply));
-                }
-            );
-            port.RegisterVerb(
-                "discard",
-                {},
-                [this](const DOM::Value&, Reply reply) {
-                    push(DiscardEdits{}, std::move(reply));
-                }
-            );
-            port.RegisterVerb(
-                "play",
-                {"paused"},
-                [this](const DOM::Value& args, Reply reply) {
-                    const auto* paused = args.at("paused");
-                    if(paused != nullptr && !args.get<bool>("paused")) {
-                        reply.Error("\"paused\" is not a boolean");
-
-                        return;
-                    }
-                    push(
-                        StartPlay{
-                            .paused = args.get<bool>("paused").value_or(false)
-                        },
-                        std::move(reply)
-                    );
-                }
-            );
-            port.RegisterVerb(
-                "stop",
-                {},
-                [this](const DOM::Value&, Reply reply) {
-                    push(StopPlay{}, std::move(reply));
-                }
-            );
-            // answers at once: it cannot fail, and a held loop queues as
-            // many as it likes
-            port.RegisterVerb(
-                "set_tab",
-                {"tab"},
-                [this](const DOM::Value& args, Reply reply) {
-                    const auto name = args.get<Str>("tab");
-                    const auto next =
-                        name ? enumFromName<ViewTab>(*name) : std::nullopt;
-                    if(!next) {
-                        reply.Error("\"tab\" is Scene or Game");
-
-                        return;
-                    }
-                    requests->Push(ShowTab{*next}, {});
-                    DOM::Table result;
-                    result.emplace("tab", DOM::Value(Str(enumName(*next))));
-                    reply.Ok(std::move(result));
-                }
-            );
-            // the frame's input polling does what the change asks of it
-            port.RegisterVerb(
-                "set_mode",
-                {"mode"},
-                [this](const DOM::Value& args, Reply reply) {
-                    const auto name = args.get<Str>("mode");
-                    const auto next =
-                        name ? enumFromName<EditorMode>(*name) : std::nullopt;
-                    if(!next) {
-                        reply.Error("\"mode\" is Explore, Peek or Panel");
-
-                        return;
-                    }
-                    if(*next != EditorMode::Panel && modalUp()) {
-                        reply.Error(ModalRefusal);
-
-                        return;
-                    }
-                    note(modes.Enter(*next));
-                    DOM::Table result;
-                    result.emplace("mode", DOM::Value(Str(enumName(*next))));
-                    reply.Ok(std::move(result));
-                }
-            );
-            port.RegisterVerb(
-                "escape",
-                {},
-                [this](const DOM::Value&, Reply reply) {
-                    if(modalUp()) {
-                        reply.Error(ModalRefusal);
-
-                        return;
-                    }
-                    const auto action = escape();
-                    DOM::Table result;
-                    result.emplace("action", DOM::Value(Str(enumName(action))));
-                    result.emplace(
-                        "mode",
-                        DOM::Value(Str(enumName(modes.Mode())))
-                    );
-                    reply.Ok(std::move(result));
-                }
-            );
-            port.RegisterVerb(
-                "save_scene",
-                {},
-                [this](const DOM::Value&, Reply reply) {
-                    answerSave(logged(document->Save()), std::move(reply));
-                }
-            );
-            port.RegisterVerb(
-                "save_scene_as",
-                {"path"},
-                [this](const DOM::Value& args, Reply reply) {
-                    const auto path = args.get<Str>("path");
-                    if(!path || path->empty()) {
-                        reply.Error("\"path\" is missing or not a string");
-
-                        return;
-                    }
-                    answerSave(
-                        logged(document->SaveAs(toPath(*path))),
-                        std::move(reply)
-                    );
-                }
-            );
-        }
-
-        void push(SessionRequest request, Reply reply) {
-            requests->Push(
-                std::move(request),
-                [this,
-                 reply = std::move(reply)](const Str& error, Refusal) mutable {
-                    answer(error, std::move(reply));
-                }
-            );
-        }
-
-        void answerSave(const std::expected<void, Str>& saved, Reply reply) {
-            if(!saved) {
-                reply.Error(saved.error());
-
-                return;
-            }
-            answer({}, std::move(reply));
-        }
-
-        void answer(const Str& error, Reply reply) {
-            if(!error.empty()) {
-                reply.Error(error);
-
-                return;
-            }
-
-            DOM::Table result;
-            result.emplace("path", DOM::Value(toUTF8String(document->Path())));
-            reply.Ok(std::move(result));
-        }
-
         Widget buildPanel() {
             // record reads debug every frame; no dirty consumer
             std::vector<Widget> sections{buildPropertyTree(
@@ -915,42 +603,6 @@ namespace Crowy
             return Column(std::move(sections));
         }
     };
-
-    // clang-format off
-    CROWY_STRUCT(SceneReport)
-        .AddProperty("path", &SceneReport::path)
-        .AddProperty("dirty", &SceneReport::dirty)
-    CROWY_STRUCT_END(SceneReport)
-
-    CROWY_STRUCT(ViewReport)
-        .AddProperty("tab", &ViewReport::tab)
-        .AddProperty("mode", &ViewReport::mode)
-        .AddProperty("playing", &ViewReport::playing)
-        .AddProperty("x", &ViewReport::x)
-        .AddProperty("y", &ViewReport::y)
-        .AddProperty("width", &ViewReport::width)
-        .AddProperty("height", &ViewReport::height)
-        .AddProperty("visible", &ViewReport::visible)
-    CROWY_STRUCT_END(ViewReport)
-
-    CROWY_STRUCT(GameReport)
-        .AddProperty("timeScale", &GameReport::timeScale)
-        .AddProperty("paused", &GameReport::paused)
-        .AddProperty("ticks", &GameReport::ticks)
-    CROWY_STRUCT_END(GameReport)
-
-    CROWY_STRUCT(ConsoleReport)
-        .AddProperty("trace", &ConsoleReport::trace)
-        .AddProperty("debug", &ConsoleReport::debug)
-        .AddProperty("info", &ConsoleReport::info)
-        .AddProperty("warn", &ConsoleReport::warn)
-        .AddProperty("error", &ConsoleReport::error)
-        .AddProperty("fatal", &ConsoleReport::fatal)
-        .AddProperty("lines", &ConsoleReport::lines)
-        .AddProperty("filter", &ConsoleReport::filter)
-        .AddProperty("clear", &ConsoleReport::clear)
-    CROWY_STRUCT_END(ConsoleReport)
-    // clang-format on
 }
 
 int main(int argc, char** argv) {
