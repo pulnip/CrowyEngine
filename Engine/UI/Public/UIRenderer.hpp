@@ -41,7 +41,7 @@ namespace Crowy
 
         u32 BeginDockSpace();
 
-        void Prepare(RHICommandList&, Widget&, UIContext&);
+        void Prepare(RHICommandList&, Widget&);
         // the ImGui frame must end even on a frame that draws no panel;
         // this closes it with nothing submitted
         void Prepare(RHICommandList&);

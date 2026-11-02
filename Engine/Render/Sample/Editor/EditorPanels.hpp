@@ -79,7 +79,7 @@ namespace Crowy
         u32 revision = 0;
 
     public:
-        void Draw(EditorSession& session, UIContext& context);
+        void Draw(EditorSession& session);
     };
 
     class HierarchyPanel {

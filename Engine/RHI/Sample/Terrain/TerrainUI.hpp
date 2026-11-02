@@ -18,7 +18,7 @@ namespace Crowy
         f64 frameTimeMs = 0.0;
     };
 
-    struct UIContext {
+    struct TerrainState {
         TerrainParams params;
         TerrainDebug debug;
         TerrainStats stats;
@@ -43,15 +43,16 @@ namespace Crowy
     // into one window
     class TerrainPanel {
     private:
+        TerrainState& state;
         // kept for the rebuild
         std::vector<Widget> sampleStats;
         Widget widget;
 
     public:
-        // the getters in `sampleStats` outlive this call, so they must capture
-        // the UIContext this panel is driven with
-        TerrainPanel(UIContext&, std::vector<Widget>&& sampleStats = {});
+        // the callbacks and getters capture the state this panel is driven
+        // with, so it must outlive the panel
+        TerrainPanel(TerrainState&, std::vector<Widget>&& sampleStats = {});
 
-        Widget& Get(UIContext&);
+        Widget& Get();
     };
 }

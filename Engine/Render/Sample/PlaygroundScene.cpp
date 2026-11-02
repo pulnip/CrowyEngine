@@ -246,11 +246,11 @@ namespace Crowy
         // the port, the keys or the panel itself may have moved it
         if(debug != shownDebug) {
             shownDebug = debug;
-            uiContext.panelDirty = true;
+            panelDirty = true;
         }
         // here, before Prepare: a callback runs inside the tree's submit
         // and may only raise the flag
-        if(std::exchange(uiContext.panelDirty, false))
+        if(std::exchange(panelDirty, false))
             panel = buildPanel();
 
         // the running list's, not debug's, which the panel may flip mid-frame
@@ -258,7 +258,7 @@ namespace Crowy
             SetSceneViewSize(size->x, size->y);
         }
         if(sceneView->UpdateOverlay())
-            uiContext.panelDirty = true;
+            panelDirty = true;
 
         if(debug.showPanel) {
             // Prepare opens the shared "Crowy" window, whose saved rect
@@ -270,7 +270,7 @@ namespace Crowy
             );
             ImGui::SetNextWindowCollapsed(false, ImGuiCond_Appearing);
 
-            uiRenderer->Prepare(cmdList, panel, uiContext);
+            uiRenderer->Prepare(cmdList, panel);
         }
         else {
             uiRenderer->Prepare(cmdList);
@@ -347,7 +347,7 @@ namespace Crowy
             return DirtyCallback([this, apply] {
                 if(apply)
                     apply();
-                uiContext.panelDirty = true;
+                panelDirty = true;
             });
         };
 
@@ -481,7 +481,7 @@ namespace Crowy
                 target.target,
                 [this, onChange = target.onChange] {
                     onChange();
-                    uiContext.panelDirty = true;
+                    panelDirty = true;
                 }
             );
         }
@@ -516,7 +516,7 @@ namespace Crowy
                 .rotation = flyRotation(fly.look.yaw, fly.look.pitch)
             }
         );
-        uiContext.panelDirty = true;
+        panelDirty = true;
     }
 
     void PlaygroundScene::applyLook() {

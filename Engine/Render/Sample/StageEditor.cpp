@@ -21,10 +21,6 @@
 
 namespace Crowy
 {
-    // each executable defines the UI context its widgets share; the editor
-    // draws raw ImGui and shares nothing
-    struct UIContext {};
-
     namespace
     {
         std::filesystem::path backlotRoot() {
@@ -42,7 +38,6 @@ namespace Crowy
         StageTextureHandles textures;
         std::optional<StageContent> content;
         RAII<UIRenderer> uiRenderer;
-        UIContext uiContext;
         HierarchyPanel hierarchy;
         InspectorPanel inspector;
         // a hold the mouse took, which only the mouse drags and lets go
@@ -207,7 +202,7 @@ namespace Crowy
                     drawPortStatusChip(port->Status());
                 drawEditorToolbar(*session, ToolbarHint, [this] { capture(); });
                 hierarchy.Draw(*session);
-                inspector.Draw(*session, uiContext);
+                inspector.Draw(*session);
                 drawLightMarkers(*session, Scene());
                 drawSelectionHighlight(*session, Scene());
                 drawGizmo(*session);

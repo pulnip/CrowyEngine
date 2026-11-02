@@ -44,7 +44,7 @@ CROWY_STRUCT_END(GalleryKnobs)
 
 namespace Crowy
 {
-    struct UIContext {
+    struct DemoState {
         bool showDemo = true;
         Color clearColor = {0.09f, 0.11f, 0.14f, 1.0f};
         f64 frameTime = 0.0;
@@ -53,7 +53,7 @@ namespace Crowy
     class ImGuiDemoWithWidget: public MainLoop {
     private:
         RAII<UIRenderer> uiRenderer = nullptr;
-        UIContext context;
+        DemoState state;
         GalleryKnobs knobs;
 
         Widget panel;
@@ -66,33 +66,27 @@ namespace Crowy
                 {Text{.data = "RHI 위에서 그리는 ImGui"},
                  Checkbox{
                      .label = "ImGui Demo",
-                     .onChanged = [](UIContext& ctx,
-                                     bool v) { ctx.showDemo = v; },
-                     .v = context.showDemo
+                     .onChanged = [this](bool v) { state.showDemo = v; },
+                     .v = state.showDemo
                  },
                  Float4Field{
                      .label = "Clear Color",
-                     .onChanged = [](UIContext& ctx,
-                                     Vec4 v) { ctx.clearColor = v; },
-                     .v = context.clearColor
+                     .onChanged = [this](Vec4 v) { state.clearColor = v; },
+                     .v = state.clearColor
                  },
                  Slider{
                      .label = "Alpha",
-                     .onChanged = [](UIContext&,
-                                     f32 v) { ImGui::GetStyle().Alpha = v; },
+                     .onChanged = [](f32 v) { ImGui::GetStyle().Alpha = v; },
                      .v = 1.0f,
                      .v_min = 0.2f,
                      .v_max = 1.0f
                  },
-                 SearchBar{
-                     .label = "한글 입력",
-                     .onChanged = [](UIContext&, StrView) {}
-                 },
+                 SearchBar{.label = "한글 입력", .onChanged = [](StrView) {}},
                  FloatField{
                      .label = "ms / frame",
                      .get =
-                         [&ctx = context] {
-                             return static_cast<f32>(1000.0 * ctx.frameTime);
+                         [this] {
+                             return static_cast<f32>(1000.0 * state.frameTime);
                          }
                  },
                  buildPropertyTree(
@@ -105,7 +99,7 @@ namespace Crowy
         }
 
         void update(f64 deltaTime, f64) override {
-            context.frameTime = deltaTime;
+            state.frameTime = deltaTime;
         }
 
         void record(
@@ -114,16 +108,16 @@ namespace Crowy
         ) override {
             uiRenderer->BeginDockSpace();
 
-            if(context.showDemo)
-                ImGui::ShowDemoWindow(&context.showDemo);
+            if(state.showDemo)
+                ImGui::ShowDemoWindow(&state.showDemo);
 
-            uiRenderer->Prepare(cmdList, panel, context);
+            uiRenderer->Prepare(cmdList, panel);
 
             std::array colorAttachments = {RHIColorAttachment{
                 .texture = backBuffer.texture,
                 .loadAction = RHILoadAction::Clear,
                 .storeAction = RHIStoreAction::Store,
-                .clearColor = context.clearColor
+                .clearColor = state.clearColor
             }};
             // this pass samples the textures Prepare just updated, so their
             // acquire halves ride along with the backbuffer's

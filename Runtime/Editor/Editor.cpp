@@ -20,12 +20,6 @@
 
 namespace Crowy
 {
-    struct UIContext {
-        // a value changed behind the panel's widgets, which seed only when
-        // they are built
-        bool panelDirty = false;
-    };
-
     // The scene file named on the command line, edited in memory through a
     // Scene View. The World runs no gameplay system.
     class Editor: public FrameHost {
@@ -40,7 +34,9 @@ namespace Crowy
         // before the panel, whose rotation fields point into it
         std::optional<SceneViewEditor> sceneView;
         RAII<UIRenderer> uiRenderer;
-        UIContext uiContext;
+        // a value changed behind the panel's widgets, which seed only when
+        // they are built
+        bool panelDirty = false;
         Widget panel = Column({});
         // what the panel's debug section was built from
         RenderDebug shownDebug;
@@ -141,11 +137,11 @@ namespace Crowy
             // the port, the keys or the panel itself may have moved it
             if(debug != shownDebug) {
                 shownDebug = debug;
-                uiContext.panelDirty = true;
+                panelDirty = true;
             }
             // here, before Prepare: a callback runs inside the tree's submit
             // and may only raise the flag
-            if(std::exchange(uiContext.panelDirty, false))
+            if(std::exchange(panelDirty, false))
                 panel = buildPanel();
 
             // the running list's, not debug's, which the panel may flip
@@ -153,7 +149,7 @@ namespace Crowy
             if(const auto size = sceneView->DrawWindow(SceneViewID()))
                 SetSceneViewSize(size->x, size->y);
             if(sceneView->UpdateOverlay())
-                uiContext.panelDirty = true;
+                panelDirty = true;
 
             if(debug.showPanel) {
                 // Prepare opens the shared "Crowy" window, whose saved rect
@@ -168,7 +164,7 @@ namespace Crowy
                 );
                 ImGui::SetNextWindowCollapsed(false, ImGuiCond_Appearing);
 
-                uiRenderer->Prepare(cmdList, panel, uiContext);
+                uiRenderer->Prepare(cmdList, panel);
             }
             else {
                 uiRenderer->Prepare(cmdList);
@@ -194,7 +190,7 @@ namespace Crowy
                 [] {}
             )};
             const DirtyCallback refresh = [this] {
-                uiContext.panelDirty = true;
+                panelDirty = true;
             };
             if(auto selection = sceneView->SelectionSection(refresh))
                 sections.push_back(std::move(*selection));

@@ -4,11 +4,6 @@
 #include "EulerInspector.hpp"
 #include "LinearAlgebra.hpp"
 
-namespace Crowy
-{
-    struct UIContext {};
-}
-
 using namespace Crowy;
 
 struct EulerTurned {
@@ -49,24 +44,22 @@ TEST(EulerInspector, AQuatShowsAsEulerDegreesAndStoresAQuaternion) {
     EulerInspector inspector;
     EulerTurned turned;
     turned.rotation = rotateY(radiansOf(90.0f));
-    UIContext ctx;
 
     auto tree = buildTurned(inspector, turned);
     EXPECT_NEAR(rotationOf(tree).v.x, 0.0f, 1e-3f);
     EXPECT_NEAR(rotationOf(tree).v.y, 90.0f, 1e-3f);
     EXPECT_NEAR(rotationOf(tree).v.z, 0.0f, 1e-3f);
 
-    rotationOf(tree).onChanged(ctx, Vec3{30.0f, 0.0f, 0.0f});
+    rotationOf(tree).onChanged(Vec3{30.0f, 0.0f, 0.0f});
     EXPECT_EQ(turned.rotation, Quat(rotateX(radiansOf(30.0f))));
 }
 
 TEST(EulerInspector, TypedDegreesSurviveARebuild) {
     EulerInspector inspector;
     EulerTurned turned;
-    UIContext ctx;
 
     auto tree = buildTurned(inspector, turned);
-    rotationOf(tree).onChanged(ctx, Vec3{0.0f, 370.0f, 0.0f});
+    rotationOf(tree).onChanged(Vec3{0.0f, 370.0f, 0.0f});
 
     auto rebuilt = buildTurned(inspector, turned);
     EXPECT_EQ(rotationOf(rebuilt).v, (Vec3{0.0f, 370.0f, 0.0f}));
@@ -77,7 +70,6 @@ TEST(EulerInspector, TypedDegreesComeBackAfterAnotherSelection) {
     EulerTurned first, second;
     second.rotation = rotateX(radiansOf(20.0f));
     EulerTurned* current = &first;
-    UIContext ctx;
     const auto build = [&] {
         return buildPropertyTree(
             "transform",
@@ -92,12 +84,12 @@ TEST(EulerInspector, TypedDegreesComeBackAfterAnotherSelection) {
     };
 
     auto tree = build();
-    rotationOf(tree).onChanged(ctx, Vec3{0.0f, 370.0f, 0.0f});
+    rotationOf(tree).onChanged(Vec3{0.0f, 370.0f, 0.0f});
 
     current = &second;
     auto other = build();
     EXPECT_NEAR(rotationOf(other).v.x, 20.0f, 1e-3f);
-    rotationOf(other).onChanged(ctx, Vec3{40.0f, 0.0f, 0.0f});
+    rotationOf(other).onChanged(Vec3{40.0f, 0.0f, 0.0f});
 
     current = &first;
     auto back = build();
@@ -107,10 +99,9 @@ TEST(EulerInspector, TypedDegreesComeBackAfterAnotherSelection) {
 TEST(EulerInspector, AnOutsideWriteDecomposesTheRotationAgain) {
     EulerInspector inspector;
     EulerTurned turned;
-    UIContext ctx;
 
     auto tree = buildTurned(inspector, turned);
-    rotationOf(tree).onChanged(ctx, Vec3{0.0f, 370.0f, 0.0f});
+    rotationOf(tree).onChanged(Vec3{0.0f, 370.0f, 0.0f});
     turned.rotation = rotateY(radiansOf(90.0f));
 
     auto rebuilt = buildTurned(inspector, turned);
@@ -124,8 +115,7 @@ TEST(EulerInspector, BuildingRemembersNothing) {
 
     auto first = buildTurned(inspector, turned);
     const auto decomposed = rotationOf(first).v;
-    UIContext ctx;
-    rotationOf(first).onChanged(ctx, Vec3{0.0f, 370.0f, 0.0f});
+    rotationOf(first).onChanged(Vec3{0.0f, 370.0f, 0.0f});
     turned.rotation = rotateX(radiansOf(10.0f));
     auto second = buildTurned(inspector, turned);
     turned.rotation = rotateY(radiansOf(370.0f));
@@ -138,10 +128,9 @@ TEST(EulerInspector, BuildingRemembersNothing) {
 TEST(EulerInspector, ARotationInTwoSectionsShowsWhatWasTypedInEither) {
     EulerInspector inspector;
     EulerTurned turned;
-    UIContext ctx;
 
     auto section = buildTurned(inspector, turned, "camera transform");
-    rotationOf(section).onChanged(ctx, Vec3{0.0f, 370.0f, 0.0f});
+    rotationOf(section).onChanged(Vec3{0.0f, 370.0f, 0.0f});
 
     auto selected = buildTurned(inspector, turned, "transform");
     EXPECT_EQ(rotationOf(selected).v, (Vec3{0.0f, 370.0f, 0.0f}));
@@ -150,12 +139,11 @@ TEST(EulerInspector, ARotationInTwoSectionsShowsWhatWasTypedInEither) {
 TEST(EulerInspector, EachSectionKeepsItsOwnTypedDegrees) {
     EulerInspector inspector;
     EulerTurned a, b;
-    UIContext ctx;
 
     auto treeA = buildTurned(inspector, a, "lamp transform");
     auto treeB = buildTurned(inspector, b, "sun transform");
-    rotationOf(treeA).onChanged(ctx, Vec3{0.0f, 370.0f, 0.0f});
-    rotationOf(treeB).onChanged(ctx, Vec3{0.0f, 10.0f, 0.0f});
+    rotationOf(treeA).onChanged(Vec3{0.0f, 370.0f, 0.0f});
+    rotationOf(treeB).onChanged(Vec3{0.0f, 10.0f, 0.0f});
 
     auto rebuiltA = buildTurned(inspector, a, "lamp transform");
     auto rebuiltB = buildTurned(inspector, b, "sun transform");
@@ -167,7 +155,6 @@ TEST(EulerInspector, AnEditToAGoneTargetIsDroppedAndNotRemembered) {
     EulerInspector inspector;
     EulerTurned turned;
     EulerTurned* current = &turned;
-    UIContext ctx;
     auto tree = buildPropertyTree(
         "Turned",
         PropertyTarget(
@@ -180,7 +167,7 @@ TEST(EulerInspector, AnEditToAGoneTargetIsDroppedAndNotRemembered) {
     );
 
     current = nullptr;
-    rotationOf(tree).onChanged(ctx, Vec3{0.0f, 370.0f, 0.0f});
+    rotationOf(tree).onChanged(Vec3{0.0f, 370.0f, 0.0f});
     current = &turned;
 
     auto rebuilt = buildTurned(inspector, turned);
@@ -190,12 +177,11 @@ TEST(EulerInspector, AnEditToAGoneTargetIsDroppedAndNotRemembered) {
 TEST(EulerInspector, AnyOtherVec4ShowsAsItDoes) {
     EulerInspector inspector;
     EulerTurned turned;
-    UIContext ctx;
 
     auto tree = buildTurned(inspector, turned);
     auto& tint = std::get<Float4Field>(std::get<Collapsing>(tree).children[1]);
     EXPECT_EQ(tint.v, turned.tint);
 
-    tint.onChanged(ctx, Vec4{1.0f, 2.0f, 3.0f, 4.0f});
+    tint.onChanged(Vec4{1.0f, 2.0f, 3.0f, 4.0f});
     EXPECT_EQ(turned.tint, (Vec4{1.0f, 2.0f, 3.0f, 4.0f}));
 }

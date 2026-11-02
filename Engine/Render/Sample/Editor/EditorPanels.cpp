@@ -310,7 +310,7 @@ namespace Crowy
             );
     }
 
-    void InspectorPanel::Draw(EditorSession& session, UIContext& context) {
+    void InspectorPanel::Draw(EditorSession& session) {
         // the walker seeds values when it builds: rebuild after a write it
         // did not make, and never draw a tree over rows a reload freed
         if(session.TakeInspectorDirty() || revision != session.Revision() ||
@@ -343,10 +343,7 @@ namespace Crowy
                 );
                 ImGui::Separator();
                 for(auto& section: sections)
-                    std::visit(
-                        [&](auto& widget) { widget.submit(context); },
-                        section
-                    );
+                    std::visit([](auto& widget) { widget.submit(); }, section);
             }
             else {
                 ImGui::TextDisabled(

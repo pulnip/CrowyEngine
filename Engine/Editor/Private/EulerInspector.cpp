@@ -39,7 +39,7 @@ namespace Crowy
         return Float3Field{
             .label = site.label,
             .onChanged =
-                [this, site](UIContext&, Vec3 degrees) {
+                [this, site](Vec3 degrees) {
                     site.edit([&](void* value) {
                         const Quat rotation = quatOf(
                             Vec3{
