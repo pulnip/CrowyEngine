@@ -132,8 +132,13 @@ namespace Crowy
             return InputStatus{
                 .relativeMouse = inputProvider.IsRelativeMouse(),
                 .uiHasMouse = gate.mouse,
-                .uiHasKeyboard = gate.keyboard
+                .uiHasKeyboard = gate.keyboard,
+                .uiHasTextInput = gate.textInput,
+                .focused = HasFocus()
             };
+        }
+        bool HasFocus() const noexcept {
+            return portInput || SDL_GetKeyboardFocus() == window.Handle();
         }
         void SetWindowTitle(StrView title) {
             SDL_SetWindowTitle(window.Handle(), Str(title).c_str());
@@ -333,6 +338,7 @@ namespace Crowy
             gate.mouse =
                 io.WantCaptureMouse && !inputProvider.IsRelativeMouse();
             gate.keyboard = io.WantCaptureKeyboard;
+            gate.textInput = io.WantTextInput;
         }
         inputProvider.NewFrame(gate);
 
@@ -449,8 +455,7 @@ namespace Crowy
 
         // SDL turns it back on for a window that regains focus, so only a
         // focused window holds it; a --port-input run's needs no window
-        const bool focused = portInput || SDL_GetKeyboardFocus() == sdlWindow;
-        inputProvider.SetRelativeMouse(sdlWindow, wanted && focused);
+        inputProvider.SetRelativeMouse(sdlWindow, wanted && HasFocus());
     }
 
     void OS::Impl::DeliverPushedInput() {

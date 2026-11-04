@@ -128,6 +128,7 @@ namespace Crowy
         DOM::Table ui;
         ui.emplace("mouse", DOM::Value(inputStatus.uiHasMouse));
         ui.emplace("keyboard", DOM::Value(inputStatus.uiHasKeyboard));
+        ui.emplace("textInput", DOM::Value(inputStatus.uiHasTextInput));
 
         DOM::Table mouse;
         mouse.emplace("pos", pointValue(input.GetMousePos()));
@@ -140,6 +141,7 @@ namespace Crowy
         DOM::Table report;
         report.emplace("frame", DOM::Value(static_cast<i64>(frame)));
         report.emplace("relativeMouse", DOM::Value(inputStatus.relativeMouse));
+        report.emplace("focused", DOM::Value(inputStatus.focused));
         report.emplace("ui", std::move(ui));
         report.emplace("mouse", std::move(mouse));
         report.emplace("held", DOM::Value(namesWhere([&](auto code) {

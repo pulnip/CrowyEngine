@@ -43,5 +43,9 @@ namespace Crowy
         // what the UI took at its last frame, hidden from the app in this one
         bool uiHasMouse = false;
         bool uiHasKeyboard = false;
+        // the UI's text field has the keyboard, as of its last frame
+        bool uiHasTextInput = false;
+        // the window has keyboard focus; a --port-input run's always does
+        bool focused = false;
     };
 }

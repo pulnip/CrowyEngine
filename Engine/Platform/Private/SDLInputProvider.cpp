@@ -100,6 +100,13 @@ namespace
         {MouseButton::MButton, SDL_BUTTON_MIDDLE},
     }};
 
+    constexpr std::array<KeyRow, 4> RightModifierRows{{
+        {KeyCode::Ctrl, SDL_SCANCODE_RCTRL},
+        {KeyCode::Alt, SDL_SCANCODE_RALT},
+        {KeyCode::Gui, SDL_SCANCODE_RGUI},
+        {KeyCode::Shift, SDL_SCANCODE_RSHIFT},
+    }};
+
     template<typename Row, usize N>
     consteval bool inEnumOrder(const std::array<Row, N>& rows) {
         for(usize i = 0; i < N; ++i) {
@@ -153,19 +160,15 @@ namespace Crowy
     }
 
     bool SDLInputProvider::IsKeyDown(KeyCode keyCode) const noexcept {
-        auto ordKey = static_cast<usize>(keyCode);
-
-        return !gate.keyboard && keyHeldState.test(ordKey);
+        return !gate.keyboard && Raw().IsDown(keyCode);
     }
 
     bool SDLInputProvider::IsKeyDownUngated(KeyCode keyCode) const noexcept {
-        return keyHeldState.test(static_cast<usize>(keyCode));
+        return Raw().IsDown(keyCode);
     }
 
     bool SDLInputProvider::IsKeyDown(MouseButton button) const noexcept {
-        auto ordKey = static_cast<usize>(button);
-
-        return !gate.mouse && mouseHeldState.test(ordKey);
+        return !gate.mouse && Raw().IsDown(button);
     }
 
     void SDLInputProvider::NewFrame(InputGate gate) noexcept {
@@ -201,7 +204,7 @@ namespace Crowy
     void SDLInputProvider::OnFocusLost(SDL_Window* window) noexcept {
         // the cursor stays wherever the other window has it
         SetRelativeMouse(window, false, false);
-        mouseHeldState.reset();
+        ClearButtonsDown();
     }
 
     SDL_Event SDLInputProvider::Synthesize(
@@ -216,22 +219,30 @@ namespace Crowy
         std::visit(
             overload{
                 [&](const KeyInput& key) {
-                    auto held = keyHeldState;
-                    held.set(static_cast<usize>(key.key), key.down);
+                    auto left = keyHeldState;
+                    auto right = rightModifierHeldState;
+                    left.set(static_cast<usize>(key.key), key.down);
+                    const auto modifier = [&](KeyCode code,
+                                              SDL_Keymod leftMod,
+                                              SDL_Keymod rightMod) {
+                        const auto ord = static_cast<usize>(code);
+                        return (left.test(ord) ? leftMod : 0) |
+                               (right.test(ord) ? rightMod : 0);
+                    };
                     // as SDL sets it: the modifiers after this key
                     const auto mod = static_cast<SDL_Keymod>(
-                        (held.test(static_cast<usize>(KeyCode::Ctrl))
-                             ? SDL_KMOD_LCTRL
-                             : 0) |
-                        (held.test(static_cast<usize>(KeyCode::Shift))
-                             ? SDL_KMOD_LSHIFT
-                             : 0) |
-                        (held.test(static_cast<usize>(KeyCode::Alt))
-                             ? SDL_KMOD_LALT
-                             : 0) |
-                        (held.test(static_cast<usize>(KeyCode::Gui))
-                             ? SDL_KMOD_LGUI
-                             : 0)
+                        modifier(
+                            KeyCode::Ctrl,
+                            SDL_KMOD_LCTRL,
+                            SDL_KMOD_RCTRL
+                        ) |
+                        modifier(
+                            KeyCode::Shift,
+                            SDL_KMOD_LSHIFT,
+                            SDL_KMOD_RSHIFT
+                        ) |
+                        modifier(KeyCode::Alt, SDL_KMOD_LALT, SDL_KMOD_RALT) |
+                        modifier(KeyCode::Gui, SDL_KMOD_LGUI, SDL_KMOD_RGUI)
                     );
 
                     event.key.type =
@@ -304,19 +315,34 @@ namespace Crowy
                 break;
 
             auto keyCode = fromNative(KeyRows, event.scancode);
+            auto isRight = false;
+            if(keyCode == KeyCode::Unknown) {
+                keyCode = fromNative(RightModifierRows, event.scancode);
+                isRight = true;
+            }
             if(keyCode == KeyCode::Unknown)
                 break;
 
-            // held whatever the gate, which only hides it, so a release the
-            // UI took still lets go
-            keyHeldState.set(static_cast<usize>(keyCode), event.down);
+            const auto ordKey = static_cast<usize>(keyCode);
+            (isRight ? rightModifierHeldState : keyHeldState)
+                .set(ordKey, event.down);
+
+            // the key code flips with the first side down or the last up,
+            // gate or not, so a release the UI took still lets go
+            const auto down = keyHeldState.test(ordKey) ||
+                              rightModifierHeldState.test(ordKey);
+            if(down == Raw().IsDown(keyCode))
+                break;
+
             if(gate.keyboard) {
-                if(event.down)
+                if(down)
                     PressKeyBehindGate(keyCode);
+                else
+                    ReleaseKeyBehindGate(keyCode);
                 break;
             }
 
-            if(event.down)
+            if(down)
                 PressKey(keyCode);
             else
                 ReleaseKey(keyCode);
@@ -332,11 +358,12 @@ namespace Crowy
         // a relative look's position is SDL's, clamped to the window
         if(!relative)
             SetMousePos(Vec2{event.x, event.y});
-        if(gate.mouse)
-            return;
-
         // its own delta, which a window edge clamps in neither mode
-        AddMouseMotion(Vec2{event.xrel, event.yrel});
+        const Vec2 delta{event.xrel, event.yrel};
+        if(gate.mouse)
+            AddMouseMotionBehindGate(delta);
+        else
+            AddMouseMotion(delta);
     }
 
     void SDLInputProvider::OnPlatformEvent(
@@ -350,9 +377,13 @@ namespace Crowy
             if(mouseButton == MouseButton::Unknown)
                 break;
 
-            mouseHeldState.set(static_cast<usize>(mouseButton), event.down);
-            if(gate.mouse)
+            if(gate.mouse) {
+                if(event.down)
+                    PressKeyBehindGate(mouseButton);
+                else
+                    ReleaseKeyBehindGate(mouseButton);
                 break;
+            }
 
             if(event.down)
                 PressKey(mouseButton);
@@ -367,11 +398,12 @@ namespace Crowy
     void SDLInputProvider::OnPlatformEvent(
         const SDL_MouseWheelEvent& event
     ) noexcept {
-        if(gate.mouse)
-            return;
-
         // a flipped wheel reports the other way round from how it turned
         const auto flipped = event.direction == SDL_MOUSEWHEEL_FLIPPED;
-        AddMouseWheel(flipped ? -event.y : event.y);
+        const auto notches = flipped ? -event.y : event.y;
+        if(gate.mouse)
+            AddMouseWheelBehindGate(notches);
+        else
+            AddMouseWheel(notches);
     }
 }

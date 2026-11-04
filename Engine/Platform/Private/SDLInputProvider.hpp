@@ -11,14 +11,17 @@ namespace Crowy
     struct InputGate {
         bool mouse = false;
         bool keyboard = false;
+        bool textInput = false;
     };
 
     // Held keys and buttons and the mouse position come from the events, as
     // every other state does, so an event made by hand counts as a real one.
+    // A modifier's two physical keys are held apart; the key code reads down
+    // while either is.
     class SDLInputProvider final: public InputProvider {
     private:
         std::bitset<NUM_KEY> keyHeldState;
-        std::bitset<NUM_MOUSE_BUTTON> mouseHeldState;
+        std::bitset<NUM_KEY> rightModifierHeldState;
         InputGate gate;
 
         // false in a --port-input run: the relative mode is the provider's
@@ -41,9 +44,10 @@ namespace Crowy
 
         void Reset() noexcept {
             InputProvider::ConsumeEdge();
+            InputProvider::ClearHeld();
 
             keyHeldState.reset();
-            mouseHeldState.reset();
+            rightModifierHeldState.reset();
         }
 
         // relative: the cursor hides where it is and the mouse reports motion

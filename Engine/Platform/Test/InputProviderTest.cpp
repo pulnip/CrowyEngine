@@ -96,3 +96,17 @@ TEST_F(InputProviderTest, KeyStateLifecycleOccurFirst) {
         EXPECT_FALSE(provider.IsKeyReleased(KeyCode::A));
     }
 }
+
+TEST_F(InputProviderTest, RawHeldFollowsRawEdges) {
+    provider.PressKey(KeyCode::A);
+
+    EXPECT_TRUE(provider.Raw().IsPressed(KeyCode::A));
+    EXPECT_TRUE(provider.Raw().IsDown(KeyCode::A));
+
+    provider.NewFrame();
+    EXPECT_TRUE(provider.Raw().IsDown(KeyCode::A));
+
+    provider.ReleaseKey(KeyCode::A);
+    EXPECT_TRUE(provider.Raw().IsReleased(KeyCode::A));
+    EXPECT_FALSE(provider.Raw().IsDown(KeyCode::A));
+}
