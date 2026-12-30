@@ -37,8 +37,8 @@ struct ResourceData {
 [[vk::push_constant]]
 ConstantBuffer<ResourceData> resource;
 
-static const uint3 MC_CORNER_OFFSET[8] = {MC_CORNER_OFFSETS};
-static const uint2 MC_EDGE_CORNERS[12] = {MC_EDGE_ENDS};
+static const uint3 MC_CORNER_OFFSET[8] = MC_CORNER_OFFSETS;
+static const uint2 MC_EDGE_CORNERS[12] = MC_EDGE_ENDS;
 
 uint3 cells() {
     return uint3(resource.cellsX, resource.cellsY, resource.cellsZ);

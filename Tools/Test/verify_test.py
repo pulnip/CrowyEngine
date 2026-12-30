@@ -161,6 +161,20 @@ class Criteria(unittest.TestCase):
             "M", "Engine/RHI/Spike/CMakeLists.txt", [], ["TEST render"]))
 
 
+class Shaders(unittest.TestCase):
+    def test_a_bare_integer_after_a_continuation_is_found(self):
+        for literal in ("0", "12", "0x1F"):
+            text = f"#define A \\\n    {literal}, 1\n"
+            self.assertEqual(verify.unended_integers(text), [2], literal)
+            self.assertEqual(
+                verify.unended_integers(text.replace("\n", "\r\n")), [2])
+
+    def test_what_slang_reads_safely_is_not(self):
+        for token in ("0.5", "0.35f", "1e3", "5u", "{0", "a0"):
+            text = f"#define A \\\n    {token}, 1\n#define B 0, 1\n"
+            self.assertEqual(verify.unended_integers(text), [], token)
+
+
 class Results(unittest.TestCase):
     def test_a_skip_is_not_a_pass(self):
         cases = """<testsuite>

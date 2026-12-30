@@ -108,6 +108,12 @@ RULES = [
 REGISTRATION = re.compile(r"\bCROWY_(STRUCT|COMPONENT|ENUM_BEGIN)\b")
 
 CPP = re.compile(r"(Engine|Runtime)/.*\.(cpp|hpp|h)$")
+SHADER = re.compile(r"Engine/.*\.(slang|h)$")
+# Slang 2026.13 copies the token after a line continuation without ending it,
+# and reads an integer past its end: it crashes or not by what the heap holds
+# next. A float or a suffix (5u) stops the read.
+UNENDED_INTEGER = re.compile(
+    r"\\\r?\n[ \t]*(0[xX][0-9a-fA-F_]+|[0-9_]+)(?![\w.])")
 CODE = re.compile(
     r".*(\.(cpp|hpp|h|mm|cmake|ps1|sh|py)|CMakeLists\.txt|CMakePresets\.json)$"
 )
@@ -395,6 +401,23 @@ def check_format(report, changes, folder):
                   str(folder) if code else "", took)
 
 
+def unended_integers(text):
+    """The lines where a bare integer follows a line continuation."""
+    return [text.count("\n", 0, match.end()) + 1
+            for match in UNENDED_INTEGER.finditer(text)]
+
+
+def check_shaders(report, changes):
+    for change in changes:
+        if change.status == "D" or not SHADER.match(change.path):
+            continue
+        text = (ROOT / change.path).read_text(encoding="utf-8")
+        for line in unended_integers(text):
+            report.result(f"{change.path}:{line}", "FAIL",
+                          "a bare integer right after `\\` can crash Slang; "
+                          "write 0u or put another token first")
+
+
 def registered_tests():
     listed = subprocess.run(
         ["ctest", "--test-dir", "build", "-C", "Debug",
@@ -541,6 +564,7 @@ def verify(args, report):
     folder.mkdir(parents=True, exist_ok=True)
     report.say("\nchecks:")
     check_format(report, changes, folder)
+    check_shaders(report, changes)
     if build(report, changes, folder):
         labels = {c for c in checks if not c.startswith(("script:", "hand:"))}
         run_tests(report, labels, folder)
