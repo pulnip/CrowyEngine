@@ -11,6 +11,10 @@ INTERFACE
 )
 
 if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+    target_compile_options(CrowyProjectInterface
+    INTERFACE
+        -Werror=switch
+    )
     if(CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
         # clang-cl config
         target_compile_definitions(CrowyProjectInterface
