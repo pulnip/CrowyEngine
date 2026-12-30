@@ -1,0 +1,477 @@
+"""Build, pick the checks a change needs, run them, and print one result.
+
+Usage (from anywhere in the repo):
+    python Tools/verify.py            verify everything since master
+    python Tools/verify.py --plan     only print what would run
+    python Tools/verify.py --base <commit>
+
+The change is every difference between the merge base with master and the
+working tree: committed, staged, unstaged and untracked. Each path takes the
+first row of RULES it matches; a path no row matches fails the run, so a new
+folder cannot go unchecked.
+
+The last line is the result, and the exit code repeats it:
+    0 PASS        every check ran and passed
+    1 FAIL        a check failed, or could not be chosen
+    3 INCOMPLETE  nothing failed, but a check could not run here
+  130 STOPPED     interrupted before the end, so nothing is verified
+
+In a terminal, one line updates in place while a step runs: how far it is, and
+how long ago it last wrote anything. A step that hangs stops writing.
+
+build/verify/<tree>.txt keeps the report. <tree> is the git tree of exactly
+the files that were verified.
+"""
+
+import argparse
+import collections
+import datetime
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import xml.etree.ElementTree as ElementTree
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+WINDOWS = os.name == "nt"
+
+# A check is a ctest label, "test:<name>", "script:<Tools/ name without its
+# extension>" or "hand:<what a person has to do>". Every run also builds,
+# runs `unit` and checks the format of the changed C++ files.
+APP = {"app"}
+DEVICE = {"gpu", "render"}
+SCENARIO = {"scenario", "test:PhysicsPlayground"}
+STAGE = {"content", "script:stage_cuts"}
+RENDER = {"render", "test:Playground"}
+
+# (pattern, checks): the first match decides, so a narrow row stands above
+# the wide one it is cut from
+RULES = [
+    (r"Engine/Physics/Sample/Puzzle/", SCENARIO),
+    (r"Engine/(Render/Sample/Stage|Scene/Sample/Backlot/)", STAGE | APP),
+    # `unit`, which every run has, is all a unit test can change
+    (r"Engine/.+/(Test|TestSupport)/", set()),
+    (r"Engine/Render/Sample/Golden/StageEditor", STAGE),
+    # the window path
+    (r"Engine/(RHI|DX12RHI|MetalRHI)/.*(Swapchain|FramePacer)", DEVICE | APP),
+    # compiled into every executable
+    (r"Engine/Platform/Entry/", DEVICE | APP),
+    (r"Engine/Platform/", APP | {"script:input_checks"}),
+    (r"Engine/App/.*Input", APP | {"script:input_checks"}),
+    (r"Engine/(App|UI|Remote)/", APP),
+    (r"Runtime/", APP),
+    # the device
+    (r"Engine/(RHI|DX12RHI|MetalRHI|Shader)/", DEVICE),
+    (r"Engine/Render/Sample/Physics", SCENARIO),
+    (r"Engine/Render/", RENDER),
+    (r"Engine/(Effects|WorldEffects)/", {"gpu", "test:Island"}),
+    (r"Engine/Scene/Spike/", {"render"}),
+    (r"Engine/Scene/Sample/", APP),
+    (r"Engine/Content/(Check/|.*ImageCompare)", {"render"}),
+    (r"Engine/Physics/", SCENARIO),
+    # CPU modules
+    (
+        r"Engine/(Asset|Content|Core|Editor|Log|Reflection|Scene|"
+        r"Serialization|Session|World|WorldRender)/",
+        set(),
+    ),
+    # a link or an option reaches every executable
+    (r"(Engine/)?CMakeLists\.txt$|cmake/|CMakePresets\.json$", APP),
+    (r"Content/Backlot/", STAGE),
+    (r"Content/", APP),
+    # scripts
+    (r"Tools/(verify|Test/verify_test)\.py$", {"script:verify_test"}),
+    (r"Tools/port\.", {"script:input_checks", "script:playground_edit"}),
+    (r"Tools/smoke_run\.", DEVICE | APP),
+    (r"Tools/(build|format_check)\.", set()),
+    (
+        r"Tools/(?P<script>input_checks|playground_edit|stage_cuts|stage_task)\.",
+        {"script:{script}"},
+    ),
+    (r"Tools/", {"hand:run {path}"}),
+    # nothing here is compiled or loaded
+    (r"(docs|\.claude|\.vscode)/|[^/]+\.md$", set()),
+    (
+        r"(\.clang-format|\.editorconfig|\.gitattributes|\.gitignore|"
+        r"\.mcp\.json|Crowy\.project|LICENSE)$",
+        set(),
+    ),
+]
+
+# a registration is a changed line, not a path
+REGISTRATION = re.compile(r"\bCROWY_(STRUCT|COMPONENT|ENUM_BEGIN)\b")
+
+CPP = re.compile(r"(Engine|Runtime)/.*\.(cpp|hpp|h)$")
+
+Change = collections.namedtuple("Change", "status path added removed")
+
+
+def git(*args, env=None):
+    done = subprocess.run(
+        ["git", "-c", "core.quotepath=off", *args],
+        cwd=ROOT, env=env, capture_output=True, encoding="utf-8",
+        errors="replace",
+    )
+    if done.returncode != 0:
+        raise SystemExit(f"git {' '.join(args)}: {done.stderr.strip()}")
+    return done.stdout
+
+
+def working_tree():
+    """The tree of the files on disk, leaving the real index alone."""
+    with tempfile.TemporaryDirectory() as folder:
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(folder) / "index"))
+        git("read-tree", "HEAD", env=env)
+        git("-c", "core.safecrlf=false", "add", "-A", env=env)
+        return git("write-tree", env=env).strip()
+
+
+def read_changes(base, tree):
+    span = ["--no-renames", "--no-ext-diff", base, tree]
+    names = git("diff", "--name-status", "-z", *span).split("\0")[:-1]
+    changes = {
+        path: Change(status[0], path, [], [])
+        for status, path in zip(names[::2], names[1::2])
+    }
+    current = None
+    in_hunk = False
+    for line in git("diff", "-U0", *span).splitlines():
+        if line.startswith("diff --git "):
+            current = None
+            in_hunk = False
+        elif not in_hunk and line.startswith(("--- a/", "+++ b/")):
+            current = changes.get(line[6:].rstrip("\t"), current)
+        elif line.startswith("@@"):
+            in_hunk = True
+        elif in_hunk and current and line.startswith("+"):
+            current.added.append(line[1:].strip())
+        elif in_hunk and current and line.startswith("-"):
+            current.removed.append(line[1:].strip())
+    return list(changes.values())
+
+
+def choose(changes):
+    """(checks, one line per path saying why, paths without a row)"""
+    checks, reasons, unknown = set(), [], []
+    for change in changes:
+        for pattern, wanted in RULES:
+            match = re.match(pattern, change.path)
+            if match:
+                break
+        else:
+            unknown.append(change.path)
+            continue
+        names = dict(match.groupdict(), path=change.path)
+        picked = {check.format(**names) for check in wanted}
+        lines = change.added + change.removed
+        if CPP.match(change.path) and any(map(REGISTRATION.search, lines)):
+            picked |= APP
+        if change.path.endswith("CMakeLists.txt"):
+            # a link, or an executable whose sources need a row
+            picked |= APP | {"script:verify_test"}
+        checks |= picked
+        reasons.append(
+            f"{change.status} {change.path}: "
+            + (", ".join(sorted(picked)) or "nothing more")
+        )
+    return checks, reasons, unknown
+
+
+# ------------------------------------------------------------------ running
+class Report:
+    def __init__(self):
+        self.lines, self.failed, self.missing = [], [], []
+        self.live = sys.stdout.isatty()
+        self.step, self.shown = "", 0
+
+    def clear(self):
+        if self.shown:
+            print("\r" + " " * self.shown + "\r", end="", flush=True)
+            self.shown = 0
+
+    def say(self, line="", took=None):
+        """The time a step took goes to the screen, not to the report."""
+        self.lines.append(line)
+        self.clear()
+        print(line + (f"  {span(took)}" if took is not None else ""),
+              flush=True)
+
+    def result(self, name, state, note="", took=None):
+        self.say(f"  {state:<8} {name}" + (f"  ({note})" if note else ""),
+                 took)
+        if state == "FAIL":
+            self.failed.append(name)
+        elif state == "NOT RUN":
+            self.missing.append(f"{name} ({note})" if note else name)
+
+    def running(self, name, progress, took, quiet):
+        self.step = f"{name} {progress}".rstrip()
+        if not self.live:
+            return
+        # a line that wraps cannot be drawn over
+        width = shutil.get_terminal_size().columns - 1
+        line = (f"  {'running':<8} {self.step}  {span(took)}"
+                f"  last step {span(quiet)} ago")[:width]
+        print("\r" + line.ljust(self.shown), end="", flush=True)
+        self.shown = len(line)
+
+
+def span(seconds):
+    minutes, seconds = divmod(int(seconds), 60)
+    return f"{minutes}m{seconds:02}s" if minutes else f"{seconds}s"
+
+
+def build_progress(text):
+    steps = re.findall(r"^\[(\d+/\d+)\] ", text, re.M)
+    return steps[-1] if steps else "configuring"
+
+
+def test_progress(text, total):
+    ended = re.findall(r"^ *\d+/\d+ Test +#\d+: (\S+)", text, re.M)
+    started = re.findall(r"^ +Start +\d+: (\S+)", text, re.M)
+    oldest = next((name for name in started if name not in ended), "")
+    return f"{len(ended)}/{total}  {oldest}".rstrip()
+
+
+def written_since(path, began):
+    """What `path` holds, or nothing while it is still an earlier run's."""
+    try:
+        if path.stat().st_mtime < began:
+            return ""
+        return path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return ""
+
+
+def run(report, name, command, log, env=None, watched=None,
+        progress=lambda text: ""):
+    """(exit code, seconds). `watched` is the log to follow when the command
+    writes one of its own."""
+    began = changed = time.time()
+    size = 0
+    with open(log, "w", encoding="utf-8", errors="replace") as out:
+        process = subprocess.Popen(
+            command, cwd=ROOT, stdout=out, stderr=subprocess.STDOUT, env=env)
+        try:
+            while True:
+                text = written_since(watched or log, began)
+                now = time.time()
+                if len(text) != size:
+                    size, changed = len(text), now
+                report.running(name, progress(text), now - began,
+                               now - changed)
+                try:
+                    return process.wait(1), time.time() - began
+                except subprocess.TimeoutExpired:
+                    pass
+        except KeyboardInterrupt:
+            # the console hands Ctrl+C to the child as well
+            try:
+                process.wait(10)
+            except (subprocess.TimeoutExpired, KeyboardInterrupt):
+                process.kill()
+            raise
+
+
+def script(name):
+    if name == "verify_test":
+        return [sys.executable, str(ROOT / "Tools/Test/verify_test.py")]
+    if WINDOWS:
+        return ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
+                "-File", str(ROOT / f"Tools/{name}.ps1")]
+    return [str(ROOT / f"Tools/{name}.sh")]
+
+
+def build(report, changes, folder):
+    # sources are globbed, so CMake sees a file come or go only when it
+    # configures again
+    if any(c.status in "AD" for c in changes):
+        os.utime(ROOT / "CMakeLists.txt")
+    flag = ["-Config", "Debug"] if WINDOWS else ["--config", "Debug"]
+    code, took = run(report, "build", script("build") + flag,
+                     folder / "build.log",
+                     watched=ROOT / "build/build-log.txt",
+                     progress=build_progress)
+    report.result("build", "FAIL" if code else "pass",
+                  str(folder / "build.log") if code else "", took)
+    return code == 0
+
+
+def check_format(report, changes, folder):
+    if any(c.path == ".clang-format" for c in changes):
+        code, took = run(report, "format", script("format_check"),
+                         folder / "format.log")
+    else:
+        files = [c.path for c in changes
+                 if CPP.match(c.path) and c.status != "D"]
+        code = took = 0
+        for i in range(0, len(files), 100):
+            part, seconds = run(
+                report, "format",
+                ["clang-format", "--dry-run", "-Werror", *files[i:i + 100]],
+                folder / f"format-{i // 100}.log")
+            code |= part
+            took += seconds
+    report.result("format", "FAIL" if code else "pass",
+                  str(folder) if code else "", took)
+
+
+def registered_tests():
+    listed = subprocess.run(
+        ["ctest", "--test-dir", "build", "-C", "Debug",
+         "--show-only=json-v1"],
+        cwd=ROOT, capture_output=True, encoding="utf-8",
+    )
+    tests = {}
+    for test in json.loads(listed.stdout)["tests"]:
+        labels = [p["value"] for p in test.get("properties", [])
+                  if p["name"] == "LABELS"]
+        tests[test["name"]] = set(labels[0]) if labels else set()
+    return tests
+
+
+def tests_for(checks, tests):
+    """(test names, checks that name no test)"""
+    names, empty = set(), []
+    for check in sorted(checks):
+        if check.startswith("test:"):
+            hits = {check[5:]} & tests.keys()
+        else:
+            hits = {name for name, labels in tests.items() if check in labels}
+        names |= hits
+        if not hits:
+            empty.append(check)
+    return names, empty
+
+
+def read_junit(path):
+    """[(test, state, note)] of a ctest run; a skip is never a pass."""
+    results = []
+    for case in ElementTree.parse(path).getroot().iter("testcase"):
+        output = case.findtext("system-out") or ""
+        skipped = re.search(r"^\[  SKIPPED \] (\d+) tests?", output, re.M)
+        if case.get("status") == "run" and not skipped:
+            state, note = "pass", ""
+        elif case.get("status") == "run":
+            state, note = "NOT RUN", f"{skipped[1]} skipped inside"
+        elif case.find("skipped") is not None:
+            state, note = "NOT RUN", "skipped itself: content missing"
+        else:
+            state, note = "FAIL", ""
+        results.append((case.get("name"), state, note))
+    return sorted(results)
+
+
+def run_tests(report, checks, folder):
+    names, empty = tests_for(checks | {"unit"}, registered_tests())
+    for check in empty:
+        report.result(check, "FAIL", "names no registered test")
+    junit = folder / "ctest.xml"
+    junit.unlink(missing_ok=True)
+    env = dict(os.environ)
+    env.setdefault("CROWY_WINDOW_DISPLAY", "1")
+    pattern = "^(" + "|".join(map(re.escape, sorted(names))) + ")$"
+    run(report, "tests",
+        ["ctest", "--test-dir", "build", "-C", "Debug", "-j", "8",
+         "-R", pattern, "--output-on-failure", "--output-junit", str(junit),
+         "--test-output-size-passed", "1000000"],
+        folder / "ctest.log", env,
+        progress=lambda text: test_progress(text, len(names)))
+    results = read_junit(junit) if junit.exists() else []
+    for name, state, note in results:
+        report.result(name, state,
+                      str(folder / "ctest.log") if state == "FAIL" else note)
+    for name in sorted(names - {name for name, _, _ in results}):
+        report.result(name, "FAIL", "ctest reported nothing for it")
+
+
+def run_scripts(report, checks, folder):
+    env = dict(os.environ)
+    env.setdefault("CROWY_WINDOW_DISPLAY", "1")
+    for check in sorted(checks):
+        kind, _, name = check.partition(":")
+        if kind == "hand":
+            report.result(name, "NOT RUN", "a person runs this one")
+        elif kind == "script":
+            log = folder / f"{name}.log"
+            code, took = run(report, name, script(name), log, env)
+            state = {0: "pass", 77: "NOT RUN"}.get(code, "FAIL")
+            report.result(name, state, "" if code == 0 else str(log), took)
+
+
+def verdict(failed, missing):
+    if failed:
+        return 1, "FAIL: " + ", ".join(failed)
+    if missing:
+        return 3, "INCOMPLETE: not run here: " + ", ".join(missing)
+    return 0, "PASS"
+
+
+def stopped(step):
+    return f"STOPPED: {step + ', ' if step else ''}nothing is verified yet"
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawTextHelpFormatter)
+    parser.add_argument("--base", help="commit to compare with")
+    parser.add_argument("--plan", action="store_true",
+                        help="print what would run, and stop")
+    args = parser.parse_args()
+    for stream in (sys.stdout, sys.stderr):
+        stream.reconfigure(encoding="utf-8")
+    report = Report()
+    try:
+        return verify(args, report)
+    except KeyboardInterrupt:
+        report.say()
+        report.say(stopped(report.step))
+        return 130
+
+
+def verify(args, report):
+    base = git("merge-base", "HEAD", args.base or "master").strip()
+    tree = working_tree()
+    changes = read_changes(base, tree)
+    checks, reasons, unknown = choose(changes)
+
+    report.say(f"base {base[:12]}  tree {tree}")
+    report.say(datetime.datetime.now().strftime("%Y-%m-%d %H:%M"))
+    if not changes:
+        report.say("FAIL: nothing changed since the base, so nothing to verify")
+        return 1
+    report.say("\nchanged, and what each path adds to build, unit and format:")
+    for reason in reasons:
+        report.say(f"  {reason}")
+    for path in unknown:
+        report.say(f"  {path}: NO ROW in Tools/verify.py")
+        report.failed.append(f"no row for {path}")
+    if args.plan:
+        return 1 if unknown else 0
+
+    folder = ROOT / "build/verify"
+    folder.mkdir(parents=True, exist_ok=True)
+    report.say("\nchecks:")
+    check_format(report, changes, folder)
+    if build(report, changes, folder):
+        labels = {c for c in checks if not c.startswith(("script:", "hand:"))}
+        run_tests(report, labels, folder)
+        run_scripts(report, checks - labels, folder)
+    if working_tree() != tree:
+        report.result("files", "FAIL", "changed while the checks ran")
+
+    code, line = verdict(report.failed, report.missing)
+    record = folder / f"{tree}.txt"
+    report.say(f"\nreport: {record.relative_to(ROOT).as_posix()}")
+    report.say(line)
+    record.write_text("\n".join(report.lines) + "\n", encoding="utf-8")
+    return code
+
+
+if __name__ == "__main__":
+    sys.exit(main())

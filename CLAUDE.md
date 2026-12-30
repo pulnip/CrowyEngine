@@ -117,32 +117,25 @@ or for a merge.
   `--gtest_filter`).
 - Iterating: build the target and run its own unit binary; never `gpu`,
   `render` or `app` while the logic is still changing.
-- Confirming an increment, once before its commit: the `unit` label,
-  `Tools/format_check.ps1`, plus the row below for what changed.
-- A merge to master, when the owner asks: the whole ctest, once.
+- Confirming an increment, once before its commit: `python Tools/verify.py`.
+  It reads what changed since master, builds, runs `unit`, the format check
+  and what the changed paths add, and ends in one line. `--plan` only prints
+  the choice. The rows are `RULES` in that file; a path without a row fails
+  until it gets one.
+- A merge to master, when the owner asks: the whole ctest, once
+  (`ctest --test-dir build -C Debug -j 8`).
 
-| Changed | Add, once per increment |
+| Last line | What it means |
 |---|---|
-| RHI, DX12RHI, MetalRHI, `Engine/Shader` | `-L "gpu\|render"` |
-| Render | `-L render`, `-R "^Playground$"` |
-| Effects GPU code or `.slang` | `-L gpu`, `-R "^Island$"` |
-| Physics, the puzzles, PhysicsSync | `-L scenario`, `-R "^PhysicsPlayground$"` |
-| The window path (OS, MainLoop, swapchain, FrameHost, UIRenderer, port verbs), a reflection registration, a CMake link | `-L app` |
-| Platform input, the OS event path | `-L app`, `Tools/input_checks.ps1` |
-| The Stage loader, a Backlot bump | `-L content`, `Tools/stage_cuts.ps1` |
-| A `Tools/` script | that script, by hand |
-| Anything else: CPU modules, tests, docs | nothing more |
-
-```bash
-ctest --test-dir build -C Debug -L unit -j 8
-ctest --test-dir build -C Debug -L "gpu|render" -j 8
-ctest --test-dir build -C Debug -j 8
-```
+| `PASS` | done |
+| `FAIL` | fix the code, never the check |
+| `INCOMPLETE` | nothing failed, but a named check could not run here. Hand it over with that name |
+| `STOPPED` | interrupted, so nothing is verified. Run it again |
 
 - Do not run: a passing test again on an unchanged binary; the whole ctest
   outside a merge; a by-hand debug-layer, GBV or two-run determinism pass;
-  anything to count tests. The final message names the row run and its
-  result.
+  anything to count tests. The final message quotes the last line and the
+  tree of `build/verify/<tree>.txt`.
 - Before adding a test, an executable, a golden or a ctest entry, read
   `docs/testing.md` (Adding a test).
 - `-j` runs headless entries side by side; windowed ones stay one at a

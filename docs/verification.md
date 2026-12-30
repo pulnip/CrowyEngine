@@ -24,7 +24,7 @@ ctest 라벨로 그 테스트에 필요한 것을 정한다.
 | `scenario` | CPU, 긴 시뮬레이션 | 물리 퍼즐이 풀리는지, tick별 상태 해시가 고정값 그대로인지 |
 | `content` | 외부 repo `../Backlot` | 외부 씬이 고정 커밋 기준으로 import되는지. 없으면 skip |
 
-변경마다 더 돌려야 할 라벨은 [CLAUDE.md](../CLAUDE.md)의 Verification 표가 정한다.
+변경마다 더 돌려야 할 라벨은 [Tools/verify.py](../Tools/verify.py)의 `RULES`가 정한다.
 
 테스트가 너무 많이 생기거나, 너무 자주 실행하는 걸 막기 위해 몇 가지 원칙을 세웠다.
 

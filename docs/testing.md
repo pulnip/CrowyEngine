@@ -1,13 +1,13 @@
 # Testing
 
-What to run for a change is in `CLAUDE.md` (Verification). This file holds
+What to run for a change is chosen by `Tools/verify.py`. This file holds
 the rules behind it: the kinds of test, when one is added, goldens,
 baselines, the stage, the other machine, and what a test has to prove.
 
 ## Kinds
 
 A test has one ctest label, and the label says what it needs. Which labels
-a change adds is the Verification table in `CLAUDE.md`.
+a change adds is `RULES` in `Tools/verify.py`.
 
 | Label | Needs | Holds |
 |---|---|---|
