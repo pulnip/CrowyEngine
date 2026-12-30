@@ -46,6 +46,7 @@ round of work.
    parameter, a seed).
 3. Take the cheapest kind that can see it, in this order:
    - an assert or `static_assert` in the code;
+   - a refusal (below), for code that must not compile;
    - `unit`;
    - `gpu`;
    - `render`;
@@ -65,6 +66,17 @@ A fix adds no test when:
 
 A design or task file may name the defects a round must guard. It does not
 prescribe tests, counts or gates.
+
+## Code that must not compile
+
+`crowy_declare_refusal` (`cmake/util.cmake`) builds sources the compiler has
+to refuse. `// expected-error {{text}}` names each error, and the build fails
+when one is missing or another appears.
+- Use it for a rule a type or an option enforces, whose loss would leave
+  every other file compiling.
+- Prefer `static_assert(!requires { ... })` in a unit test where the rule can
+  be asked that way.
+- The sources live in the module's `Refusal/`, one file per rule.
 
 ## Windowed runs and goldens
 

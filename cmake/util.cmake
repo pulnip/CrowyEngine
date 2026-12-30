@@ -171,3 +171,33 @@ function(crowy_declare_test NAME)
         LABELS "${ARG_LABELS}"
     )
 endfunction()
+
+# Code the compiler has to refuse. Each `// expected-error {{text}}` in the
+# sources names an error of its line; the build fails when one is missing or
+# another appears, so a rule that is loosened by accident stops the build.
+function(crowy_declare_refusal NAME)
+    cmake_parse_arguments(ARG "" "" "SOURCES;DEPENDS" ${ARGN})
+
+    # -verify is clang's own
+    if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
+        return()
+    endif()
+
+    add_library(Crowy${NAME}Refusal OBJECT
+        ${ARG_SOURCES}
+    )
+    target_link_libraries(Crowy${NAME}Refusal
+    PRIVATE
+        CrowyProjectInterface
+        ${ARG_DEPENDS}
+    )
+    target_compile_options(Crowy${NAME}Refusal
+    PRIVATE
+        "SHELL:-Xclang -verify"
+        "SHELL:-Xclang -verify-ignore-unexpected=warning,note"
+    )
+    set_target_properties(Crowy${NAME}Refusal
+    PROPERTIES
+        CXX_COMPILER_LAUNCHER "${CMAKE_COMMAND};-P;${CMAKE_SOURCE_DIR}/cmake/verify_refusal.cmake;--"
+    )
+endfunction()

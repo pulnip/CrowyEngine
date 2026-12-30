@@ -134,7 +134,8 @@ REMOVED_CRITERIA = [
      "tolerance changed"),
     (r"\b0x[0-9a-fA-F]{8,}", "pinned value changed"),
     (r"\bTEST (gpu|render|app)\b|\bLABELS\b|\badd_test\b|"
-     r"\bcrowy_declare_test\b", "test declaration removed"),
+     r"\bcrowy_declare_(test|refusal)\b", "test declaration removed"),
+    (r"expected-error", "refused code allowed"),
 ]
 TEST_NAME = re.compile(r"\b(?:TYPED_)?TEST(?:_[FP])?\(\s*(\w+)\s*,\s*(\w+)")
 ASSERTION = re.compile(r"\b(EXPECT|ASSERT)_[A-Z]+|\bstatic_assert\b")
