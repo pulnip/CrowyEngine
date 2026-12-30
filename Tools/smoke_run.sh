@@ -179,7 +179,7 @@ case $? in
     if [ -f "$DIFF" ]; then
         echo "diff: $DIFF" >&2
     fi
-    echo "to accept: cp \"$CAPTURE\" \"$GOLDEN\"" >&2
+    echo "a new golden is the owner's to accept: docs/testing.md" >&2
     exit 1
     ;;
 *)

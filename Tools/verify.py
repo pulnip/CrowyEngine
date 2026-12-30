@@ -13,6 +13,7 @@ folder cannot go unchecked.
 The last line is the result, and the exit code repeats it:
     0 PASS        every check ran and passed
     1 FAIL        a check failed, or could not be chosen
+    2 OWNER       the checks passed, but the change moves what passing means
     3 INCOMPLETE  nothing failed, but a check could not run here
   130 STOPPED     interrupted before the end, so nothing is verified
 
@@ -107,6 +108,40 @@ RULES = [
 REGISTRATION = re.compile(r"\bCROWY_(STRUCT|COMPONENT|ENUM_BEGIN)\b")
 
 CPP = re.compile(r"(Engine|Runtime)/.*\.(cpp|hpp|h)$")
+CODE = re.compile(
+    r".*(\.(cpp|hpp|h|mm|cmake|ps1|sh|py)|CMakeLists\.txt|CMakePresets\.json)$"
+)
+
+# ---------------------------------------------------------------- criteria
+# Files whose every change moves what passing means.
+CRITERION_FILES = [
+    (r".*/Golden/", "golden or baseline"),
+    (r"Engine/Content/.*ImageCompare", "how pictures are compared"),
+    (r"Tools/verify\.py$", "which checks run"),
+    (r"Tools/(smoke_run|format_check|stage_cuts)\.", "how a check judges"),
+    (r"\.clang-format$", "the format rules"),
+]
+# Lines that weaken a check when they appear.
+ADDED_CRITERIA = [
+    (r"-Wno-|/wd\d|(?<![\w-])[-/]w(?![\w-])|diagnostic\s+ignored|\bNOLINT",
+     "warning silenced"),
+    (r"\bDISABLED_\w|\bGTEST_SKIP\b|SKIP_RETURN_CODE", "test skipped"),
+]
+# Lines that weaken a check when they go and do not come back elsewhere.
+REMOVED_CRITERIA = [
+    (r"-W(error|all|extra|thread-safety)|/W[X34]\b", "warning option removed"),
+    (r"(?i)tolerance|epsilon|(EXPECT|ASSERT)_NEAR|expectNear",
+     "tolerance changed"),
+    (r"\b0x[0-9a-fA-F]{8,}", "pinned value changed"),
+    (r"\bTEST (gpu|render|app)\b|\bLABELS\b|\badd_test\b|"
+     r"\bcrowy_declare_test\b", "test declaration removed"),
+]
+TEST_NAME = re.compile(r"\b(?:TYPED_)?TEST(?:_[FP])?\(\s*(\w+)\s*,\s*(\w+)")
+ASSERTION = re.compile(r"\b(EXPECT|ASSERT)_[A-Z]+|\bstatic_assert\b")
+IN_TEST = re.compile(r".*/(Test|TestSupport|Check|Spike)/")
+# the patterns above would match their own definitions
+SELF = re.compile(r"Tools/(verify|Test/verify_test)\.py$")
+
 
 Change = collections.namedtuple("Change", "status path added removed")
 
@@ -180,6 +215,44 @@ def choose(changes):
             + (", ".join(sorted(picked)) or "nothing more")
         )
     return checks, reasons, unknown
+
+
+def moved_criteria(changes):
+    """What the change does to the meaning of a pass, one line each."""
+    found = []
+    code = [
+        change for change in changes
+        if CODE.match(change.path) and not SELF.match(change.path)
+    ]
+    added = collections.Counter(line for c in code for line in c.added)
+    removed = collections.Counter(line for c in code for line in c.removed)
+    kept_tests = {
+        name for c in code for name in TEST_NAME.findall("\n".join(c.added))
+    }
+
+    for change in changes:
+        for pattern, what in CRITERION_FILES:
+            if re.match(pattern, change.path):
+                found.append(f"{what}: {change.path}")
+                break
+    for change in code:
+        # a line that only moved is neither gone nor new
+        new = [line for line in change.added if not removed[line]]
+        gone = [line for line in change.removed if not added[line]]
+        for lines, criteria in ((new, ADDED_CRITERIA),
+                                (gone, REMOVED_CRITERIA)):
+            for pattern, what in criteria:
+                hits = [line for line in lines if re.search(pattern, line)]
+                found += [f"{what}: {change.path}: {hit}" for hit in hits]
+        for name in TEST_NAME.findall("\n".join(change.removed)):
+            if name not in kept_tests:
+                found.append(f"test removed: {change.path}: {'.'.join(name)}")
+        if IN_TEST.match(change.path):
+            lost = sum(bool(ASSERTION.search(line)) for line in gone)
+            lost -= sum(bool(ASSERTION.search(line)) for line in new)
+            if lost > 0:
+                found.append(f"{lost} fewer assertions: {change.path}")
+    return found
 
 
 # ------------------------------------------------------------------ running
@@ -404,11 +477,15 @@ def run_scripts(report, checks, folder):
             report.result(name, state, "" if code == 0 else str(log), took)
 
 
-def verdict(failed, missing):
+def verdict(failed, criteria, missing):
     if failed:
         return 1, "FAIL: " + ", ".join(failed)
+    not_run = "not run here: " + ", ".join(missing) if missing else ""
+    if criteria:
+        line = "OWNER: passed, but what passing means has changed (above)"
+        return 2, line + (f"; {not_run}" if missing else "")
     if missing:
-        return 3, "INCOMPLETE: not run here: " + ", ".join(missing)
+        return 3, f"INCOMPLETE: {not_run}"
     return 0, "PASS"
 
 
@@ -439,6 +516,7 @@ def verify(args, report):
     tree = working_tree()
     changes = read_changes(base, tree)
     checks, reasons, unknown = choose(changes)
+    criteria = moved_criteria(changes)
 
     report.say(f"base {base[:12]}  tree {tree}")
     report.say(datetime.datetime.now().strftime("%Y-%m-%d %H:%M"))
@@ -451,6 +529,10 @@ def verify(args, report):
     for path in unknown:
         report.say(f"  {path}: NO ROW in Tools/verify.py")
         report.failed.append(f"no row for {path}")
+    if criteria:
+        report.say("\nwhat passing means has changed; only the owner accepts it:")
+        for line in criteria:
+            report.say(f"  {line}")
     if args.plan:
         return 1 if unknown else 0
 
@@ -465,7 +547,7 @@ def verify(args, report):
     if working_tree() != tree:
         report.result("files", "FAIL", "changed while the checks ran")
 
-    code, line = verdict(report.failed, report.missing)
+    code, line = verdict(report.failed, criteria, report.missing)
     record = folder / f"{tree}.txt"
     report.say(f"\nreport: {record.relative_to(ROOT).as_posix()}")
     report.say(line)

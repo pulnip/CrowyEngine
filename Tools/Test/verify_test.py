@@ -1,5 +1,5 @@
-"""Holds Tools/verify.py to its promises: the rows it picks, and that nothing
-unclear reads as a pass.
+"""Holds Tools/verify.py to its promises: the rows it picks, what it calls a
+moved criterion, and that nothing unclear reads as a pass.
 
 Usage: python Tools/Test/verify_test.py
 """
@@ -25,6 +25,10 @@ def checks_of(path, added=(), removed=()):
     change = Change("M", path, list(added), list(removed))
     checks, _, unknown = verify.choose([change])
     return None if unknown else checks
+
+
+def criteria_of(*changes):
+    return verify.moved_criteria(list(changes))
 
 
 class Rows(unittest.TestCase):
@@ -105,6 +109,58 @@ class Rows(unittest.TestCase):
         self.assertEqual(checks_of(path, removed=[line]), {"app"})
 
 
+class Criteria(unittest.TestCase):
+    TEST = "Engine/Core/Test/MathTest.cpp"
+
+    def assertMoved(self, what, *changes):
+        found = criteria_of(*changes)
+        self.assertTrue(any(line.startswith(what) for line in found), found)
+
+    def test_plain_work_moves_nothing(self):
+        self.assertEqual(criteria_of(
+            Change("M", "Engine/Core/Private/Math.cpp", ["return a;"], ["b"]),
+            Change("M", self.TEST,
+                   ["TEST(Math, Adds) {", "EXPECT_EQ(add(1, 2), 3);"], []),
+            Change("M", "docs/testing.md", ["-Wno-switch, tolerance"], []),
+            Change("M", "Tools/Test/verify_test.py", ["-Wno-switch"], []),
+        ), [])
+
+    def test_goldens(self):
+        self.assertMoved("golden", Change(
+            "M", "Engine/RHI/Spike/Golden/TexturedSpike.dx12.png", [], []))
+
+    def test_a_removed_test(self):
+        line = "TEST(Math, Adds) {"
+        self.assertMoved("test removed", Change("M", self.TEST, [], [line]))
+        moved = Change("A", "Engine/Core/Test/AddTest.cpp", [line], [])
+        self.assertEqual(
+            criteria_of(Change("M", self.TEST, [], [line]), moved), [])
+
+    def test_a_thinned_test(self):
+        gone = ["EXPECT_EQ(a, 1);", "EXPECT_EQ(b, 2);"]
+        self.assertMoved("1 fewer assertions", Change(
+            "M", self.TEST, ["EXPECT_EQ(a, 3);"], gone))
+
+    def test_changed_numbers(self):
+        self.assertMoved("tolerance changed", Change(
+            "M", self.TEST,
+            ["EXPECT_NEAR(a, b, 0.1f);"], ["EXPECT_NEAR(a, b, 0.001f);"]))
+        self.assertMoved("pinned value changed", Change(
+            "M", "Engine/Physics/Sample/Puzzle/PuzzlePins.cpp",
+            ["0xa27c2c571e71a67f,"], ["0xa27c2c571e71a67e,"]))
+
+    def test_silenced_checks(self):
+        cmake = "cmake/config.cmake"
+        self.assertMoved("warning silenced",
+                         Change("M", cmake, ["-Wno-switch"], []))
+        self.assertMoved("warning option removed",
+                         Change("M", cmake, [], ["-Werror=switch"]))
+        self.assertMoved("test skipped", Change(
+            "M", self.TEST, ["TEST(Math, DISABLED_Adds) {"], []))
+        self.assertMoved("test declaration removed", Change(
+            "M", "Engine/RHI/Spike/CMakeLists.txt", [], ["TEST render"]))
+
+
 class Results(unittest.TestCase):
     def test_a_skip_is_not_a_pass(self):
         cases = """<testsuite>
@@ -130,9 +186,14 @@ class Results(unittest.TestCase):
                          (set(), ["gpu", "test:Gone"]))
 
     def test_the_worst_result_wins(self):
-        self.assertEqual(verify.verdict(["a"], ["c"])[0], 1)
-        self.assertEqual(verify.verdict([], ["c"])[0], 3)
-        self.assertEqual(verify.verdict([], [])[0], 0)
+        self.assertEqual(verify.verdict(["a"], ["b"], ["c"])[0], 1)
+        self.assertEqual(verify.verdict([], ["b"], ["c"])[0], 2)
+        self.assertEqual(verify.verdict([], [], ["c"])[0], 3)
+        self.assertEqual(verify.verdict([], [], [])[0], 0)
+
+    def test_every_result_but_a_failure_names_what_did_not_run(self):
+        self.assertIn("StageEditor", verify.verdict([], ["b"], ["StageEditor"])[1])
+        self.assertIn("StageEditor", verify.verdict([], [], ["StageEditor"])[1])
 
 
 class Progress(unittest.TestCase):

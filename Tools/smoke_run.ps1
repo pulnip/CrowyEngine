@@ -213,7 +213,7 @@ if ($compared -eq 1) {
     if (Test-Path $diff) {
         Write-Host "diff: $diff"
     }
-    Write-Host "to accept: Copy-Item -Force '$Capture' '$golden'"
+    Write-Host "a new golden is the owner's to accept: docs/testing.md"
     exit 1
 }
 Write-Host "FAIL: could not compare against $golden"

@@ -101,9 +101,8 @@ A golden is a spike's frame-60 picture at
   captured fails.
 - The comparison is `ImageCompareCheck` with `ImageTolerance`'s defaults:
   each channel within 2, no pixel failing.
-- A difference writes a heat map beside the capture and prints the
-  `Copy-Item` (or `cp`) that accepts the new picture. Accept only a change
-  you meant; say why in the commit.
+- A difference writes a heat map beside the capture. Only the owner accepts
+  a new picture: copy the capture over the golden and say why in the commit.
 - Re-recording one backend's golden makes the other backend's stale:
   delete it and list the spike for the other machine (below), or that
   machine fails for a reason that is not a bug.

@@ -129,6 +129,7 @@ or for a merge.
 |---|---|
 | `PASS` | done |
 | `FAIL` | fix the code, never the check |
+| `OWNER` | passed, but a golden, tolerance, test, warning or the check itself changed. Hand it over with the listed lines; only the owner accepts them |
 | `INCOMPLETE` | nothing failed, but a named check could not run here. Hand it over with that name |
 | `STOPPED` | interrupted, so nothing is verified. Run it again |
 
