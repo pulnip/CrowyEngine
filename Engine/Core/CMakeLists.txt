@@ -7,6 +7,9 @@ if(CROWY_ENABLE_TEST)
         LABELS "unit"
     )
     crowy_declare_refusal(Core
-        SOURCES Refusal/UnhandledEnumValue.cpp
+        SOURCES
+            Refusal/UnhandledEnumValue.cpp
+            Refusal/UnknownCostName.cpp
+        DEPENDS Crowy::Core
     )
 endif()

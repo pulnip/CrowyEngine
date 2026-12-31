@@ -50,7 +50,8 @@ WINDOWS = os.name == "nt"
 
 # A check is a ctest label, "test:<name>", "script:<Tools/ name without its
 # extension>" or "hand:<what a person has to do>". Every run also builds,
-# picks `unit` and checks the format of the changed C++ files.
+# picks `unit` and checks the format of the changed C++ files; a changed C++
+# file also runs cost_check.
 APP = {"app"}
 DEVICE = {"gpu", "render"}
 SCENARIO = {"scenario", "test:PhysicsPlayground"}
@@ -99,6 +100,8 @@ RULES = [
     (r"Content/", APP),
     # scripts
     (r"Tools/(verify|Test/verify_test)\.py$", {"script:verify_test"}),
+    (r"Tools/(cost_check|Test/cost_check_test)\.py$",
+     {"script:cost_check", "script:cost_check_test"}),
     (r"Tools/port\.",
      EDITOR | {"script:input_checks", "script:playground_edit"}),
     (r"Tools/smoke_run\.", DEVICE | APP),
@@ -140,7 +143,7 @@ CRITERION_FILES = [
     (r".*/Golden/", "golden or baseline"),
     (r"Engine/Content/.*ImageCompare", "how pictures are compared"),
     (r"Tools/verify\.py$", "which checks run"),
-    (r"Tools/(smoke_run|format_check)\.", "how a check judges"),
+    (r"Tools/(smoke_run|format_check|cost_check)\.", "how a check judges"),
     (r"\.clang-format$", "the format rules"),
 ]
 # Lines that weaken a check when they appear.
@@ -158,12 +161,14 @@ REMOVED_CRITERIA = [
     (r"\bTEST (gpu|render|app)\b|\bLABELS\b|\badd_test\b|"
      r"\bcrowy_declare_(test|refusal)\b", "test declaration removed"),
     (r"expected-error", "refused code allowed"),
+    (r"\b(LOGARITHMIC|LINEAR|QUADRATIC|CUBIC)(_IN)?\b",
+     "written cost changed"),
 ]
 TEST_NAME = re.compile(r"\b(?:TYPED_)?TEST(?:_[FP])?\(\s*(\w+)\s*,\s*(\w+)")
 ASSERTION = re.compile(r"\b(EXPECT|ASSERT)_[A-Z]+|\bstatic_assert\b")
 IN_TEST = re.compile(r".*/(Test|TestSupport|Check|Spike)/")
 # the patterns above would match their own definitions
-SELF = re.compile(r"Tools/(verify|Test/verify_test)\.py$")
+SELF = re.compile(r"Tools/(verify|cost_check|Test/\w+_test)\.py$")
 
 
 Change = collections.namedtuple("Change", "status path added removed")
@@ -376,8 +381,9 @@ def run(report, name, command, log, env=None, watched=None,
 
 
 def script(name):
-    if name == "verify_test":
-        return [sys.executable, str(ROOT / "Tools/Test/verify_test.py")]
+    for path in (ROOT / f"Tools/{name}.py", ROOT / f"Tools/Test/{name}.py"):
+        if path.exists():
+            return [sys.executable, str(path)]
     if WINDOWS:
         return ["powershell", "-NoProfile", "-ExecutionPolicy", "Bypass",
                 "-File", str(ROOT / f"Tools/{name}.ps1")]
@@ -632,13 +638,16 @@ def verify(args, report):
     picks, reasons, unknown = choose(changes)
     checks = set().union(*picks.values())
     criteria = moved_criteria(changes)
+    if any(CPP.match(change.path) for change in changes):
+        checks.add("script:cost_check")
 
     report.say(f"base {base[:12]}  tree {tree}")
     report.say(datetime.datetime.now().strftime("%Y-%m-%d %H:%M"))
     if not changes:
         report.say("FAIL: nothing changed since the base, so nothing to verify")
         return 1
-    report.say("\nchanged, and what each path adds to build, unit and format:")
+    report.say("\nchanged, and what each path adds to build, unit, format and "
+               "cost:")
     for reason in reasons:
         report.say(f"  {reason}")
     for path in unknown:

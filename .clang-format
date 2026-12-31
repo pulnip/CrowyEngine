@@ -55,6 +55,17 @@ IndentRequiresClause: true
 RequiresClausePosition: OwnLine
 AlwaysBreakTemplateDeclarations: Yes
 
+# A cost that does not fit goes on a line of its own (Core/Public/Cost.hpp).
+AttributeMacros:
+  - LOGARITHMIC
+  - LINEAR
+  - QUADRATIC
+  - CUBIC
+  - LOGARITHMIC_IN
+  - LINEAR_IN
+  - QUADRATIC_IN
+  - CUBIC_IN
+
 AllowShortFunctionsOnASingleLine: Inline
 AllowShortBlocksOnASingleLine: Empty
 AllowShortIfStatementsOnASingleLine: Never

@@ -75,6 +75,8 @@ class Rows(unittest.TestCase):
             "Tools/input_checks.ps1": {"script:input_checks"},
             "Tools/verify.py": {"script:verify_test"},
             "Tools/Test/verify_test.py": {"script:verify_test"},
+            "Tools/cost_check.py":
+                {"script:cost_check", "script:cost_check_test"},
             "Tools/gen.py": {"hand:run Tools/gen.py"},
             "Engine/Core/Public/HandleMap.hpp": set(),
             "Engine/RHI/Test/FrameTimelineTest.cpp": set(),
@@ -153,6 +155,14 @@ class Criteria(unittest.TestCase):
         self.assertMoved("pinned value changed", Change(
             "M", "Engine/Physics/Sample/Puzzle/PuzzlePins.cpp",
             ["0xa27c2c571e71a67f,"], ["0xa27c2c571e71a67e,"]))
+
+    def test_a_changed_cost(self):
+        header = "Engine/Core/Public/RangeUtil.hpp"
+        line = "f32 sumOf(std::span<const f32> values) LINEAR;"
+        self.assertMoved("written cost changed", Change(
+            "M", header, [line.replace("LINEAR", "QUADRATIC")], [line]))
+        self.assertEqual(criteria_of(
+            Change("M", header, [line], [line.replace(" LINEAR", "")])), [])
 
     def test_silenced_checks(self):
         cmake = "cmake/config.cmake"
