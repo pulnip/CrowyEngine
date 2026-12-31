@@ -22,10 +22,10 @@ namespace
     constexpr u32 Width = 64;
     constexpr u32 Height = 32;
 
-    constexpr FrameTargetID SceneDepth = 1;
-    constexpr FrameTargetID SceneColor = 2;
-    constexpr FrameTargetID Normals = 3;
-    constexpr FrameTargetID FirstAdded = 4;
+    constexpr FrameTargetID SceneDepth{1};
+    constexpr FrameTargetID SceneColor{2};
+    constexpr FrameTargetID Normals{3};
+    constexpr FrameTargetID FirstAdded{4};
 
     FrameGraphDesc SceneShaped() {
         return FrameGraphDesc{
@@ -176,7 +176,7 @@ TEST(PostChain, TonemapThenADisplayEntryShareOneRgba8Intermediate) {
     appendPostChain(desc, SceneColor, post);
 
     ASSERT_EQ(desc.targets.size(), 4u);
-    const auto& intermediate = desc.targets[PostDisplay0 - 1];
+    const auto& intermediate = desc.Target(PostDisplay0);
     EXPECT_EQ(intermediate.name, "PostDisplay0");
     EXPECT_EQ(intermediate.format, RHIPixelFormat::RGBA8_UNORM);
     EXPECT_EQ(intermediate.size, FrameTargetSize{BackBufferExtent});
@@ -194,7 +194,7 @@ TEST(PostChain, TonemapThenADisplayEntryShareOneRgba8Intermediate) {
 
 TEST(PostChain, ThreeSceneEntriesPingPong) {
     constexpr FrameTargetID PostScene0 = FirstAdded;
-    constexpr FrameTargetID PostScene1 = FirstAdded + 1;
+    constexpr FrameTargetID PostScene1{5};
 
     auto desc = SceneShaped();
     const std::array post{
@@ -207,11 +207,11 @@ TEST(PostChain, ThreeSceneEntriesPingPong) {
     appendPostChain(desc, SceneColor, post);
 
     ASSERT_EQ(desc.targets.size(), 5u);
-    EXPECT_EQ(desc.targets[PostScene0 - 1].name, "PostScene0");
-    EXPECT_EQ(desc.targets[PostScene1 - 1].name, "PostScene1");
+    EXPECT_EQ(desc.Target(PostScene0).name, "PostScene0");
+    EXPECT_EQ(desc.Target(PostScene1).name, "PostScene1");
     for(const auto id: {PostScene0, PostScene1}) {
-        EXPECT_EQ(desc.targets[id - 1].format, RHIPixelFormat::RGBA16_FLOAT)
-            << id;
+        EXPECT_EQ(desc.Target(id).format, RHIPixelFormat::RGBA16_FLOAT)
+            << std::to_underlying(id);
     }
 
     ASSERT_EQ(desc.passes.size(), 5u);
@@ -255,17 +255,17 @@ TEST(PostChain, InputsBindAfterTheSource) {
 }
 
 TEST(PostChain, ALastEntryWritesTheOutputAndIntermediatesFollowSceneColor) {
-    constexpr FrameTargetID View = 4;
-    constexpr FrameTargetID PostScene0 = 5;
+    constexpr FrameTargetID View{4};
+    constexpr FrameTargetID PostScene0{5};
 
-    auto desc = ViewShaped(1);
+    auto desc = ViewShaped(FrameExtentID{1});
     const std::array post{Entry("Bloom", PostOutput::Scene), tonemapPass()};
 
     appendPostChain(desc, SceneColor, post, View);
 
     ASSERT_EQ(desc.targets.size(), 5u);
-    EXPECT_EQ(desc.targets[PostScene0 - 1].name, "PostScene0");
-    EXPECT_EQ(desc.targets[PostScene0 - 1].size, FrameTargetSize{1u});
+    EXPECT_EQ(desc.Target(PostScene0).name, "PostScene0");
+    EXPECT_EQ(desc.Target(PostScene0).size, FrameTargetSize{FrameExtentID{1}});
     ASSERT_EQ(desc.passes.size(), 3u);
     EXPECT_EQ(desc.passes[1].colors[0].target, PostScene0);
     EXPECT_EQ(desc.passes[2].colors[0].target, View);
@@ -283,7 +283,7 @@ TEST(PostChain, ALastEntryWritesTheOutputAndIntermediatesFollowSceneColor) {
 }
 
 TEST(PostChain, AnOutputSizedApartFromSceneColorIsRefused) {
-    constexpr FrameTargetID View = 4;
+    constexpr FrameTargetID View{4};
     constexpr StrView Expected =
         "the post chain writes 'View', whose size is not scene color's";
 
@@ -338,14 +338,14 @@ TEST(PostChainDeathTest, SceneColorAndOutputAreTargetsOfTheDesc) {
     EXPECT_DEATH(
         {
             auto desc = SceneShaped();
-            appendPostChain(desc, 9, post);
+            appendPostChain(desc, FrameTargetID{9}, post);
         },
         "scene color from target 9"
     );
     EXPECT_DEATH(
         {
             auto desc = SceneShaped();
-            appendPostChain(desc, SceneColor, post, 9);
+            appendPostChain(desc, SceneColor, post, FrameTargetID{9});
         },
         "writes target 9"
     );

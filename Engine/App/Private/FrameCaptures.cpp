@@ -125,7 +125,9 @@ namespace Crowy
                 )
             );
         }
-        if(!isCapturable(pipeline->Targets()[*id - 1].format)) {
+        if(!isCapturable(
+               pipeline->Targets()[std::to_underlying(*id) - 1].format
+           )) {
             return std::format(
                 "target '{}' has a format a capture cannot convert",
                 name
@@ -230,7 +232,9 @@ namespace Crowy
                 targets.Fail(request, "the pipeline has no such target");
                 continue;
             }
-            if(!isCapturable(pipeline->Targets()[*id - 1].format)) {
+            if(!isCapturable(
+                   pipeline->Targets()[std::to_underlying(*id) - 1].format
+               )) {
                 targets.Fail(request, "its format cannot be converted");
                 continue;
             }

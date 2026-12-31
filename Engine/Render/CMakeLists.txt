@@ -34,6 +34,10 @@ if(CROWY_ENABLE_TEST)
         CROWY_MODEL_TEST_DATA="${PROJECT_SOURCE_DIR}/Engine/Content/Test/Data"
         CROWY_ENGINE_ROOT="${PROJECT_SOURCE_DIR}/Engine"
     )
+    crowy_declare_refusal(Render
+        SOURCES Refusal/ExtentAsTarget.cpp
+        DEPENDS Crowy::Render
+    )
 
     add_subdirectory(Sample)
     add_subdirectory(Spike)

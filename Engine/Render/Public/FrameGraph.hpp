@@ -2,6 +2,7 @@
 
 #include <optional>
 #include <span>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -24,16 +25,16 @@ namespace Crowy
     struct FrameExtentDesc;
     struct FrameTargetDesc;
 
-    using FrameTargetID = u32;
-    using FrameExtentID = u32;
+    enum class FrameTargetID : u32 {};
+    enum class FrameExtentID : u32 {};
     using FrameTargetSize = std::variant<FrameExtentID, FixedSize>;
     using FrameExtentDescs = std::vector<FrameExtentDesc>;
     using FrameTargetDescs = std::vector<FrameTargetDesc>;
     using PassDescs = std::vector<PassDesc>;
 
     // the swapchain image Record is handed each frame
-    inline constexpr FrameTargetID BackBufferTarget = 0;
-    inline constexpr FrameExtentID BackBufferExtent = 0;
+    inline constexpr FrameTargetID BackBufferTarget{0};
+    inline constexpr FrameExtentID BackBufferExtent{0};
 
     struct FixedSize {
         u32 width = 0;
@@ -113,9 +114,14 @@ namespace Crowy
         PassDescs passes;
         // the target whose clear a debug view edits
         FrameTargetID sceneColor = BackBufferTarget;
-        // a fixed-size square depth target; 0 for none
-        FrameTargetID shadowMap = 0;
+        // a fixed-size square depth target; the back buffer for none
+        FrameTargetID shadowMap = BackBufferTarget;
         FrameExtentDescs extents;
+
+        // any target but the back buffer, which has no desc
+        auto& Target(this auto& self, FrameTargetID id) {
+            return self.targets[std::to_underlying(id) - 1];
+        }
     };
 
     struct OverlayFormats {

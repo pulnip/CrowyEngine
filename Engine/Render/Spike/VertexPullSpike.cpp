@@ -79,7 +79,7 @@ namespace Crowy
         FrameGraphDesc describePipeline(
             const StandardFrameConfig& config
         ) override {
-            constexpr FrameTargetID SceneDepth = 1;
+            constexpr FrameTargetID SceneDepth{1};
             constexpr CStr Proof = "Engine/Render/Spike/FullscreenProof.slang";
 
             auto desc = describeStandardFrame(config);

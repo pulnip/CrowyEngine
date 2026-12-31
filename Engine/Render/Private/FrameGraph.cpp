@@ -34,11 +34,21 @@ namespace Crowy
 
         constexpr usize FullscreenReadCount = 4;
 
+        // an array kept per ID starts with the back buffer, which the desc's
+        // lists leave out
+        constexpr usize slotOf(FrameTargetID id) {
+            return std::to_underlying(id);
+        }
+
+        constexpr usize slotOf(FrameExtentID id) {
+            return std::to_underlying(id);
+        }
+
         FrameTargetSize sizeOf(const FrameGraphDesc& desc, FrameTargetID id) {
             if(id == BackBufferTarget)
                 return BackBufferExtent;
 
-            return desc.targets[id - 1].size;
+            return desc.Target(id).size;
         }
 
         [[noreturn]] void refuse(StrView pass, StrView rule) {
@@ -101,7 +111,7 @@ namespace Crowy
         TargetUses collectUses(const FrameGraphDesc& desc) {
             const auto targetCount = desc.targets.size();
             const auto known = [targetCount](FrameTargetID id) {
-                return id <= targetCount;
+                return slotOf(id) <= targetCount;
             };
 
             TargetUses uses(targetCount + 1);
@@ -135,16 +145,19 @@ namespace Crowy
                     if(!known(id))
                         refuse(
                             pass.name,
-                            std::format("target {} is unknown", id)
+                            std::format("target {} is unknown", slotOf(id))
                         );
                     if(std::ranges::contains(attached, id)) {
                         refuse(
                             pass.name,
-                            std::format("it attaches target {} twice", id)
+                            std::format(
+                                "it attaches target {} twice",
+                                slotOf(id)
+                            )
                         );
                     }
                     attached.push_back(id);
-                    uses[id].push_back(use);
+                    uses[slotOf(id)].push_back(use);
                 };
 
                 for(const auto& color: pass.colors) {
@@ -188,7 +201,7 @@ namespace Crowy
                     if(!known(id))
                         refuse(
                             pass.name,
-                            std::format("target {} is unknown", id)
+                            std::format("target {} is unknown", slotOf(id))
                         );
                     if(std::holds_alternative<FullscreenPassDesc>(pass.kind) &&
                        id != BackBufferTarget && sizeOf(desc, id) != *size) {
@@ -196,7 +209,7 @@ namespace Crowy
                             pass.name,
                             std::format(
                                 "it reads '{}', whose size is not its own",
-                                desc.targets[id - 1].name
+                                desc.Target(id).name
                             )
                         );
                     }
@@ -205,18 +218,18 @@ namespace Crowy
                             pass.name,
                             std::format(
                                 "it reads target {}, which it attaches",
-                                id
+                                slotOf(id)
                             )
                         );
                     }
                     if(std::ranges::contains(read, id)) {
                         refuse(
                             pass.name,
-                            std::format("it reads target {} twice", id)
+                            std::format("it reads target {} twice", slotOf(id))
                         );
                     }
                     read.push_back(id);
-                    uses[id].push_back(
+                    uses[slotOf(id)].push_back(
                         TargetUse{
                             .pass = i,
                             .usage = RHIResourceUsage::SampledFragment,
@@ -290,14 +303,15 @@ namespace Crowy
             const auto nameOf = [&desc](FrameTargetID id) -> Str {
                 return id == BackBufferTarget
                            ? Str{"the back buffer"}
-                           : "'" + desc.targets[id - 1].name + "'";
+                           : "'" + desc.Target(id).name + "'";
             };
 
-            if(uses[BackBufferTarget].empty())
+            if(uses[slotOf(BackBufferTarget)].empty())
                 throw std::invalid_argument("no pass writes the back buffer");
 
-            for(FrameTargetID id = 0; id < uses.size(); ++id) {
-                const auto& targetUses = uses[id];
+            for(u32 slot = 0; slot < uses.size(); ++slot) {
+                const FrameTargetID id{slot};
+                const auto& targetUses = uses[slot];
                 for(usize k = 0; k < targetUses.size(); ++k) {
                     const auto& use = targetUses[k];
                     const auto& passName = desc.passes[use.pass].name;
@@ -353,12 +367,13 @@ namespace Crowy
 
         for(const auto& target: targets) {
             const auto* extent = std::get_if<FrameExtentID>(&target.size);
-            if(extent != nullptr && *extent > this->desc.extents.size()) {
+            if(extent != nullptr &&
+               slotOf(*extent) > this->desc.extents.size()) {
                 throw std::invalid_argument(
                     std::format(
                         "target '{}' names extent {}, which is unknown",
                         target.name,
-                        *extent
+                        slotOf(*extent)
                     )
                 );
             }
@@ -375,30 +390,31 @@ namespace Crowy
             }
         }
 
-        if(this->desc.sceneColor > targets.size()) {
+        if(slotOf(this->desc.sceneColor) > targets.size()) {
             throw std::invalid_argument(
                 std::format(
                     "sceneColor names target {}, which is unknown",
-                    this->desc.sceneColor
+                    slotOf(this->desc.sceneColor)
                 )
             );
         }
-        if(const auto map = this->desc.shadowMap; map != 0) {
-            if(map > targets.size()) {
+        if(const auto map = this->desc.shadowMap; map != BackBufferTarget) {
+            if(slotOf(map) > targets.size()) {
                 throw std::invalid_argument(
                     std::format(
                         "shadowMap names target {}, which is unknown",
-                        map
+                        slotOf(map)
                     )
                 );
             }
-            const auto* fixed = std::get_if<FixedSize>(&targets[map - 1].size);
+            const auto* fixed =
+                std::get_if<FixedSize>(&this->desc.Target(map).size);
             if(fixed == nullptr || fixed->width != fixed->height) {
                 throw std::invalid_argument(
                     std::format(
                         "shadowMap names target {}, which is not a "
                         "fixed-size square target",
-                        map
+                        slotOf(map)
                     )
                 );
             }
@@ -407,7 +423,7 @@ namespace Crowy
         const auto uses = collectUses(this->desc);
         refuseBrokenUses(this->desc, uses);
 
-        overlayPass = uses[BackBufferTarget].back().pass;
+        overlayPass = uses[slotOf(BackBufferTarget)].back().pass;
         if(passDescs[overlayPass].colors.size() != 1) {
             refuse(
                 passDescs[overlayPass].name,
@@ -437,11 +453,12 @@ namespace Crowy
                 compiled.colorFormats.push_back(
                     color.target == BackBufferTarget
                         ? this->backBufferFormat
-                        : targets[color.target - 1].format
+                        : this->desc.Target(color.target).format
                 );
             }
             if(pass.depth)
-                compiled.depthFormat = targets[pass.depth->target - 1].format;
+                compiled.depthFormat =
+                    this->desc.Target(pass.depth->target).format;
             if(const auto* mesh = std::get_if<MeshPassDesc>(&pass.kind)) {
                 compiled.drawList = std::make_unique<DrawList>(
                     this->device,
@@ -465,13 +482,14 @@ namespace Crowy
         // reader
         usages.assign(targets.size() + 1, RHITextureUsage::None);
         lastUses.assign(targets.size() + 1, LastUse{});
-        for(FrameTargetID id = 0; id < uses.size(); ++id) {
-            const auto& targetUses = uses[id];
+        for(u32 slot = 0; slot < uses.size(); ++slot) {
+            const FrameTargetID id{slot};
+            const auto& targetUses = uses[slot];
             if(targetUses.empty())
                 continue;
 
             for(const auto& use: targetUses)
-                usages[id] = combine(usages[id], textureUsageOf(use.usage));
+                usages[slot] = combine(usages[slot], textureUsageOf(use.usage));
 
             for(usize k = 1; k < targetUses.size(); ++k) {
                 const CompiledBarrier edge{
@@ -485,7 +503,7 @@ namespace Crowy
 
             const auto& first = targetUses.front();
             const auto& last = targetUses.back();
-            lastUses[id] = LastUse{.pass = last.pass, .usage = last.usage};
+            lastUses[slot] = LastUse{.pass = last.pass, .usage = last.usage};
             if(id == BackBufferTarget) {
                 // Present ordering is the swapchain's, so neither half pairs
                 passes[first.pass].acquires.push_back(
@@ -521,27 +539,27 @@ namespace Crowy
 
     void FrameGraph::createTargets(std::optional<FrameExtentID> only) {
         const auto& targets = desc.targets;
-        for(FrameTargetID id = 1; id <= targets.size(); ++id) {
-            const auto& target = targets[id - 1];
-            if(usages[id] == RHITextureUsage::None)
+        for(u32 slot = 1; slot <= targets.size(); ++slot) {
+            const auto& target = targets[slot - 1];
+            if(usages[slot] == RHITextureUsage::None)
                 continue;
             if(only && target.size != FrameTargetSize{*only})
                 continue;
 
-            const auto size = TargetSize(id);
+            const auto size = TargetSize(FrameTargetID{slot});
             auto created = device.CreateTexture(
                 RHITextureCreateDesc{
                     .width = size.x,
                     .height = size.y,
                     .format = target.format,
-                    .usage = usages[id],
+                    .usage = usages[slot],
                     .clearColor = target.clearColor,
                     .clearDepthStencil = {.depth = target.clearDepth}
                 },
                 target.name
             );
-            device.Retire(std::move(textures[id]));
-            textures[id] = std::move(created);
+            device.Retire(std::move(textures[slot]));
+            textures[slot] = std::move(created);
         }
     }
 
@@ -550,8 +568,11 @@ namespace Crowy
     }
 
     void FrameGraph::ResizeExtent(FrameExtentID extent, u32 width, u32 height) {
-        CROWY_ASSERT(extent < extentSizes.size(), "the extent is known");
-        auto& size = extentSizes[extent];
+        CROWY_ASSERT(
+            slotOf(extent) < extentSizes.size(),
+            "the extent is known"
+        );
+        auto& size = extentSizes[slotOf(extent)];
         if(size.x == width && size.y == height)
             return;
 
@@ -610,9 +631,9 @@ namespace Crowy
 
             return *inputs.backBuffer;
         }
-        CROWY_ASSERT(textures[id] != nullptr);
+        CROWY_ASSERT(textures[slotOf(id)] != nullptr);
 
-        return *textures[id];
+        return *textures[slotOf(id)];
     }
 
     RHITextureBarrier FrameGraph::resolveBarrier(
@@ -637,7 +658,7 @@ namespace Crowy
         FrameTargetID id,
         const FrameInputs& inputs
     ) const noexcept {
-        if(id == BackBufferTarget || lastUses[id].pass != pass)
+        if(id == BackBufferTarget || lastUses[slotOf(id)].pass != pass)
             return false;
 
         return std::ranges::contains(
@@ -655,8 +676,8 @@ namespace Crowy
         for(usize c = 0; c < inputs.captures.size(); ++c) {
             [[maybe_unused]] const auto id = inputs.captures[c].target;
             CROWY_ASSERT(
-                id != BackBufferTarget && id < textures.size() &&
-                    textures[id] != nullptr,
+                id != BackBufferTarget && slotOf(id) < textures.size() &&
+                    textures[slotOf(id)] != nullptr,
                 "a capture names a target some pass uses"
             );
             CROWY_ASSERT(
@@ -699,7 +720,7 @@ namespace Crowy
                 if(color.target == desc.sceneColor)
                     clearColor = inputs.sceneClear;
                 else if(color.target != BackBufferTarget)
-                    clearColor = desc.targets[color.target - 1].clearColor;
+                    clearColor = desc.Target(color.target).clearColor;
                 colorScratch.push_back(
                     RHIColorAttachment{
                         .texture = &texture(color.target, inputs),
@@ -721,7 +742,7 @@ namespace Crowy
                                        ? RHIStoreAction::Store
                                        : pass.depth->store,
                     .clearDepthStencil = {
-                        .depth = desc.targets[target - 1].clearDepth
+                        .depth = desc.Target(target).clearDepth
                     }
                 };
             }
@@ -745,7 +766,7 @@ namespace Crowy
                 renderer.BindView(cmdList, ViewConstantBufferSlot, mesh->view);
                 auto push = list.Push(renderer.FramePush());
                 push.vertices = inputs.vertices;
-                if(desc.shadowMap != 0 &&
+                if(desc.shadowMap != BackBufferTarget &&
                    std::ranges::contains(pass.reads, desc.shadowMap)) {
                     push.shadowMap =
                         texture(desc.shadowMap, inputs).GetReadableID();
@@ -806,7 +827,7 @@ namespace Crowy
             for(const auto& half: compiled.releases)
                 releaseScratch.push_back(resolveBarrier(half, inputs));
             for(const auto& capture: inputs.captures) {
-                const auto& last = lastUses[capture.target];
+                const auto& last = lastUses[slotOf(capture.target)];
                 if(last.pass != i)
                     continue;
                 releaseScratch.push_back(makeBarrier(
@@ -841,7 +862,7 @@ namespace Crowy
         releaseScratch.clear();
         for(const auto& capture: inputs.captures) {
             auto& source = texture(capture.target, inputs);
-            const auto usage = lastUses[capture.target].usage;
+            const auto usage = lastUses[slotOf(capture.target)].usage;
             acquireScratch.push_back(
                 makeBarrier(source, usage, RHIResourceUsage::CopySrc)
             );
@@ -875,7 +896,7 @@ namespace Crowy
     }
 
     u32 FrameGraph::ShadowMapSize() const noexcept {
-        if(desc.shadowMap == 0)
+        if(desc.shadowMap == BackBufferTarget)
             return 0;
 
         return TargetSize(desc.shadowMap).x;
@@ -884,13 +905,13 @@ namespace Crowy
     std::optional<FrameTargetID> FrameGraph::FindTarget(
         StrView name
     ) const noexcept {
-        for(FrameTargetID id = 1; id <= desc.targets.size(); ++id) {
-            if(desc.targets[id - 1].name != name)
+        for(u32 slot = 1; slot <= desc.targets.size(); ++slot) {
+            if(desc.targets[slot - 1].name != name)
                 continue;
-            if(usages[id] == RHITextureUsage::None)
+            if(usages[slot] == RHITextureUsage::None)
                 return std::nullopt;
 
-            return id;
+            return FrameTargetID{slot};
         }
 
         return std::nullopt;
@@ -899,9 +920,9 @@ namespace Crowy
     std::optional<FrameExtentID> FrameGraph::FindExtent(
         StrView name
     ) const noexcept {
-        for(FrameExtentID id = 1; id <= desc.extents.size(); ++id) {
-            if(desc.extents[id - 1].name == name)
-                return id;
+        for(u32 slot = 1; slot <= desc.extents.size(); ++slot) {
+            if(desc.extents[slot - 1].name == name)
+                return FrameExtentID{slot};
         }
 
         return std::nullopt;
@@ -912,7 +933,7 @@ namespace Crowy
         if(const auto* fixed = std::get_if<FixedSize>(&size))
             return Size2D{fixed->width, fixed->height};
 
-        return extentSizes[std::get<FrameExtentID>(size)];
+        return extentSizes[slotOf(std::get<FrameExtentID>(size))];
     }
 
     u64 FrameGraph::OverlayReadableID(FrameTargetID id) const {
@@ -921,7 +942,7 @@ namespace Crowy
             "the overlay pass reads the target the UI samples"
         );
 
-        return textures[id]->GetReadableID();
+        return textures[slotOf(id)]->GetReadableID();
     }
 
     OverlayFormats FrameGraph::Overlay() const noexcept {

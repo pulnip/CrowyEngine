@@ -49,7 +49,7 @@ namespace
                 {.frame = requested,
                  .target = "SceneColor",
                  .path = std::move(path)},
-            .target = 3,
+            .target = FrameTargetID{3},
             .recorded = recorded,
             .buffer = std::move(buffer),
             .format = RHIPixelFormat::RGBA8_UNORM,

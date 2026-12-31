@@ -116,25 +116,26 @@ namespace Crowy
             );
         }
         CROWY_ASSERT(
-            sceneColor != BackBufferTarget && sceneColor <= desc.targets.size(),
+            sceneColor != BackBufferTarget &&
+                std::to_underlying(sceneColor) <= desc.targets.size(),
             "the post chain reads scene color from target {}, one of the "
             "desc's",
-            sceneColor
+            std::to_underlying(sceneColor)
         );
         CROWY_ASSERT(
-            output <= desc.targets.size(),
+            std::to_underlying(output) <= desc.targets.size(),
             "the post chain writes target {}, the back buffer or one of the "
             "desc's",
-            output
+            std::to_underlying(output)
         );
         CROWY_ASSERT(
             output != sceneColor,
             "the post chain writes target {}, not scene color, its source",
-            output
+            std::to_underlying(output)
         );
-        const auto& sceneTarget = desc.targets[sceneColor - 1];
+        const auto& sceneTarget = desc.Target(sceneColor);
         if(output != BackBufferTarget) {
-            const auto& written = desc.targets[output - 1];
+            const auto& written = desc.Target(output);
             if(written.size != sceneTarget.size) {
                 throw std::invalid_argument(
                     std::format(
@@ -164,7 +165,7 @@ namespace Crowy
                 const bool scene = entry.output == PostOutput::Scene;
                 auto& slots = intermediates[static_cast<usize>(entry.output)];
                 const usize slot = source == slots[0] ? 1 : 0;
-                if(slots[slot] == 0) {
+                if(slots[slot] == BackBufferTarget) {
                     desc.targets.push_back(
                         FrameTargetDesc{
                             .name = std::format(

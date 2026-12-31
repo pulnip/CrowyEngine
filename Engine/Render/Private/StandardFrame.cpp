@@ -9,7 +9,7 @@ namespace Crowy
 {
     FrameGraphDesc describeStandardFrame(const StandardFrameConfig& config) {
         // targets[i] is ID i + 1
-        constexpr FrameTargetID SceneDepth = 1;
+        constexpr FrameTargetID SceneDepth{1};
 
         const auto solid =
             combine(MaterialDomain::Opaque, MaterialDomain::Masked);

@@ -24,9 +24,9 @@ namespace
     constexpr u32 Width = 64;
     constexpr u32 Height = 32;
 
-    constexpr FrameTargetID SceneDepth = 1;
-    constexpr FrameTargetID Normals = 2;
-    constexpr FrameTargetID SceneColor = 3;
+    constexpr FrameTargetID SceneDepth{1};
+    constexpr FrameTargetID Normals{2};
+    constexpr FrameTargetID SceneColor{3};
 
     const RHIShaderDesc normalsShader{
         .path = "Engine/Render/Sample/NormalsPrepass.slang",

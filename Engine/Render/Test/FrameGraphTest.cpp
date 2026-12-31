@@ -70,8 +70,8 @@ namespace
     constexpr Vec4 CompositeParams{1.0f, 2.0f, 3.0f, 4.0f};
 
     FrameGraphDesc CompositeShaped() {
-        constexpr FrameTargetID SceneDepth = 1;
-        constexpr FrameTargetID SceneColor = 2;
+        constexpr FrameTargetID SceneDepth{1};
+        constexpr FrameTargetID SceneColor{2};
 
         return FrameGraphDesc{
             .targets =
@@ -224,7 +224,7 @@ namespace
 }
 
 TEST(FrameGraph, StandardFrameIsPrepassOpaqueTranslucent) {
-    constexpr FrameTargetID SceneColor = 2;
+    constexpr FrameTargetID SceneColor{2};
 
     const auto desc = describeStandardFrame({.shadowMapSize = 0});
 
@@ -299,8 +299,8 @@ TEST(FrameGraph, StandardFrameWithoutPrepassWritesDepthInOpaque) {
 }
 
 TEST(FrameGraph, TheStandardDescOpensWithTheShadowPass) {
-    constexpr FrameTargetID ShadowMap = 2;
-    constexpr FrameTargetID SceneColor = 3;
+    constexpr FrameTargetID ShadowMap{2};
+    constexpr FrameTargetID SceneColor{3};
 
     auto desc = describeStandardFrame({});
 
@@ -356,7 +356,7 @@ TEST(FrameGraph, AZeroShadowMapSizeDropsThePassAndTheTarget) {
     auto desc = describeStandardFrame({.shadowMapSize = 0});
 
     ASSERT_EQ(desc.targets.size(), 2u);
-    EXPECT_EQ(desc.shadowMap, 0u);
+    EXPECT_EQ(desc.shadowMap, BackBufferTarget);
     ASSERT_EQ(desc.passes.size(), 4u);
     for(const auto& pass: desc.passes) {
         EXPECT_NE(pass.name, "Shadow");
@@ -375,13 +375,13 @@ TEST(FrameGraph, AZeroShadowMapSizeDropsThePassAndTheTarget) {
 }
 
 TEST(FrameGraph, TheStandardDescEndsInTonemapWithTheUI) {
-    constexpr FrameTargetID SceneColor = 3;
+    constexpr FrameTargetID SceneColor{3};
     constexpr Color Sky{0.139f, 0.212f, 0.356f, 1.0f};
 
     auto desc = describeStandardFrame({.clearColor = Sky});
 
     ASSERT_EQ(desc.targets.size(), 3u);
-    const auto& color = desc.targets[SceneColor - 1];
+    const auto& color = desc.Target(SceneColor);
     EXPECT_EQ(color.name, "SceneColor");
     EXPECT_EQ(color.format, RHIPixelFormat::RGBA16_FLOAT);
     EXPECT_EQ(color.size, FrameTargetSize{BackBufferExtent});
@@ -415,14 +415,17 @@ TEST(FrameGraph, TheStandardDescEndsInTonemapWithTheUI) {
     f.Frame(pipeline, inputs);
 
     ASSERT_EQ(f.device.textureCreates.size(), 3u);
-    EXPECT_EQ(f.device.textureCreates[SceneColor - 1].clearColor, Sky);
+    EXPECT_EQ(
+        f.device.textureCreates[std::to_underlying(SceneColor) - 1].clearColor,
+        Sky
+    );
     EXPECT_EQ(f.Pass("Opaque").colors[0].clearColor, Sky);
     EXPECT_EQ(f.Pass("Tonemap").colors[0].texture, &f.backBuffer);
     EXPECT_TRUE(f.cmdList.violations.empty());
 }
 
 TEST(FrameGraph, ADisplayReadyDescEndsInPresent) {
-    constexpr FrameTargetID SceneColor = 2;
+    constexpr FrameTargetID SceneColor{2};
 
     const auto desc = describeStandardFrame(
         {.sceneColorFormat = RHIPixelFormat::RGBA8_UNORM,
@@ -432,8 +435,8 @@ TEST(FrameGraph, ADisplayReadyDescEndsInPresent) {
     );
 
     ASSERT_EQ(desc.targets.size(), 2u);
-    EXPECT_EQ(desc.targets[SceneColor - 1].format, RHIPixelFormat::RGBA8_UNORM);
-    EXPECT_EQ(desc.targets[SceneColor - 1].clearColor, Colors::Magenta);
+    EXPECT_EQ(desc.Target(SceneColor).format, RHIPixelFormat::RGBA8_UNORM);
+    EXPECT_EQ(desc.Target(SceneColor).clearColor, Colors::Magenta);
     ASSERT_EQ(desc.passes.size(), 4u);
     const auto& present = desc.passes[3];
     EXPECT_EQ(present.name, "Present");
@@ -836,8 +839,8 @@ TEST(FrameGraph, ResizeRecreatesOnlySwapchainSizedTargets) {
 }
 
 TEST(FrameGraph, ResizeExtentRecreatesOnlyItsTargets) {
-    constexpr FrameTargetID ShadowMap = 2;
-    constexpr FrameTargetID SceneView = 4;
+    constexpr FrameTargetID ShadowMap{2};
+    constexpr FrameTargetID SceneView{4};
 
     Fixture f;
     FrameGraph pipeline(
@@ -852,8 +855,14 @@ TEST(FrameGraph, ResizeExtentRecreatesOnlyItsTargets) {
     EXPECT_FALSE(pipeline.FindExtent("Missing").has_value());
 
     ASSERT_EQ(f.device.textureCreates.size(), 4u);
-    EXPECT_EQ(f.device.textureCreates[SceneView - 1].width, Width);
-    EXPECT_EQ(f.device.textureCreates[SceneView - 1].height, Height);
+    EXPECT_EQ(
+        f.device.textureCreates[std::to_underlying(SceneView) - 1].width,
+        Width
+    );
+    EXPECT_EQ(
+        f.device.textureCreates[std::to_underlying(SceneView) - 1].height,
+        Height
+    );
 
     pipeline.Resize(128, 96);
     EXPECT_EQ(f.device.textureCreates.size(), 4u);
@@ -879,9 +888,9 @@ TEST(FrameGraph, ResizeExtentRecreatesOnlyItsTargets) {
 
 TEST(FrameGraph, AnOverlayPassCarriesTheUIOverTheSceneView) {
     using enum RHIResourceUsage;
-    constexpr FrameTargetID SceneDepth = 1;
-    constexpr FrameTargetID SceneColor = 2;
-    constexpr FrameTargetID SceneView = 3;
+    constexpr FrameTargetID SceneDepth{1};
+    constexpr FrameTargetID SceneColor{2};
+    constexpr FrameTargetID SceneView{3};
 
     auto desc = describeStandardFrame(
         {.shadowMapSize = 0,
@@ -892,15 +901,15 @@ TEST(FrameGraph, AnOverlayPassCarriesTheUIOverTheSceneView) {
     ASSERT_EQ(desc.extents.size(), 1u);
     EXPECT_EQ(desc.extents[0].name, "SceneView");
     ASSERT_EQ(desc.targets.size(), 3u);
-    EXPECT_EQ(desc.targets[SceneDepth - 1].size, FrameTargetSize{1u});
-    EXPECT_EQ(desc.targets[SceneColor - 1].size, FrameTargetSize{1u});
-    EXPECT_EQ(desc.targets[SceneView - 1].name, "SceneView");
-    EXPECT_EQ(desc.targets[SceneView - 1].size, FrameTargetSize{1u});
-    EXPECT_EQ(desc.targets[SceneView - 1].format, RHIPixelFormat::BGRA8_UNORM);
+    EXPECT_EQ(desc.Target(SceneDepth).size, FrameTargetSize{FrameExtentID{1}});
+    EXPECT_EQ(desc.Target(SceneColor).size, FrameTargetSize{FrameExtentID{1}});
+    EXPECT_EQ(desc.Target(SceneView).name, "SceneView");
+    EXPECT_EQ(desc.Target(SceneView).size, FrameTargetSize{FrameExtentID{1}});
+    EXPECT_EQ(desc.Target(SceneView).format, RHIPixelFormat::BGRA8_UNORM);
     ASSERT_EQ(desc.passes.size(), 5u);
     EXPECT_EQ(desc.passes[3].name, "Tonemap");
     EXPECT_EQ(desc.passes[3].colors[0].target, SceneView);
-    EXPECT_EQ(desc.targets[SceneView - 1].clearColor.w, 1.0f);
+    EXPECT_EQ(desc.Target(SceneView).clearColor.w, 1.0f);
     const auto& blend = std::get<FullscreenPassDesc>(desc.passes[3].kind).blend;
     ASSERT_TRUE(blend.has_value());
     EXPECT_FALSE(blend->renderTargets[0].blendEnable);
@@ -987,13 +996,13 @@ TEST(FrameGraph, InvalidExtentDescsAreRefused) {
     const auto sceneView = [] {
         return describeStandardFrame({.shadowMapSize = 64, .sceneView = true});
     };
-    constexpr FrameTargetID ShadowMap = 2;
-    constexpr FrameTargetID SceneColor = 3;
-    constexpr FrameTargetID SceneView = 4;
+    constexpr FrameTargetID ShadowMap{2};
+    constexpr FrameTargetID SceneColor{3};
+    constexpr FrameTargetID SceneView{4};
 
     {
         auto desc = sceneView();
-        desc.targets[0].size = 3u;
+        desc.targets[0].size = FrameExtentID{3};
         ExpectRefused(
             std::move(desc),
             "target 'SceneDepth' names extent 3, which is unknown"
@@ -1001,7 +1010,7 @@ TEST(FrameGraph, InvalidExtentDescsAreRefused) {
     }
     {
         auto desc = sceneView();
-        desc.targets[ShadowMap - 1].size = FixedSize{.width = 64};
+        desc.Target(ShadowMap).size = FixedSize{.width = 64};
         ExpectRefused(
             std::move(desc),
             "target 'ShadowMap' has an empty fixed size, 64x0"
@@ -1014,7 +1023,7 @@ TEST(FrameGraph, InvalidExtentDescsAreRefused) {
     }
     {
         auto desc = sceneView();
-        desc.targets[SceneColor - 1].size = BackBufferExtent;
+        desc.Target(SceneColor).size = BackBufferExtent;
         ExpectRefused(
             std::move(desc),
             "pass 'Opaque': its attachments differ in size"
@@ -1022,7 +1031,7 @@ TEST(FrameGraph, InvalidExtentDescsAreRefused) {
     }
     {
         auto desc = sceneView();
-        desc.targets[SceneView - 1].size = BackBufferExtent;
+        desc.Target(SceneView).size = BackBufferExtent;
         ExpectRefused(
             std::move(desc),
             "pass 'Tonemap': it reads 'SceneColor', whose size is not its own"
@@ -1031,8 +1040,8 @@ TEST(FrameGraph, InvalidExtentDescsAreRefused) {
 }
 
 TEST(FrameGraph, InvalidOverlayPassDescsAreRefused) {
-    constexpr FrameTargetID SceneDepth = 1;
-    constexpr FrameTargetID SceneColor = 3;
+    constexpr FrameTargetID SceneDepth{1};
+    constexpr FrameTargetID SceneColor{3};
 
     {
         auto desc =
@@ -1240,12 +1249,12 @@ TEST(FrameGraph, InvalidDescsAreRefused) {
 
     {
         auto desc = standard();
-        desc.sceneColor = 5;
+        desc.sceneColor = FrameTargetID{5};
         ExpectRefused(std::move(desc), "sceneColor names target 5");
     }
     {
         auto desc = standard();
-        desc.passes[1].colors[0].target = 9;
+        desc.passes[1].colors[0].target = FrameTargetID{9};
         ExpectRefused(std::move(desc), "pass 'Opaque': target 9 is unknown");
     }
     {
@@ -1349,7 +1358,7 @@ TEST(FrameGraph, InvalidDescsAreRefused) {
     }
     {
         auto desc = standard();
-        desc.shadowMap = 5;
+        desc.shadowMap = FrameTargetID{5};
         ExpectRefused(
             std::move(desc),
             "shadowMap names target 5, which is unknown"
@@ -1357,7 +1366,7 @@ TEST(FrameGraph, InvalidDescsAreRefused) {
     }
     {
         auto desc = standard();
-        desc.shadowMap = 1;
+        desc.shadowMap = FrameTargetID{1};
         ExpectRefused(
             std::move(desc),
             "shadowMap names target 1, which is not a fixed-size square target"
@@ -1447,8 +1456,8 @@ TEST(FrameGraph, ReadsCompileIntoAChainOfEdges) {
     };
 
     {
-        constexpr FrameTargetID Chained = 1;
-        constexpr FrameTargetID Side = 2;
+        constexpr FrameTargetID Chained{1};
+        constexpr FrameTargetID Side{2};
         const auto fullscreen = [](CStr entry) {
             return FullscreenPassDesc{
                 .fragmentShader = {
@@ -1613,8 +1622,8 @@ TEST(FrameGraph, ReadsCompileIntoAChainOfEdges) {
 }
 
 TEST(FrameGraph, InvalidFullscreenDescsAreRefused) {
-    constexpr FrameTargetID SceneDepth = 1;
-    constexpr FrameTargetID SceneColor = 2;
+    constexpr FrameTargetID SceneDepth{1};
+    constexpr FrameTargetID SceneColor{2};
 
     {
         auto desc = CompositeShaped();
@@ -1658,7 +1667,7 @@ TEST(FrameGraph, InvalidFullscreenDescsAreRefused) {
     }
     {
         auto desc = CompositeShaped();
-        desc.passes[1].reads = {9};
+        desc.passes[1].reads = {FrameTargetID{9}};
         ExpectRefused(std::move(desc), "pass 'Composite': target 9 is unknown");
     }
     {
@@ -1707,8 +1716,8 @@ TEST(FrameGraph, InvalidFullscreenDescsAreRefused) {
 
 TEST(FrameGraph, ACaptureAppendsOneBlitPassAtTheEndOfTheFrame) {
     using enum RHIResourceUsage;
-    constexpr FrameTargetID SceneDepth = 1;
-    constexpr FrameTargetID SceneColor = 3;
+    constexpr FrameTargetID SceneDepth{1};
+    constexpr FrameTargetID SceneColor{3};
     constexpr u64 Frame = 7;
 
     Fixture f;
@@ -1807,7 +1816,7 @@ TEST(FrameGraph, ACaptureAppendsOneBlitPassAtTheEndOfTheFrame) {
 
 TEST(FrameGraph, ACaptureStoresTheLastWriterThatFrameOnly) {
     using enum RHIResourceUsage;
-    constexpr FrameTargetID SceneDepth = 1;
+    constexpr FrameTargetID SceneDepth{1};
     constexpr usize Translucent = 2;
 
     Fixture f;
@@ -1857,9 +1866,9 @@ TEST(FrameGraph, ACaptureStoresTheLastWriterThatFrameOnly) {
 
 TEST(FrameGraph, TheFrameAfterACaptureRecordsTheSameEdges) {
     using Layouts = std::vector<RHITextureLayout>;
-    constexpr FrameTargetID SceneDepth = 1;
-    constexpr FrameTargetID ShadowMap = 2;
-    constexpr FrameTargetID SceneColor = 3;
+    constexpr FrameTargetID SceneDepth{1};
+    constexpr FrameTargetID ShadowMap{2};
+    constexpr FrameTargetID SceneColor{3};
 
     Fixture f;
     f.AddPrimitive(f.AddMaterial("fs_opaque"));
@@ -1931,7 +1940,10 @@ namespace
                     .load = RHILoadAction::Load
                 }},
                 .depth =
-                    DepthTargetUse{.target = 1, .load = RHILoadAction::Load},
+                    DepthTargetUse{
+                        .target = FrameTargetID{1},
+                        .load = RHILoadAction::Load
+                    },
                 .kind = HookPassDesc{.hook = "effects"}
             }
         );
@@ -2038,7 +2050,7 @@ TEST(FrameGraph, AHookPassSeesItsReads) {
     auto desc = HookShaped();
     auto& effects = *std::ranges::find(desc.passes, "Effects", &PassDesc::name);
     effects.depth.reset();
-    effects.reads = {1};
+    effects.reads = {FrameTargetID{1}};
     FrameGraph
         pipeline(f.device, std::move(desc), BackBufferFormat, Width, Height);
 
