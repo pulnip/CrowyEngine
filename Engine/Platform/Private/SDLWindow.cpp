@@ -12,8 +12,8 @@
 
 namespace
 {
-    // CROWY_WINDOW_DISPLAY: unset leaves the placement to SDL, N centres the
-    // window on display N in SDL's order, 0 the primary
+    // CROWY_WINDOW_DISPLAY=N centers the window on display N in SDL's order, 0
+    // the primary
     int initialPosition() {
         const char* env = std::getenv("CROWY_WINDOW_DISPLAY");
         if(env == nullptr)

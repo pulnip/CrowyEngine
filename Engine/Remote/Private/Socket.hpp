@@ -10,27 +10,25 @@ namespace Crowy
 
         inline constexpr Handle Invalid = -1;
 
-        // winsock startup, once per process; a no-op elsewhere
         void initialize();
 
         Handle createTcp();
         void closeSocket(Handle);
 
         bool setNonBlocking(Handle);
-        // SO_REUSEADDR on POSIX so a restart rebinds through TIME_WAIT;
-        // SO_EXCLUSIVEADDRUSE on Windows, where reuse would allow hijacking
+        // SO_REUSEADDR on POSIX, to rebind through TIME_WAIT; on Windows that
+        // would allow hijacking, so SO_EXCLUSIVEADDRUSE
         bool setReuseAddress(Handle);
-        // SO_NOSIGPIPE where it exists; a peer that hung up must not kill
-        // the process on the next send
+        // a peer that hung up must not kill the process on the next send
         bool setNoSigPipe(Handle);
 
         bool bindLoopback(Handle, u16 port);
         bool listenOn(Handle, int backlog);
-        // Invalid when nothing is waiting (wouldBlock()) or on error
+        // invalid when nothing is waiting (wouldBlock()) or on error
         Handle acceptOne(Handle);
         bool connectLoopback(Handle, u16 port);
 
-        // > 0 bytes moved, 0 the peer closed, < 0 error (check wouldBlock())
+        // 0 when the peer closed, < 0 on error (check wouldBlock())
         isize receiveSome(Handle, void* buffer, usize bytes);
         isize sendSome(Handle, const void* buffer, usize bytes);
 

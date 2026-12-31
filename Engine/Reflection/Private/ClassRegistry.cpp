@@ -80,8 +80,6 @@ namespace Crowy
             StrView path,
             PropertyErrors& errors
         ) {
-            // a reflected type is filled property by property,
-            // so its unspecified members keep their default too
             if(const auto* nested = nestedDesc(type)) {
                 if(const auto* inner = node.asTable()) {
                     applyTable(*nested, member, *inner, path, errors);
@@ -105,7 +103,6 @@ namespace Crowy
                     return;
                 }
 
-                // the file's length is the list's
                 list->resize(member, items->size());
                 const auto& element = *list->elementOps();
                 for(usize i = 0; i < items->size(); ++i) {
@@ -134,8 +131,6 @@ namespace Crowy
             }
         }
 
-        // the unknown-key check runs once per table, against the whole chain,
-        // since a parent's keys sit in the child's table
         void applyTable(
             const TypeDesc& desc,
             void* object,
@@ -186,7 +181,6 @@ namespace Crowy
             errors.push_back(std::format("'{}' expects a table", desc.name));
         }
 
-        // sorted, so the report does not depend on the file's key order
         std::ranges::sort(errors);
 
         return errors;
@@ -222,8 +216,6 @@ namespace Crowy
             DOM::Array items;
             items.reserve(count);
             for(usize i = 0; i < count; ++i) {
-                // an element with nothing to write is null, so the
-                // indices still line up
                 DOM::Value item;
                 serializeValue(element, list->constElement(member, i), item);
                 items.push_back(std::move(item));

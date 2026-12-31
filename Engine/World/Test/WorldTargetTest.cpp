@@ -15,7 +15,6 @@ namespace
         i32 value = 0;
     };
 
-    // the marker values an Extract system sees changed, per frame
     std::vector<std::vector<i32>> extracted;
 
     void recordChanges(World& world, const FrameTime&) {
@@ -78,13 +77,11 @@ TEST(WorldTarget, FindsItsRowAgainAfterThePoolMovedIt) {
     world.Frame(0.0);
     const auto target = world.Target<TargetMarker>(actors[2]);
 
-    // past the pool's first capacity, so its rows reallocate
     for(i32 i = 3; i < 40; ++i)
         world.Add(world.Spawn(), TargetMarker{.value = i});
     world.Frame(0.0);
     EXPECT_EQ(valueOf(target), 2);
 
-    // the last row moves into the hole
     world.Remove<TargetMarker>(actors[0]);
     world.Frame(0.0);
     EXPECT_EQ(valueOf(target), 2);
@@ -100,7 +97,6 @@ TEST(WorldTarget, IsGoneOnceItsActorOrItsComponentIs) {
     const auto destroyedTarget = world.Target<TargetMarker>(destroyed);
     const auto strippedTarget = world.Target<TargetMarker>(stripped);
 
-    // the row stays until Sync, but the actor is gone already
     world.Destroy(destroyed);
     EXPECT_EQ(destroyedTarget.Read(), nullptr);
     EXPECT_EQ(world.Get<TargetMarker>(destroyed), nullptr);
@@ -188,7 +184,6 @@ TEST(WorldTarget, ATransformTargetIsGoneWithItsActor) {
     EXPECT_EQ(target.Read(), nullptr);
 }
 
-// registered in World.cpp, which this binary links only for World itself
 TEST(WorldTarget, TheTransformIsAReflectedStruct) {
     World world;
     const auto target = world.TransformTarget(world.Spawn());
@@ -201,7 +196,6 @@ TEST(WorldTarget, TheTransformIsAReflectedStruct) {
     EXPECT_EQ(rotation.type, getTypeOps<Quat>());
 }
 
-// what an Extract reads for a camera or a light, to the bit
 TEST(WorldTarget, ARootsWorldPoseIsItsLocalPose) {
     World world;
     const auto rotation = quat(rotateY(0.3f), rotateX(-0.2f));

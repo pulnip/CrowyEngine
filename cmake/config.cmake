@@ -1,6 +1,5 @@
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/bin)
 
-# Compiler Config
 add_library(CrowyProjectInterface INTERFACE)
 
 # always defined, so #if CROWY_BENCHMARK reads the same everywhere
@@ -16,7 +15,6 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         -Werror=switch
     )
     if(CMAKE_CXX_SIMULATE_ID STREQUAL "MSVC")
-        # clang-cl config
         target_compile_definitions(CrowyProjectInterface
         INTERFACE
             NOMINMAX
@@ -26,12 +24,10 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         )
         target_compile_options(CrowyProjectInterface
         INTERFACE
-            # use Exception Handling for stack unwinding
             /EHsc
             /utf-8
         )
     else()
-        # pure Clang or AppleClang config here
     endif()
 elseif(CMAKE_CXX_COMPILER_ID STREQUAL "MSVC")
     target_compile_definitions(CrowyProjectInterface
@@ -58,11 +54,9 @@ endif()
 set(RENDER_BACKEND_LINK_OPTIONS "")
 set(RENDER_BACKENDS "")
 
-# OS config
 if(WIN32)
-    # find dxc compiler; prefer versioned SDK bin dirs over Redist/D3D —
-    # Redist is shared across SDK installs and can pair a new dxcompiler.dll
-    # with a stale dxil.dll, whose old validator rejects newer shader models
+    # prefer versioned SDK bin dirs: Redist can pair a new dxcompiler.dll with a
+    # stale dxil.dll, whose validator rejects newer shader models
     file(GLOB WINDOWS_SDK_DXC_PATHS
         "$ENV{WindowsSdkVerBinPath}/x64"
         "C:/Program Files (x86)/Windows Kits/10/bin/10.*/x64"

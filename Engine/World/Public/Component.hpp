@@ -13,17 +13,15 @@ namespace Crowy
 
     using ComponentHook = std::function<void(World&, ActorId, void*)>;
 
-    // a reflected struct the World keeps in a pool per actor
     struct ComponentInfo {
         const TypeDesc* desc = nullptr;
         // at Sync: after the row lands, and before it leaves
         ComponentHook onAdd;
         ComponentHook onRemove;
-        // its state lives only while the program runs, so a scene leaves it out
+        // left out of a saved scene
         bool transient = false;
     };
 
-    // every component linked in, registered by CROWY_COMPONENT at static init
     class ComponentRegistry {
     private:
         std::unordered_map<const TypeDesc*, ComponentInfo> infoOfType;
@@ -31,10 +29,8 @@ namespace Crowy
     public:
         static ComponentRegistry& Get();
 
-        // a type registered twice stops the process in every build
         void Register(ComponentInfo info);
 
-        // nullptr for a type no CROWY_COMPONENT registered
         const ComponentInfo* Find(const TypeDesc& desc) const noexcept;
     };
 
@@ -90,7 +86,6 @@ namespace Crowy
 }
 
 // clang-format off
-// a Struct the World can pool
 #define CROWY_COMPONENT(TYPE) \
 namespace{ \
     const auto Is##TYPE##Registered = ::Crowy::ComponentBuilder<TYPE>() \

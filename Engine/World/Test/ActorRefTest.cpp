@@ -53,7 +53,6 @@ TEST(ActorRef, AFileWritesAndReadsItsOwnIds) {
     }
     EXPECT_EQ(emitJson(value), R"({"target":2,"path":[1,2,null]})");
 
-    // a load spawns its actors first, then binds the file's ids to them
     World other;
     const auto c = other.Spawn();
     const auto d = other.Spawn();
@@ -90,7 +89,6 @@ TEST(ActorRef, AnIdTheFileNeverGaveIsRefused) {
     );
 }
 
-// an actor the scope does not hold is none to the file
 TEST(ActorRef, AnActorOutsideTheFileWritesAsNone) {
     World world;
     const auto stranger = world.Spawn();
@@ -114,7 +112,6 @@ TEST(ActorRef, OutsideAScopeItIsTheLiveHandle) {
     ASSERT_TRUE(deserialized(back, value));
     EXPECT_EQ(back, ref);
 
-    // a file's id means nothing here, and none is none
     EXPECT_FALSE(deserialized(back, DOM::Value(i64{1})));
     EXPECT_TRUE(serialized(ActorRef{}).is_none());
     ASSERT_TRUE(deserialized(back, DOM::Value()));

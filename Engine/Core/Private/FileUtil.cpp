@@ -116,7 +116,6 @@ namespace Crowy
                 std::ios::binary | std::ios::out | std::ios::noreplace
             );
             created = file.is_open();
-            // a failure with nothing there is not a name collision
             if(!created && !std::filesystem::exists(temporary, error))
                 break;
         }

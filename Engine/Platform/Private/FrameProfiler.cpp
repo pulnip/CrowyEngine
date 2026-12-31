@@ -63,7 +63,6 @@ namespace Crowy
             "every RHIFrameStats counter needs a column"
         );
 
-        // the same gate DX12Device puts its debug layer behind
 #if CROWY_DEBUG_BUILD
         constexpr CStr BUILD_KIND = "Debug";
         constexpr CStr DEBUG_LAYER = "on";
@@ -84,8 +83,6 @@ namespace Crowy
             f64 p50 = 0.0, p95 = 0.0, p99 = 0.0, max = 0.0, mean = 0.0;
         };
 
-        // partitions the range; every call stands on its own, so the order
-        // these run in does not matter
         f64 percentileOf(std::vector<f64>& values, f64 ratio) {
             auto index = static_cast<usize>(ratio * (values.size() - 1));
             auto nth = values.begin() + index;
@@ -160,19 +157,16 @@ namespace Crowy
     ) noexcept {
         auto& seconds = current.seconds;
 
-        // the fence wait ran before BeginFrame started the clock
         seconds[static_cast<usize>(FrameSection::Frame)] =
             std::chrono::duration<f64>(Clock::now() - frameStart).count() +
             seconds[static_cast<usize>(FrameSection::FenceWait)];
         current.rhi = stats;
 
-        // this frame's own time is at least a frame away
         readGPUTimesThrough(current.frame - 1);
         current.gpu = newestGPU;
 
         if(IsMeasuring() && records.size() < config.measureFrames) {
             records.push_back(current);
-            // backfilled with its own once read
             records.back().gpu.reset();
         }
 
@@ -187,8 +181,6 @@ namespace Crowy
         for(; gpuPending <= last; ++gpuPending) {
             const auto seconds = device.GetGPUFrameTime(gpuPending);
             if(!seconds) {
-                // not read back yet; a frame the device's history has
-                // already passed never will be
                 if(last - gpuPending < GPUTimeHistoryDepth)
                     return;
 
@@ -197,7 +189,6 @@ namespace Crowy
 
             newestGPU = GPUFrameTime{.frame = gpuPending, .seconds = *seconds};
 
-            // measured records run one per frame from warmupFrames + 1
             if(gpuPending > config.warmupFrames) {
                 const auto index = gpuPending - config.warmupFrames - 1;
                 if(index < records.size())
@@ -222,8 +213,6 @@ namespace Crowy
             return;
         }
 
-        // counters barely move frame to frame, so a median is a fair
-        // stand-in and shrugs off the odd frame that toggled some UI
         auto medianCounter = [this](u32 RHIFrameStats::* field) -> u32 {
             std::vector<u32> values;
             values.reserve(records.size());
@@ -260,7 +249,6 @@ namespace Crowy
                         record.seconds[i] * SECONDS_TO_MS
                     );
                 }
-                // empty when the GPU was never timed, never a 0
                 frames << ",";
                 if(record.gpu)
                     frames << std::format(
@@ -321,7 +309,6 @@ namespace Crowy
             timed,
             records.size()
         );
-        // no row of zeros for a backend that cannot time the GPU
         if(timed > 0) {
             report << std::format(
                 "\n"

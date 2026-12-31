@@ -69,7 +69,6 @@ namespace Crowy
     inline constexpr Vec3 projectOntoPlane(Vec3 v, Vec3 unitNormal) noexcept {
         return v - unitNormal * dot(unitNormal, v);
     }
-    // radians from `from` to `to`, both across `axis`, signed by it
     inline f32 signedAngle(Vec3 from, Vec3 to, Vec3 axis) noexcept {
         return std::atan2(dot(axis, cross(from, to)), dot(from, to));
     }
@@ -117,7 +116,7 @@ namespace Crowy
             q.w = (m02 - m20) / s;
         }
         else {
-            f32 s = std::sqrt(1.0f + m22 - m00 - m11) * 2.0f; // s=4*q.z
+            f32 s = std::sqrt(1.0f + m22 - m00 - m11) * 2.0f;
             q.x = (m02 + m20) / s;
             q.y = (m12 + m21) / s;
             q.z = 0.25f * s;
@@ -146,14 +145,11 @@ namespace Crowy
         return Vec4{axis.x * s, axis.y * s, axis.z * s, std::cos(half)};
     }
 
-    // radians, x pitch, y yaw, z roll, composed as the fly camera's look:
-    // rotateY(y) * rotateX(x) * rotateZ(z)
+    // radians; rotateY(y) * rotateX(x) * rotateZ(z)
     inline Vec4 quatOf(Vec3 euler) noexcept {
         return quat(rotateY(euler.y), quat(rotateX(euler.x), rotateZ(euler.z)));
     }
 
-    // quatOf's inverse; the pitch stays within +-pi/2, and at either end the
-    // roll folds into the yaw
     inline Vec3 eulerOf(Vec4 q) noexcept {
         const auto m12 = 2.0f * (q.y * q.z - q.w * q.x);
         const auto pitch = std::asin(std::clamp(-m12, -1.0f, 1.0f));
@@ -171,8 +167,7 @@ namespace Crowy
         return Vec3{pitch, std::atan2(m02, m22), std::atan2(m10, m11)};
     }
 
-    // turns +Z to the unit `direction` with no roll: the fly camera's yaw and
-    // pitch, pitch positive looking down
+    // turns +Z to the unit `direction`, with no roll
     inline Vec4 lookRotation(Vec3 direction) noexcept {
         const auto yaw = std::atan2(direction.x, direction.z);
         const auto pitch = std::asin(std::clamp(-direction.y, -1.0f, 1.0f));
@@ -220,7 +215,6 @@ namespace Crowy
         };
     }
 
-    // inverse for Mat4 without Scale (= Rotation + Translation Only)
     inline constexpr Mat4 inverseRigid(const Mat4 mat) noexcept {
         const auto x = static_cast<Vec3>(mat[0]);
         const auto y = static_cast<Vec3>(mat[1]);
@@ -238,14 +232,12 @@ namespace Crowy
         };
     }
 
-    // inverse for Mat4 with scale, but no projection (last row is 0 0 0 1)
     inline constexpr Mat4 inverseAffine(const Mat4 mat) noexcept {
         const auto x = static_cast<Vec3>(mat[0]);
         const auto y = static_cast<Vec3>(mat[1]);
         const auto z = static_cast<Vec3>(mat[2]);
         const auto t = static_cast<Vec3>(mat[3]);
 
-        // rows of the inverted basis, adjugate over determinant
         const auto invDet = 1.0f / dot(x, cross(y, z));
         const auto r0 = cross(y, z) * invDet;
         const auto r1 = cross(z, x) * invDet;
@@ -268,7 +260,7 @@ namespace Crowy
         return Mat4{lhs * rhs[0], lhs * rhs[1], lhs * rhs[2], lhs * rhs[3]};
     }
 
-    // affine matrices only: both drop the w
+    // affine matrices only
     inline constexpr Vec3 transformPoint(const Mat4& m, Vec3 p) noexcept {
         return static_cast<Vec3>(m * toVec4(p, 1.0f));
     }
@@ -418,7 +410,6 @@ namespace Crowy
     }
 
     inline constexpr auto mvp(Mat4 model, Mat4 view, Mat4 proj) noexcept {
-        // column-vector convention
         return proj * view * model;
     }
 
@@ -442,7 +433,6 @@ namespace Crowy
         return std::round(value / step) * step;
     }
 
-    // into [0, 360); a hair under 360 lands on 0, never on 360
     inline f32 wrapDegrees(f32 degrees) noexcept {
         const auto wrapped = degrees - 360.0f * std::floor(degrees / 360.0f);
 

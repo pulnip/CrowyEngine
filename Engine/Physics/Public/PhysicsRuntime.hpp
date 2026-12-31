@@ -13,8 +13,7 @@ namespace Crowy
         usize tempAllocatorBytes = 10 * 1024 * 1024;
     };
 
-    // Jolt's process-wide state, its job system and its scratch memory: one
-    // per process, outliving every world
+    // one per process, outliving every world
     class PhysicsRuntime {
     public:
         class Impl;

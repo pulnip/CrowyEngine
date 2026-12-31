@@ -12,7 +12,6 @@ namespace
 {
     using Paths = std::vector<Str>;
 
-    // move-only, as a GPU asset is
     struct Blob {
         Str path;
         RAII<i32> owned;
@@ -36,8 +35,6 @@ namespace
         Paths loads;
         Paths releases;
         bool failNextLoad = false;
-        // held outside the store, dropped when the asset named by the key is
-        // released
         std::optional<std::pair<Str, BlobHandle>> heldUntilRelease;
         BlobStore store{
             [this](const AssetRef& ref) {

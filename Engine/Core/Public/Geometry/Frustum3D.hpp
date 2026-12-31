@@ -10,12 +10,9 @@
 namespace Crowy
 {
     struct Plane3D {
-        // not required to be unit length.
         Vec3 normal = unitY();
         f32 d = 0.0f;
 
-        // Distance >= 0 is inside,
-        // otherwise, outside
         auto Distance(const Vec3 point) const noexcept {
             return dot(normal, point) + d;
         }
@@ -27,14 +24,11 @@ namespace Crowy
 
     struct Frustum3D {
         // Left, Right, Bottom, Top, Near, Far
-        // (x, y, z order)
         std::array<Plane3D, 6> planes{};
     };
 
-    // Gribb-Hartmann: the six clip-space inequalities,
+    // Gribb-Hartmann
     inline constexpr auto makeFrustum3D(const Mat4& viewProj) noexcept {
-        // clip.i = row(i) * p, and a row of a column-major matrix is a stride
-        // walk across the four columns
         const auto row = [&viewProj](usize i) constexpr noexcept {
             return Vec4{
                 .x = viewProj[0][i],
@@ -47,12 +41,12 @@ namespace Crowy
 
         return Frustum3D{
             .planes = {
-                makePlane3D(w + x), // left:   clip.x >= -clip.w
-                makePlane3D(w - x), // right:  clip.x <=  clip.w
-                makePlane3D(w + y), // bottom: clip.y >= -clip.w
-                makePlane3D(w - y), // top:    clip.y <=  clip.w
-                makePlane3D(z),     // near:   clip.z >=  0
-                makePlane3D(w - z)  // far:    clip.z <=  clip.w
+                makePlane3D(w + x),
+                makePlane3D(w - x),
+                makePlane3D(w + y),
+                makePlane3D(w - y),
+                makePlane3D(z),
+                makePlane3D(w - z)
             }
         };
     }
@@ -62,10 +56,8 @@ namespace Crowy
         const AABB3D& box
     ) noexcept {
         for(auto& plane: frustum.planes) {
-            // because the normal may point down any of the eight diagonals
             const auto absNormal = abs(plane.normal);
 
-            // the box's extent along the plane normal
             const auto radius = dot(absNormal, box.halfScale);
 
             if(plane.Distance(box.center) < -radius)

@@ -11,8 +11,6 @@ namespace Crowy
 {
     namespace
     {
-        // a decomposed scale drifts in f32's last digits; relative to the
-        // largest component, so a large uniform scale passes too
         constexpr f32 SCALE_EPSILON = 1e-5f;
 
         bool isUniform(Vec3 scale) noexcept {
@@ -60,7 +58,6 @@ namespace Crowy
         }
     }
 
-    // behind the parent's whole subtree, so siblings stay in creation order
     TransformIndex TransformHierarchy::insertionPointOf(
         TransformSlot parentSlot
     ) const noexcept {
@@ -109,7 +106,6 @@ namespace Crowy
         TransformIndex root,
         TransformIndex candidate
     ) const noexcept {
-        // a subtree is one range, so this is a range test, not a walk
         return candidate.value >= root.value &&
                candidate.value < root.value + nodes[root.value].subtreeSize;
     }
@@ -208,7 +204,6 @@ namespace Crowy
     }
 
     void TransformHierarchy::cancelPendingCreate(TransformSlot slot) {
-        // the node never reached the array, so create and destroy cancel out
         std::erase_if(pendingCreates, [slot](const PendingCreate& create) {
             return create.slot == slot;
         });
@@ -220,7 +215,6 @@ namespace Crowy
         std::unordered_set<TransformSlot>& doomed,
         std::vector<TransformHandle>& outCancelled
     ) {
-        // a cancelled node may itself be the parent of another uncommitted one
         for(bool spreading = true; spreading;) {
             spreading = false;
 
@@ -242,8 +236,6 @@ namespace Crowy
     }
 
     void TransformHierarchy::DestroyNode(TransformHandle handle) {
-        // a subtree sweep can name the same node twice, and the second time is
-        // nothing to complain about
         if(!IsValid(handle)) {
             return;
         }
@@ -268,7 +260,6 @@ namespace Crowy
 
         auto index = indexOf(handle);
 
-        // a subtree is one range, so no descendant guard is needed
         std::unordered_set<TransformSlot> doomed;
         std::vector<TransformSlot> committed;
         if(index == PENDING_INDEX) {
@@ -287,8 +278,7 @@ namespace Crowy
             }
         }
 
-        // uncommitted nodes parented into the subtree go down with it, and they
-        // have to leave before the array nodes, which assert on a pending child
+        // uncommitted nodes first: the array nodes assert on a pending child
         std::vector<TransformHandle> cancelled;
         cancelPendingCreatesUnder(doomed, cancelled);
 
@@ -321,7 +311,6 @@ namespace Crowy
                               ? TransformNodeTable::SlotOf(newParent)
                               : TransformSlot::Invalid();
 
-        // still only a plan, so rewriting the plan is the whole job
         for(auto& create: pendingCreates) {
             if(create.slot == slot) {
                 create.parentSlot = parentSlot;
@@ -354,17 +343,14 @@ namespace Crowy
             slot.value
         );
 
-        // measured before anything moves: std::rotate lands the block where
-        // the old array's destination points, with no gap correction
+        // measured before anything moves
         auto destination = insertionPointOf(newParentSlot);
 
         auto oldParentSlot = node.parentSlot;
-        // the block root carries the only link that changes
         node.parentSlot = newParentSlot;
         markDirty(node);
 
-        // after the destination is measured: growing first would push it past
-        // the block by the block's own size
+        // after the destination is measured, which the new size would push
         shrinkAncestors(oldParentSlot, size);
         growAncestors(newParentSlot, size);
 
@@ -383,12 +369,10 @@ namespace Crowy
             return;
         }
 
-        // while every slot still points at its node
         for(auto slot: pendingDestroys) {
             shrinkAncestors(nodes[slots.IndexOf(slot).value].parentSlot);
         }
 
-        // erase_if keeps the relative order of the survivors, so preorder holds
         std::erase_if(nodes, [this](const TransformNode& node) {
             return pendingDestroys.contains(node.slot);
         });
@@ -415,8 +399,6 @@ namespace Crowy
     }
 
     void TransformHierarchy::commitCreates() {
-        // a create may name a later create of the batch as its parent, so the
-        // list drains over several passes
         while(!pendingCreates.empty()) {
             std::vector<PendingCreate> waiting;
 
@@ -445,7 +427,6 @@ namespace Crowy
     }
 
     void TransformHierarchy::CommitStructuralChanges() {
-        // nothing moves, so the parent indexes still hold
         if(!HasPendingChanges()) {
             return;
         }
@@ -478,8 +459,6 @@ namespace Crowy
 
         std::vector<usize> starts;
         for(auto slot: dirtySlots) {
-            // destroyed since it was marked, or its slot reissued to a node
-            // still waiting for its commit
             if(!slots.IsLiving(slot) || slots.IndexOf(slot) == PENDING_INDEX) {
                 continue;
             }
@@ -488,8 +467,6 @@ namespace Crowy
         dirtySlots.clear();
         std::ranges::sort(starts);
 
-        // a marked node's subtree is one range, and a marked node inside a
-        // range already recomputed needs nothing more
         usize covered = 0;
         for(auto start: starts) {
             if(start < covered) {
@@ -504,7 +481,6 @@ namespace Crowy
     }
 
     void TransformHierarchy::updateNode(usize index) {
-        // a parent sits in front, so its world is already this frame's
         auto& node = nodes[index];
         const auto local = modelMat(node.local);
         const auto inherited =
@@ -528,8 +504,6 @@ namespace Crowy
             inherited || !isUniform(node.local.scale)
         );
         node.flags &= ~TransformNode::DIRTY;
-        // a node's own uneven scale is exact in its world matrix; only what
-        // rides below one can shear
         if(inherited)
             warnOnNonUniformChain(node);
 
@@ -560,7 +534,6 @@ namespace Crowy
         auto end = index.value + nodes[index.value].subtreeSize;
 
         usize count = 0;
-        // jumping a whole subtree at a time leaves only the direct children
         for(usize i = index.value + 1; i < end; i += nodes[i].subtreeSize) {
             ++count;
         }

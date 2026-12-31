@@ -21,7 +21,6 @@ namespace Crowy
     using BodyHandles = std::vector<BodyHandle>;
     using BodyShape = std::variant<BoxShape, SphereShape, CompoundShape>;
 
-    // one Step; nothing in physics takes a frame's time
     inline constexpr f32 PhysicsTickSeconds = 1.0f / 60.0f;
 
     enum class BodyMotion : u8 {
@@ -38,22 +37,21 @@ namespace Crowy
         f32 radius = 0.5f;
     };
 
-    // the body origin, never the center of mass; rotation is a unit xyzw
+    // the body origin, not the center of mass
     struct BodyPose {
         Vec3 position = zeros();
         Vec4 rotation = unitQuat();
     };
 
-    // a box placed in its body's frame
+    // in its body's frame
     struct CompoundPart {
         Vec3 halfExtent{0.5f, 0.5f, 0.5f};
         BodyPose pose;
-        // empty: the body's
+        // the body's when empty
         std::optional<f32> friction;
     };
 
-    // boxes fused into one rigid body, such as a tray or a cup; its origin is
-    // its pivot, so the parts may sit off it
+    // the origin is the pivot; the parts may sit off it
     struct CompoundShape {
         std::vector<CompoundPart> parts;
     };
@@ -62,7 +60,7 @@ namespace Crowy
         BodyShape shape = BoxShape{};
         BodyPose pose;
         BodyMotion motion = BodyMotion::Dynamic;
-        // 0 takes the shape's mass at 1000 kg/m^3
+        // 0 takes 1000 kg/m^3
         f32 mass = 0.0f;
         f32 friction = 0.2f;
         f32 restitution = 0.0f;
@@ -70,8 +68,6 @@ namespace Crowy
         f32 angularDamping = 0.05f;
     };
 
-    // still water: every dynamic body in the box is buoyed by the density
-    // against its own and dragged
     struct WaterDesc {
         Vec3 center = zeros();
         Vec3 halfExtent{0.5f, 0.5f, 0.5f};
@@ -81,8 +77,8 @@ namespace Crowy
         f32 angularDrag = 0.01f;
     };
 
-    // a dynamic body hinged to the world, in world space at creation, where
-    // the angle reads 0; minAngle in [-pi, 0], maxAngle in [0, pi]
+    // in world space; the angle reads 0 at creation, minAngle is in [-pi, 0]
+    // and maxAngle in [0, pi]
     struct HingeDesc {
         BodyHandle body;
         Vec3 pivot = zeros();

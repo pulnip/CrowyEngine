@@ -6,7 +6,6 @@
 #include "Primitives.hpp"
 #include "Puzzle.hpp"
 
-// one file of literals per puzzle, so tuning one recompiles only it
 namespace Crowy
 {
     inline constexpr PuzzleBody staticBox(

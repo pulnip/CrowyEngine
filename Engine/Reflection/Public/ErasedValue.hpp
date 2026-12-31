@@ -11,8 +11,6 @@
 
 namespace Crowy
 {
-    // one default-constructed value of an erased type, in memory sized and
-    // aligned for it; the value and its type travel together
     class ErasedValue {
     private:
         struct Free {

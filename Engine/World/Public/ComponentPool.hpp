@@ -11,8 +11,7 @@
 
 namespace Crowy
 {
-    // one component type's rows, dense through its reflected lifetime
-    // operations; a removal moves the last row into the hole
+    // a removal moves the last row into the hole
     class ComponentPool {
     private:
         struct FreeAligned {
@@ -31,7 +30,6 @@ namespace Crowy
         Rows rows;
         usize capacity = 0;
         Owners owners;
-        // by actor slot
         RowOfActor rowOfActor;
 
     public:
@@ -40,12 +38,11 @@ namespace Crowy
 
         explicit ComponentPool(const TypeOps& ops);
 
-        // moves `value` in as the actor's row
+        // moves `value` in
         void* Insert(ActorId actor, void* value);
         void Erase(ActorId actor);
         void Clear();
 
-        // nullptr when the actor has no row here
         void* Find(ActorId actor) const noexcept;
 
         usize Count() const noexcept { return owners.size(); }

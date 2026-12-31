@@ -11,8 +11,6 @@ using namespace std::chrono_literals;
 
 namespace
 {
-    // well above the few microseconds between two calls, well below the
-    // sleeps these tests take
     constexpr f64 NoTime = 0.05;
 
     void runFrame(FrameClock& clock, u64 frame) {

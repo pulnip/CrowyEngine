@@ -2,9 +2,6 @@
 
 namespace Crowy
 {
-    // A cut bob flies off along its tangent. Past the bottom it climbs over
-    // the front wall into the basket; at the bottom it leaves level and hits
-    // the wall's face.
     Puzzle makeSwingCut() {
         using enum PieceRole;
 
@@ -37,15 +34,12 @@ namespace Crowy
                         {0.025f, 0.95f, 0.3f},
                         {1.425f, 0.95f, 0.0f}
                     ),
-                    // a bob that hits the front wall rolls back this far
                     staticBox(
                         "curb",
                         Wall,
                         {0.05f, 0.1f, 0.3f},
                         {-1.45f, 0.1f, 0.0f}
                     ),
-                    // the frame holding the pivot stands clear of the bob's
-                    // plane
                     staticBox(
                         "postNear",
                         Wall,
@@ -64,8 +58,6 @@ namespace Crowy
                         {0.04f, 0.04f, 0.44f},
                         {-0.25f, 3.24f, 0.0f}
                     ),
-                    // 50 degrees left of the pivot on a 1.4 m rod; no linear
-                    // damping keeps the swing's timing analytic
                     PuzzleBody{
                         .name = "bob",
                         .role = Payload,
@@ -97,7 +89,6 @@ namespace Crowy
                         .tethered = true,
                     },
                 },
-            // on the pad's top, as deep as a resting bob's radius
             .zones =
                 {
                     PuzzleZone{
@@ -110,7 +101,6 @@ namespace Crowy
                 PuzzleScript{
                     .releases = {HingeRelease{.tick = 50, .hinge = 0}},
                 },
-            // the bottom of the swing
             .control =
                 PuzzleScript{
                     .releases = {HingeRelease{.tick = 37, .hinge = 0}},

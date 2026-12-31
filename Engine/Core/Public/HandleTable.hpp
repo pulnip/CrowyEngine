@@ -17,9 +17,7 @@ namespace Crowy
 
         struct SlotTag;
         struct IndexTag;
-        // stable, survives element moves
         using Slot = StrongIndex<SlotTag>;
-        // position in the caller's container, moves with the element
         using Index = StrongIndex<IndexTag>;
 
     private:
@@ -49,7 +47,6 @@ namespace Crowy
         Handle Acquire(Index index) {
             CROWY_ASSERT(index.IsValid());
 
-            // the slot only starts living once it carries an index
             auto slot = acquireSlot();
             entries[slot.value].index = index;
 
@@ -64,8 +61,6 @@ namespace Crowy
             freeSlots.push_back(slot);
         }
 
-        // Answers for dead slots too, so it cannot lean on the guarded
-        // accessors
         bool IsValid(Handle handle) const noexcept {
             auto slot = SlotOf(handle);
             if(slot.value >= entries.size())

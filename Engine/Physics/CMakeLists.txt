@@ -14,9 +14,7 @@ if(CROWY_ENABLE_TEST)
         DEPENDS Crowy::Physics
         LABELS "unit"
     )
-    # test inputs feed the simulation too, and arm64 contracts by default
     crowy_fp_contract_off(CrowyPhysicsTest)
 
-    # puzzles over the public API, run by tests and by the playground
     add_subdirectory(Sample/Puzzle)
 endif()

@@ -2,8 +2,6 @@
 
 namespace Crowy
 {
-    // Held deep, the buoy stores the water's lift; let go sideways, it shoots
-    // up through the hoop. Pushed only a little, it bobs back and stops short.
     Puzzle makeBuoyPop() {
         using enum PieceRole;
 
@@ -50,7 +48,6 @@ namespace Crowy
                         {0.8f, 0.65f, 0.05f},
                         {0.0f, 0.65f, 0.55f}
                     ),
-                    // floating: a 0.01 m^3 cap under water carries its 10 kg
                     PuzzleBody{
                         .name = "buoy",
                         .role = Payload,
@@ -65,7 +62,6 @@ namespace Crowy
                                 .friction = 0.5f,
                             },
                     },
-                    // a centimeter above the buoy
                     PuzzleBody{
                         .name = "plunger",
                         .role = Mover,
@@ -77,7 +73,6 @@ namespace Crowy
                                 .friction = 0.0f,
                             },
                     },
-                    // a 0.6 m square opening over the buoy
                     staticBox(
                         "hoopLeft",
                         Goal,
@@ -111,7 +106,6 @@ namespace Crowy
                         .halfExtent = {0.25f, 0.05f, 0.25f},
                     },
                 },
-            // the surface at 1.2; a low drag lets depth count
             .waters =
                 {
                     WaterDesc{
@@ -122,7 +116,6 @@ namespace Crowy
                         .angularDrag = 0.01f,
                     },
                 },
-            // 0.6 m deep, held, then away faster than the buoy can follow
             .solution =
                 PuzzleScript{
                     .tracks =
@@ -154,7 +147,6 @@ namespace Crowy
                             },
                         },
                 },
-            // 0.15 m deep: the buoy's top never goes under
             .control =
                 PuzzleScript{
                     .tracks =

@@ -5,11 +5,10 @@
 
 namespace Crowy
 {
-    // every face owns its four vertices, so normals stay hard across edges
     MeshData MakeBox(f32 halfSize = 1.0f);
 
-    // halfExtent.x along tangent (increasing u), .y along cross(normal,
-    // tangent); orthonormal axes give the corners and winding of a MakeBox face
+    // halfExtent.x is along tangent (increasing u), .y along cross(normal,
+    // tangent)
     MeshData MakePlane(
         Vec3 normal,
         Vec3 tangent,
@@ -28,7 +27,7 @@ namespace Crowy
     );
     MeshData MakePlane(f32 halfSize = 1.0f, f32 uvScale = 1.0f);
 
-    // v = 0 at the north pole (+Y), u wraps around +Y; the seam is duplicated
-    // (slices + 1 columns) so u never jumps inside a triangle
+    // v = 0 at the north pole (+Y), u wraps around +Y; the seam's vertices are
+    // duplicated
     MeshData MakeSphere(f32 radius = 1.0f, u32 slices = 32, u32 stacks = 16);
 }

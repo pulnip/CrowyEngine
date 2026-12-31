@@ -12,7 +12,7 @@ namespace Crowy
 
     inline Mat4 projectionOf(const CameraLens& lens, f32 aspect) noexcept;
 
-    // a clip-space point with w > 0 in window points from the top-left
+    // points from the top-left
     inline constexpr Vec2 clipToWindow(Vec4 clip, Vec2 viewport) noexcept {
         return Vec2{
             (clip.x / clip.w + 1.0f) * 0.5f * viewport.x,
@@ -57,8 +57,7 @@ namespace Crowy
         return nearest;
     }
 
-    // the part of a clip-space segment in front of the near plane (z >= 0);
-    // false when none is
+    // false when no part is in front of the near plane
     inline constexpr bool clipSegmentToNear(Vec4& a, Vec4& b) noexcept {
         if(a.z < 0.0f && b.z < 0.0f)
             return false;
@@ -71,12 +70,11 @@ namespace Crowy
     }
 
     struct CameraLens {
-        // vertical, radians
+        // radians
         f32 fovY = 1.0f;
         f32 nearZ = 0.3f;
         f32 farZ = 1000.0f;
         bool orthographic = false;
-        // half the vertical extent in meters, for an orthographic lens
         f32 orthoHalfHeight = 10.0f;
 
         bool operator==(const CameraLens&) const = default;

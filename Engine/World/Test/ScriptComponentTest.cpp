@@ -18,7 +18,6 @@ namespace
         i32 value = 0;
     };
 
-    // one exact fixed tick, as a counted frame is given
     const f64 OneTick = static_cast<f64>(TickNanoseconds) * 1e-9;
 
     std::vector<i32> extractedCounts;
@@ -50,8 +49,6 @@ namespace Crowy
     // clang-format on
 }
 
-// nothing here names a symbol of ScriptComponent.cpp, so only linking the
-// module whole keeps its component and its system
 TEST(ScriptComponent, RegistersWithoutAReference) {
     const auto* desc = ClassRegistry::FindType("ScriptComponent");
     ASSERT_TRUE(desc != nullptr);
@@ -63,7 +60,6 @@ TEST(ScriptComponent, RegistersWithoutAReference) {
     }));
 }
 
-// a function is no data a scene file could hold
 TEST(ScriptComponent, IsLeftOutOfAScene) {
     const auto* info =
         ComponentRegistry::Get().Find(*getDesc<ScriptComponent>());
@@ -71,7 +67,6 @@ TEST(ScriptComponent, IsLeftOutOfAScene) {
     EXPECT_TRUE(info->transient);
 }
 
-// it lands at Sync, after the frame's Update, so it first runs a frame later
 TEST(ScriptComponent, RunsOnceAFrameAfterTheFramesTicks) {
     std::vector<u64> ticks;
     World world;
@@ -103,7 +98,6 @@ TEST(ScriptComponent, ScriptsRunInTheOrderTheyLanded) {
     EXPECT_EQ(order, (std::vector<i32>{0, 1, 2}));
 }
 
-// the removal at Sync moves the last script into the destroyed one's row
 TEST(ScriptComponent, ARemovalMovesTheLastScriptIntoItsRow) {
     std::vector<i32> order;
     std::vector<ActorId> actors;
@@ -152,7 +146,6 @@ TEST(ScriptComponent, ADestroyedActorsScriptNeverRunsAgain) {
     world.Frame(0.0);
     ASSERT_EQ(ticks.size(), 1u);
 
-    // its row stays until this frame's Sync, but the actor is already gone
     world.Destroy(actor);
     world.Frame(0.0);
     world.Frame(0.0);

@@ -41,41 +41,32 @@ namespace Crowy
 
         void Resize(u32 width, u32 height) { resize(width, height); }
 
-        // why the loop may not end now, empty to let it; asked of a window
-        // close and of the quit verb, not of a counted run's end
+        // empty to let the loop end; asked of a window close and the quit verb,
+        // not of a counted run's end
         Str QuitRefusal() { return quitRefusal(); }
 
-        // a window close that QuitRefusal turned down, for a loop that asks
-        // the person what to do
+        // a window close that QuitRefusal turned down
         void WindowCloseRefused() { windowCloseRefused(); }
 
     private:
         virtual void init(RHIDevice&, RHISwapchain& swapchain) {}
 
-        // the CPU-side frame boundary, before the frame reads any input:
-        // frame N - 1 has ended here and frame N has not begun. A held loop
-        // comes here too, between frames.
+        // before the frame reads any input; a held loop calls it too
         virtual void newFrame() {}
 
         virtual void processInput(const InputProvider&) {}
 
-        // the frame's time and the loop's total, with no hold in either
         virtual void update(f64 deltaTime, f64 elapsedTime) {}
 
-        // asked after update: true hides the cursor and keeps it in the
-        // window, and the mouse reports motion that no window edge stops
         virtual bool wantsRelativeMouse() { return false; }
 
-        // inside the command list the loop opened and will close; the sample
-        // owns its pass structure, so it owns the back buffer's barriers too
-        // (AcquireBackBuffer / ReleaseBackBuffer)
+        // inside the command list the loop opens and closes; the app puts the
+        // back buffer's barriers in itself
         virtual void record(
             RHICommandList&,
             const RHIColorAttachment& backBuffer
         ) = 0;
 
-        // the frame is submitted; what it measured, pushed so the app never
-        // has to reach into OS for it
         virtual void endFrame(const FrameReport&) {}
 
         virtual void finalize() {}

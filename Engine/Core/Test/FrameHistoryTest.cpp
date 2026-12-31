@@ -52,6 +52,5 @@ TEST(FrameHistory, NewestAndOldestFollowTheWindow) {
 
 TEST(FrameHistory, FrameZeroNeverMatches) {
     EXPECT_EQ(History{}.Find(0), nullptr);
-    // slot 0 holds frame 4 here
     EXPECT_EQ(pushed(4).Find(0), nullptr);
 }

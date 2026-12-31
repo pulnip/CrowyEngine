@@ -180,7 +180,6 @@ namespace Crowy
             );
         }
 
-        // what the swapchain would refuse, refused before the window opens
         const auto& captures = config.captures;
         if(captures.size() > MaxFrameDumps) {
             throw std::runtime_error(
@@ -222,7 +221,6 @@ namespace Crowy
             }
         }
 
-        // fail now rather than run until the bench script's timeout
         if(config.benchmark.enabled && !CROWY_FRAME_STATS) {
             throw std::runtime_error(
                 "benchmark.enabled needs a Debug or CROWY_BENCHMARK build"

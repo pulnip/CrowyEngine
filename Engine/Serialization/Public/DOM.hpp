@@ -176,14 +176,12 @@ namespace Crowy
                 return node != nullptr ? node->get<T>() : std::nullopt;
             }
 
-            // the write half of get<T>: builds the Value get<T> reads back
             template<typename T>
             static Value from(const T& v) {
                 if constexpr(
                     std::integral<T> || std::floating_point<T> ||
                     std::same_as<T, Str>
                 ) {
-                    // an f32 stays one, so it writes as its own shortest text
                     return Value(v);
                 }
                 else {

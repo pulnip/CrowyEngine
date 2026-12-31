@@ -13,8 +13,6 @@ namespace
         .halfScale = {1.0f, 1.0f, 1.0f}
     };
 
-    // a square in z = 0 facing -Z (toward a viewer at -Z), wound as MakePlane
-    // winds a quad facing -Z with u along +X
     constexpr Vec3 A{-1.0f, 1.0f, 0.0f};
     constexpr Vec3 B{1.0f, 1.0f, 0.0f};
     constexpr Vec3 C{1.0f, -1.0f, 0.0f};
@@ -41,7 +39,6 @@ TEST(Ray, MissesABoxBehindOrBeside) {
     EXPECT_FALSE(
         intersectRayAABB3D(Ray3D{.origin = {2.5f, 0.0f, 0.0f}}, UnitBox)
     );
-    // parallel to a face and outside its slab
     EXPECT_FALSE(intersectRayAABB3D(
         Ray3D{.origin = {0.0f, 3.0f, 0.0f}, .direction = {0.0f, 0.0f, 1.0f}},
         UnitBox
@@ -78,7 +75,6 @@ TEST(Ray, TriangleHitFromTheFrontOnly) {
 }
 
 TEST(Ray, TriangleMissedJustOutside) {
-    // the triangle A B C covers the half above the diagonal from A to C
     EXPECT_FALSE(
         intersectRayTriangle(Ray3D{.origin = {-0.5f, -0.6f, -2.0f}}, A, B, C)
     );
@@ -87,7 +83,6 @@ TEST(Ray, TriangleMissedJustOutside) {
     );
 }
 
-// a ray from a zero-size viewport or a zero-scale row hits nothing
 TEST(Ray, ANaNRayHitsNothing) {
     constexpr auto NaN = std::numeric_limits<f32>::quiet_NaN();
     const Ray3D direction{
@@ -105,7 +100,6 @@ TEST(Ray, ANaNRayHitsNothing) {
     EXPECT_FALSE(intersectRayTriangle(origin, A, B, C));
 }
 
-// either facing of the plane meets the ray, so a drag plane needs no sign
 TEST(Ray, MeetsAPlaneAhead) {
     const Ray3D down{
         .origin = {0.0f, 10.0f, 0.0f},

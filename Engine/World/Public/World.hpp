@@ -21,12 +21,10 @@
 
 namespace Crowy
 {
-    // The actors, their components and the systems over them. Structure lands
-    // at the frame's Sync; a handle turns valid or invalid as the call returns.
+    // Structure lands at the frame's Sync, but a handle turns valid or invalid
+    // at once.
     class World {
     private:
-        // one component type: its rows, what Sync still owes them, and what
-        // changed since the last Extract
         struct ComponentStore {
             const ComponentInfo& info;
 
@@ -34,7 +32,6 @@ namespace Crowy
             ComponentPool pendingAdds;
 
             std::vector<ActorId> pendingRemoves;
-            // each actor once, in the order its row first changed
             std::vector<ActorId> changed;
             // by actor slot: the epoch it last joined `changed` in
             std::vector<u64> changedIn;
@@ -50,30 +47,26 @@ namespace Crowy
 
         TransformHierarchy hierarchy;
         std::vector<ActorId> dyingActors;
-        // by the actor's slot; empty is no name
+        // by actor slot
         std::vector<Str> names;
-        // by the actor's slot
+        // by actor slot
         std::vector<i64> fileIds;
         i64 nextFileId = 1;
 
-        // in the order each type was first added, which Sync follows
+        // in the order each type was first added
         Stores stores;
         StoreOfType storeOfType;
 
         Services services;
 
-        // a hook may not change structure while Sync applies it
         bool applyingStructure = false;
-        // a row written while Extract runs would never be extracted
         bool extracting = false;
 
-        // the changes since the last Extract; starts above changedIn's zero
         u64 epoch = 1;
         // moves with anything a saved scene could differ by
         u64 revision = 0;
         PhaseSchedule schedule;
 
-        // the game's fixed clock, fed the game's time
         FixedTickClock fixedClock;
         u64 ticks = 0;
         u32 frameTicks = 0;
@@ -90,23 +83,21 @@ namespace Crowy
             const Transform& local = Transform::Identity(),
             ActorId parent = ActorId::InvalidHandle()
         );
-        // the actor and every actor below it
+        // and every actor below it
         void Destroy(ActorId actor);
-        // an invalid parent makes the actor a root
+        // an invalid parent makes it a root
         void SetParent(ActorId actor, ActorId parent);
         // invalid for a root
         ActorId Parent(ActorId actor) const noexcept;
         bool IsValid(ActorId actor) const noexcept;
 
-        // what the actor is shown as, empty until set; two actors may share
-        // one, so a reference names the actor itself
+        // empty until set, and not unique
         const Str& Name(ActorId actor) const noexcept;
         void SetName(ActorId actor, Str name);
 
-        // the id a scene file knows the actor by, given at its spawn; a load
-        // keeps the file's, so an edit renumbers no other actor
+        // the id a scene file knows the actor by
         i64 FileId(ActorId actor) const noexcept;
-        // unique by the caller, as a load keeps it; later spawns go above it
+        // the caller keeps it unique
         void SetFileId(ActorId actor, i64 id);
 
         // the name, or "actor-<FileId>" while it has none
@@ -117,14 +108,13 @@ namespace Crowy
         // as of the last Sync
         const Mat4& WorldMatrix(ActorId actor) const noexcept;
         Vec3 WorldPosition(ActorId actor) const noexcept;
-        // the rotation of the TRS chain, which an uneven scale above the
-        // actor leaves out of WorldMatrix's
+        // without the shear of an uneven scale above
         Vec4 WorldRotation(ActorId actor) const noexcept;
 
-        // the actor's component of this type, found again at every access:
-        // nullptr until the component's Sync, and once it or the actor is gone
+        // reads nullptr before the component's Sync, and once it or the actor
+        // is gone
         PropertyTarget Target(ActorId actor, const TypeDesc& desc);
-        // the actor's local transform; a write moves it at the next Sync
+        // a write moves the actor at the next Sync
         PropertyTarget TransformTarget(ActorId actor);
 
         template<typename T>
@@ -132,7 +122,7 @@ namespace Crowy
             return Target(actor, *getDesc<T>());
         }
 
-        // moves the row out of `component`; its type is the value's own
+        // moves the row out of `component`
         void Add(ActorId actor, ErasedValue& component);
 
         template<typename T>
@@ -157,7 +147,7 @@ namespace Crowy
             return static_cast<T*>(writeRow(*getDesc<T>(), actor));
         }
 
-        // f(ActorId, const T&) for every row, in the order the rows landed
+        // f(ActorId, const T&)
         template<typename T, typename F>
         void Each(F&& f) {
             const auto store = findStore(*getDesc<T>());
@@ -173,8 +163,8 @@ namespace Crowy
             }
         }
 
-        // f(ActorId, const T&) for every row written, landed or moved since
-        // the last Extract, each once; empty after Extract
+        // f(ActorId, const T&) for each row changed since the last Extract,
+        // once
         template<typename T, typename F>
         void EachChanged(F&& f) {
             const auto store = findStore(*getDesc<T>());
@@ -182,17 +172,14 @@ namespace Crowy
                 return;
 
             for(const auto actor: store->changed) {
-                // removed, or its actor destroyed, after it changed
                 if(auto row = static_cast<const T*>(store->rows.Find(actor)))
                     f(actor, *row);
             }
         }
 
-        // f(ActorId actor, ActorId parent) for every actor, a parent before
-        // its children; a root's parent is invalid
+        // f(ActorId actor, ActorId parent), a parent before its children
         template<typename F>
         void EachActor(F&& f) const {
-            // an unplaced spawn would be missed and a pending destroy walked
             CROWY_ASSERT(
                 !hasPendingStructure(),
                 "walking the actors before Sync applied a change"
@@ -204,8 +191,7 @@ namespace Crowy
             }
         }
 
-        // f(const ComponentInfo&, const void* row) in the order this World
-        // first met each type, which a file written in it would not read back
+        // f(const ComponentInfo&, const void* row)
         template<typename F>
         void EachComponent(ActorId actor, F&& f) const {
             CROWY_ASSERT(
@@ -219,7 +205,6 @@ namespace Crowy
             }
         }
 
-        // what a system or a hook reaches outside the World, by type
         template<typename T>
         void Provide(T& service) {
             const auto idx = std::type_index(typeid(T));
@@ -243,19 +228,15 @@ namespace Crowy
             return it == services.end() ? nullptr : static_cast<T*>(it->second);
         }
 
-        // runs every Phase in order, the FixedUpdate ones once per fixed tick
-        // the game clock owes; the game runs as fast as the wall clock
+        // the FixedUpdate phases run once per fixed tick the game clock owes
         void Frame(f64 realSeconds) { Frame(realSeconds, realSeconds); }
-        // the game clock advances by gameSeconds, which the caller scaled
+        // gameSeconds is already scaled
         void Frame(f64 realSeconds, f64 gameSeconds);
 
-        // for a reader outside the phases, such as a GPU simulation recorded
-        // after the frame: the fixed ticks so far, and the last Frame's
         u64 Ticks() const noexcept { return ticks; }
         u32 FrameTicks() const noexcept { return frameTicks; }
 
-        // moves whenever the World is written to; a hint that a save may
-        // differ, not a promise that it does
+        // a hint that a save may differ, not a promise that it does
         u64 Revision() const noexcept { return revision; }
 
     private:
@@ -267,7 +248,6 @@ namespace Crowy
         ComponentStore& storeFor(const TypeDesc& desc);
         ComponentStore* findStore(const TypeDesc& desc) const noexcept;
         const void* findRow(const TypeDesc& desc, ActorId actor) const noexcept;
-        // nullptr when no actor has had the component yet
         void* writeRow(const TypeDesc& desc, ActorId actor) noexcept;
         void markChanged(ComponentStore& store, ActorId actor);
         bool hasPendingStructure() const noexcept;

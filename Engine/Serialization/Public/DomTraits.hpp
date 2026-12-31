@@ -9,8 +9,7 @@ namespace Crowy
     template<typename T>
     struct DomTraits;
 
-    // why root is not a `type` document of `version`, none when it is; its
-    // metadata may hold version, type and name only
+    // why root is not a `type` document of `version`; empty when it is
     [[nodiscard]] std::vector<Str> checkDocMetadata(
         const DOM::Value& root,
         StrView type,

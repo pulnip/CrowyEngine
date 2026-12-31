@@ -22,8 +22,6 @@ namespace
         std::mt19937 rng;
         PairedHierarchy paired;
         std::vector<Str> log;
-        // A pending reparent pins both ends: destroying either before the
-        // commit is not allowed
         std::unordered_set<usize> pinned;
 
     public:
@@ -75,7 +73,6 @@ namespace
 
             auto weight = roll(100);
             if(living.size() > NODE_BUDGET) {
-                // over budget, so lean on destroy until it comes back down
                 weight = weight < 60 ? 100 : weight;
             }
 
@@ -101,8 +98,6 @@ namespace
 
         void create(const std::vector<usize>& living) {
             auto parent = PairedHierarchy::NO_PARENT;
-            // a quarter of them start as roots, so the forest keeps several
-            // trees
             if(!living.empty() && roll(4) != 0) {
                 parent = living[roll(living.size())];
             }
@@ -127,16 +122,12 @@ namespace
             auto parent = PairedHierarchy::NO_PARENT;
             if(roll(4) != 0) {
                 auto candidate = living[roll(living.size())];
-                // a node cannot move under its own descendant, or under itself
                 if(paired.IsInSubtreeOf(index, candidate)) {
                     return;
                 }
                 parent = candidate;
             }
 
-            // the old parent loses a child in the reference right away, while
-            // the real one keeps it until the commit, so it cannot be destroyed
-            // either
             auto oldParent = paired.ParentOf(index);
 
             paired.SetParent(index, parent);
@@ -158,7 +149,6 @@ namespace
         }
 
         void destroy(const std::vector<usize>& living) {
-            // a leaf that no pending command is holding on to
             for(usize attempt = 0; attempt < 8; ++attempt) {
                 auto index = living[roll(living.size())];
                 if(!paired.IsLeaf(index) || pinned.contains(index)) {

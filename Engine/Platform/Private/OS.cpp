@@ -30,21 +30,17 @@
 
 namespace Crowy
 {
-    // well under ImGui's KeyRepeatDelay (0.275s),
-    // so no single hitch can reach it
+    // well under ImGui's KeyRepeatDelay (0.275 s), or a hitch repeats a click
     inline constexpr f32 UI_MAX_DELTA_TIME = 0.1f;
-    // a --port-input run counts the UI's time as it counts its frames
     inline constexpr f32 UI_PORT_DELTA_TIME = 1.0f / 60.0f;
 
-    // the port is not an SDL event, so this is how late a held loop answers it
+    // how late a held loop answers the port, which is no SDL event
     inline constexpr i32 HELD_WAIT_MS = 4;
 
     OS* OS::singleton = nullptr;
 
     namespace
     {
-        // what a --port-input run keeps from ImGui and the provider: the
-        // devices, and the focus and hover that would let ImGui read them
         bool isDeviceEvent(Uint32 type) noexcept {
             switch(type) {
             case SDL_EVENT_KEY_DOWN:
@@ -67,7 +63,6 @@ namespace Crowy
 
         WindowConfig windowOf(const RuntimeConfig& config) {
             auto window = config.window;
-            // nothing the owner does on it takes their keyboard or mouse
             if(config.portInput)
                 window.focusable = false;
 
@@ -144,7 +139,6 @@ namespace Crowy
         }
 
     private:
-        // returns when the loop ends by itself; a throw leaves it mid-frame
         void RunLoop(MainLoop&);
         bool ProcessEvents(MainLoop&);
         bool PumpHeld(MainLoop&);
@@ -152,7 +146,6 @@ namespace Crowy
         void HandleWindowEvent(MainLoop&, const SDL_WindowEvent&);
         void ForwardInput(const SDL_Event&);
         void DeliverPushedInput();
-        // a relative look leaves the UI's mouse where the look began
         bool IsLookMotion(const SDL_Event&) const noexcept;
         void ApplyRelativeMouse(bool wanted);
 
@@ -211,7 +204,6 @@ namespace Crowy
         imguiEnabled = ImGui::GetCurrentContext() != nullptr;
         if(imguiEnabled) {
             ImGui_ImplSDL3_InitForOther(window.Handle());
-            // a scripted run neither reads nor writes the owner's layout
             if(portInput)
                 ImGui::GetIO().IniFilename = nullptr;
         }
@@ -220,8 +212,6 @@ namespace Crowy
             RunLoop(mainLoop);
         }
         catch(...) {
-            // the app is torn down right behind this, and it frees what the
-            // GPU may still read and the context the backend is attached to
             framePacer.WaitForIdle();
             if(imguiEnabled)
                 ImGui_ImplSDL3_Shutdown();
@@ -242,11 +232,8 @@ namespace Crowy
     }
 
     void OS::Impl::RunLoop(MainLoop& mainLoop) {
-        // set by a held iteration, which drops input on the way
         bool held = false;
 
-        // the scopes below are blocks because the loop leaves from the
-        // middle of two of them, and a section still has to close
         while(true) {
             mainLoop.NewFrame();
 
@@ -256,9 +243,6 @@ namespace Crowy
                 held = true;
                 continue;
             }
-            // what the hold dropped included releases, so nothing may stay
-            // down; a --port-input run's hold drops nothing, and its held
-            // keys and buttons are the port's
             if(std::exchange(held, false) && imguiEnabled && !portInput) {
                 auto& io = ImGui::GetIO();
                 io.ClearInputKeys();
@@ -297,8 +281,6 @@ namespace Crowy
 
                 if(imguiEnabled) {
                     ImGui_ImplSDL3_NewFrame();
-                    // ImGui adds this to hold times, so a hitch past its
-                    // KeyRepeatDelay auto-repeats and one click steps twice
                     auto& io = ImGui::GetIO();
                     io.DeltaTime =
                         portInput ? UI_PORT_DELTA_TIME
@@ -329,7 +311,6 @@ namespace Crowy
         InputGate gate;
         if(imguiEnabled) {
             const auto& io = ImGui::GetIO();
-            // a relative look has the mouse, whatever the UI was hovering
             gate.mouse =
                 io.WantCaptureMouse && !inputProvider.IsRelativeMouse();
             gate.keyboard = io.WantCaptureKeyboard;
@@ -338,7 +319,6 @@ namespace Crowy
 
         SDL_Event event;
         while(SDL_PollEvent(&event)) {
-            // a --port-input run hears only the port
             const bool unheard = portInput && isDeviceEvent(event.type);
             if(imguiEnabled && !unheard && !IsLookMotion(event))
                 ImGui_ImplSDL3_ProcessEvent(&event);
@@ -377,10 +357,7 @@ namespace Crowy
     }
 
     bool OS::Impl::PumpHeld(MainLoop& mainLoop) {
-        // no frame's pool is open between frames, and a resize allocates
         const auto scope = device.CreateFrameScope();
-        // a held loop gives the cursor back; a --port-input run holds none,
-        // and its look goes on across the steps that hold it between frames
         if(!portInput)
             ApplyRelativeMouse(false);
 
@@ -393,8 +370,6 @@ namespace Crowy
                 return false;
             }
 
-            // so a key let go during the hold is not held after it; the next
-            // frame's NewFrame drops the edges and the motion
             if(!(portInput && isDeviceEvent(event.type)))
                 ForwardInput(event);
 
@@ -447,8 +422,7 @@ namespace Crowy
     void OS::Impl::ApplyRelativeMouse(bool wanted) {
         auto sdlWindow = window.Handle();
 
-        // SDL turns it back on for a window that regains focus, so only a
-        // focused window holds it; a --port-input run's needs no window
+        // SDL turns it back on when a window regains focus
         const bool focused = portInput || SDL_GetKeyboardFocus() == sdlWindow;
         inputProvider.SetRelativeMouse(sdlWindow, wanted && focused);
     }
@@ -456,7 +430,6 @@ namespace Crowy
     void OS::Impl::DeliverPushedInput() {
         const auto windowID = SDL_GetWindowID(window.Handle());
 
-        // one at a time: each starts from where the one before left the mouse
         for(const auto& input: pushedInput) {
             const auto event = inputProvider.Synthesize(input, windowID);
             if(imguiEnabled && !IsLookMotion(event))

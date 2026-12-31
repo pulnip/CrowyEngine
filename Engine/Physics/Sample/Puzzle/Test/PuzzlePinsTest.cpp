@@ -14,7 +14,6 @@ using namespace Crowy;
 
 namespace
 {
-    // the table's whole body, ready to paste over PuzzlePins.cpp's
     Str formatTable(const std::vector<PuzzlePin>& pins) {
         auto text = std::format(
             "    constexpr std::array<PuzzlePin, {}> PinTable{{{{\n",
@@ -73,7 +72,6 @@ TEST(PuzzlePins, MatchTheTable) {
             matched += session.GetStatus().checkpointsMatched;
         }
     }
-    // six hashes and solvedAt per run
     EXPECT_EQ(actual.size(), AllPuzzleKinds.size() * AllPuzzleModes.size());
     EXPECT_EQ(matched, actual.size() * (PinTicks.size() + 1));
     if(HasFailure())

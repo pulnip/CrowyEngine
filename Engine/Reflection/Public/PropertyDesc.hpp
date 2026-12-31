@@ -25,8 +25,6 @@ namespace Crowy
             using Member_ = Member;
         };
 
-        // Resolves a chain of member pointers(&A::b, &B::c, &C::d)
-        // into its root class(A) and leaf type(D).
         template<typename... Ptrs>
         struct MemberChain;
 
@@ -53,17 +51,13 @@ namespace Crowy
         concept MemberPointers = sizeof...(Ptrs) > 0 &&
                                  (std::is_member_object_pointer_v<Ptrs> && ...);
 
-        // the chain must start at Class, or at one of its bases
         template<typename Class, typename... Ptrs>
         concept MemberChainOf =
             MemberPointers<Ptrs...> &&
             std::is_base_of_v<typename MemberChain<Ptrs...>::Root, Class>;
     }
 
-    // Walks an arbitrarily deep member pointer chain:
-    //   MemberAccessor{&A::b}              -> A::b
-    //   MemberAccessor{&A::b, &B::c}       -> A::b.c
-    //   MemberAccessor{&A::b, &B::c, ...}  -> A::b.c...
+    // MemberAccessor{&A::b, &B::c} reaches A::b.c
     template<typename... Ptrs>
         requires detail::MemberPointers<Ptrs...>
     struct MemberAccessor: public PropertyAccessor {
@@ -84,7 +78,6 @@ namespace Crowy
         }
 
     private:
-        // a const owner yields a const member, all the way down
         template<usize I, typename Owner>
         auto* Resolve(Owner* owner) const {
             if constexpr(I == sizeof...(Ptrs)) {
@@ -97,8 +90,7 @@ namespace Crowy
     };
 
     struct PropertyMeta {
-        // slider travel range, not a hard clamp
-        // - a widget walks it, nothing enforces it on write
+        // a slider's range; a write is not clamped to it
         std::optional<std::pair<f32, f32>> uiRange = std::nullopt;
         CStr tooltip = nullptr;
     };

@@ -9,7 +9,6 @@ using namespace Crowy;
 
 namespace
 {
-    // A view of our own, so every invariant can be broken by hand
     struct Snapshot {
         std::vector<TransformNode> nodes;
         TransformNodeTable slots;
@@ -18,8 +17,6 @@ namespace
             return HierarchyView{.nodes = nodes, .slots = &slots};
         }
 
-        // mirrors what a commit does, so a mutation can leave the rest
-        // consistent
         void RefreshParentIndexes() noexcept {
             for(auto& node: nodes) {
                 node.parentIndex = node.IsRoot()
@@ -46,7 +43,6 @@ namespace
     }
 }
 
-// root -> {branch -> {leaf}, tail}, so preorder is root, branch, leaf, tail
 class HierarchyViewTest: public ::testing::Test {
 protected:
     TransformHierarchy hierarchy;
@@ -98,7 +94,6 @@ TEST_F(HierarchyViewTest, ZeroSubtreeSizeFails) {
     EXPECT_NE(error.find("[2]"), Str::npos) << error;
 }
 
-// I3
 TEST_F(HierarchyViewTest, SlotPointingAtAnotherNodeFails) {
     auto snapshot = snapshotOf(hierarchy);
     snapshot.nodes[1].slot = snapshot.nodes[2].slot;
@@ -110,7 +105,6 @@ TEST_F(HierarchyViewTest, SlotPointingAtAnotherNodeFails) {
 
 TEST_F(HierarchyViewTest, ParentIndexDisagreeingWithParentSlotFails) {
     auto snapshot = snapshotOf(hierarchy);
-    // leaf's parent is branch at 1, not root at 0
     snapshot.nodes[2].parentIndex = TransformIndex{0};
 
     EXPECT_FALSE(CheckInvariants(snapshot.View(), &error));
@@ -118,21 +112,16 @@ TEST_F(HierarchyViewTest, ParentIndexDisagreeingWithParentSlotFails) {
     EXPECT_NE(error.find("[2]"), Str::npos) << error;
 }
 
-// I1
 TEST_F(HierarchyViewTest, ParentSittingBehindItsChildFails) {
     auto snapshot = snapshotOf(hierarchy);
-    // leaf moves in front of branch, and the slot table follows, so only the
-    // preorder itself is broken
     snapshot.SwapNodes(1, 2);
 
     EXPECT_FALSE(CheckInvariants(snapshot.View(), &error));
     EXPECT_NE(error.find("I1"), Str::npos) << error;
 }
 
-// I2
 TEST_F(HierarchyViewTest, SubtreeReachingOverAStrangerFails) {
     auto snapshot = snapshotOf(hierarchy);
-    // branch claims tail, which belongs to root
     ++snapshot.nodes[1].subtreeSize;
 
     EXPECT_FALSE(CheckInvariants(snapshot.View(), &error));
@@ -142,7 +131,6 @@ TEST_F(HierarchyViewTest, SubtreeReachingOverAStrangerFails) {
 
 TEST_F(HierarchyViewTest, SubtreeRunningPastTheEndFails) {
     auto snapshot = snapshotOf(hierarchy);
-    // the root has no ancestor to catch it first, so the range check has to
     snapshot.nodes[0].subtreeSize = 10;
 
     EXPECT_FALSE(CheckInvariants(snapshot.View(), &error));
@@ -150,10 +138,8 @@ TEST_F(HierarchyViewTest, SubtreeRunningPastTheEndFails) {
     EXPECT_NE(error.find("[0]"), Str::npos) << error;
 }
 
-// I4
 TEST_F(HierarchyViewTest, RootLeavingANodeUncoveredFails) {
     auto snapshot = snapshotOf(hierarchy);
-    // every local check still holds, only the total coverage is short
     --snapshot.nodes[0].subtreeSize;
 
     EXPECT_FALSE(CheckInvariants(snapshot.View(), &error));

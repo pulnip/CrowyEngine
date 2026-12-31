@@ -88,7 +88,6 @@ TEST(TransformChange, AMarkedNodeInsideAMarkedSubtreeIsUpdatedOnce) {
     const auto child = hierarchy.CreateNode(root);
     commitAndUpdate(hierarchy);
 
-    // marked child first, it still updates once, after its root
     hierarchy.WriteLocalTransform(child).scale = {2.0f, 2.0f, 2.0f};
     hierarchy.WriteLocalTransform(root).rotation = unitQuat();
     hierarchy.UpdateWorldTransforms();
@@ -119,7 +118,6 @@ TEST(TransformChange, AMarkedNodeDestroyedBeforeTheUpdateIsSkipped) {
     hierarchy.WriteLocalTransform(destroyed).position = {1.0f, 0.0f, 0.0f};
     hierarchy.DestroyNode(destroyed);
     hierarchy.CommitStructuralChanges();
-    // the freed slot goes to a node still waiting for its commit
     const auto reissued = hierarchy.CreateNode();
     ASSERT_EQ(
         TransformNodeTable::SlotOf(reissued),

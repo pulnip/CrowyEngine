@@ -2,9 +2,6 @@
 
 namespace Crowy
 {
-    // The marble's drop down the ramp becomes speed; a raised kicker turns
-    // that speed into a jump over the wall into the cup. Level, it meets the
-    // wall's frictionless face and stops.
     Puzzle makeKickerJump() {
         using enum PieceRole;
 
@@ -22,8 +19,7 @@ namespace Crowy
                         {1.5f, 0.25f, 1.5f},
                         {0.0f, -0.25f, 0.0f}
                     ),
-                    // 40 degrees; its top runs 15 cm under the runway, so the
-                    // kink is one clean line
+                    // 40 degrees
                     PuzzleBody{
                         .name = "ramp",
                         .role = Wall,
@@ -62,8 +58,6 @@ namespace Crowy
                                 .friction = 0.0f,
                             },
                     },
-                    // turns about a pivot 10 cm in from its back end, which
-                    // sinks under the runway
                     PuzzleBody{
                         .name = "kicker",
                         .role = Mover,
@@ -81,8 +75,6 @@ namespace Crowy
                                 .friction = 0.6f,
                             },
                     },
-                    // frictionless, so a marble meeting its face cannot climb
-                    // it
                     staticBox(
                         "frontWall",
                         Wall,
@@ -102,7 +94,6 @@ namespace Crowy
                         {0.05f, 0.45f, 0.25f},
                         {1.43f, 0.45f, 0.0f}
                     ),
-                    // against the gate, 1.64 m up the slope from its foot
                     PuzzleBody{
                         .name = "marble",
                         .role = Payload,
@@ -128,7 +119,6 @@ namespace Crowy
                         .halfExtent = {0.315f, 0.05f, 0.2f},
                     },
                 },
-            // 30 degrees up, then the gate lifts
             .solution =
                 PuzzleScript{
                     .tracks =
@@ -173,7 +163,6 @@ namespace Crowy
                             },
                         },
                 },
-            // the gate alone
             .control =
                 PuzzleScript{
                     .tracks =

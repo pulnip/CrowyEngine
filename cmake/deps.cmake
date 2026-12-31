@@ -7,10 +7,8 @@ FetchContent_Declare(
     GIT_SHALLOW TRUE
     GIT_PROGRESS TRUE
 )
-# Library Type
 set(SDL_SHARED ON  CACHE BOOL "" FORCE)
 set(SDL_STATIC OFF CACHE BOOL "" FORCE)
-# Feature
 set(SDL_AUDIO    OFF CACHE BOOL "" FORCE)
 set(SDL_VIDEO    ON  CACHE BOOL "" FORCE)
 set(SDL_GPU      OFF CACHE BOOL "" FORCE)
@@ -25,10 +23,8 @@ set(SDL_HIDAPI   OFF CACHE BOOL "" FORCE)
 set(SDL_POWER    OFF CACHE BOOL "" FORCE)
 set(SDL_SENSOR   OFF CACHE BOOL "" FORCE)
 set(SDL_DIALOG   OFF CACHE BOOL "" FORCE)
-# Test Build
 set(SDL_TESTS         OFF CACHE BOOL "" FORCE)
 set(SDL_TEST_LIBRARY  OFF CACHE BOOL "" FORCE)
-# Install
 set(SDL_INSTALL       OFF CACHE BOOL "" FORCE)
 set(SDL_DISABLE_INSTALL_DOCS ON CACHE BOOL "" FORCE)
 FetchContent_MakeAvailable(SDL3)
@@ -36,11 +32,9 @@ target_compile_options(SDL3-shared PRIVATE
     $<$<C_COMPILER_ID:Clang,AppleClang,GNU>:-Wno-deprecated-declarations>
 )
 
-# stb - header-only image loading library
 FetchContent_Declare(
     stb
-    # commit snapshot via archive URL: pins content without downloading git history
-    # Notice. GIT_SHALLOW + GIT_HASH is not recommended
+    # a commit snapshot by archive URL: GIT_SHALLOW with a hash is unreliable
     URL "https://github.com/nothings/stb/archive/31c1ad37456438565541f4919958214b6e762fb4.tar.gz"
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
 )
@@ -53,7 +47,6 @@ SYSTEM INTERFACE
     "${stb_SOURCE_DIR}"
 )
 
-# nlohmann/json - JSON parser library
 set(JSON_BuildTests OFF)
 FetchContent_Declare(
     nlohmann_json
@@ -66,7 +59,6 @@ FetchContent_MakeAvailable(nlohmann_json)
 if(WIN32)
     set(AGILITY_SDK_VERSION "1.619.4")
 
-    # DirectX Agility SDK
     FetchContent_Declare(
         AgilitySDK
         URL "https://www.nuget.org/api/v2/package/Microsoft.Direct3D.D3D12/${AGILITY_SDK_VERSION}"
@@ -78,7 +70,6 @@ if(WIN32)
     set(AGILITY_SDK_ROOT_DIR "${agilitysdk_SOURCE_DIR}/build/native")
     set(AGILITY_SDK_BIN_DIR "${AGILITY_SDK_ROOT_DIR}/bin/x64")
 elseif(APPLE)
-    # Metal-cpp
     FetchContent_Declare(
         metal-cpp
         URL https://developer.apple.com/metal/cpp/files/metal-cpp_macOS15_iOS18.zip
@@ -86,7 +77,6 @@ elseif(APPLE)
     FetchContent_MakeAvailable(metal-cpp)
 endif()
 
-# Dear ImGui
 FetchContent_Declare(imgui
     GIT_REPOSITORY https://github.com/ocornut/imgui.git
     GIT_TAG "v1.92.5-docking"
@@ -151,7 +141,6 @@ elseif(APPLE)
     )
 endif()
 
-# Slang
 set(SLANG_VERSION "2026.13")
 if(WIN32)
     set(SLANG_TARGET "windows-x86_64")
@@ -186,7 +175,6 @@ elseif(APPLE)
     )
 endif()
 
-# KTX
 set(KTX_FEATURE_TESTS     OFF CACHE BOOL "" FORCE)
 set(KTX_FEATURE_TOOLS     OFF CACHE BOOL "" FORCE)
 set(KTX_FEATURE_DOC       OFF CACHE BOOL "" FORCE)
@@ -203,7 +191,7 @@ FetchContent_Declare(ktx
     GIT_SUBMODULES ""
 )
 FetchContent_MakeAvailable(ktx)
-# KTX builds itself shared, and leaves BUILD_SHARED_LIBS on for everyone below
+# KTX leaves BUILD_SHARED_LIBS on for everyone below
 unset(BUILD_SHARED_LIBS CACHE)
 # KTX pins its DLLs to its own <Config> folder; put them beside the executables
 foreach(KTX_TARGET ktx ktx_read)
@@ -214,7 +202,6 @@ foreach(KTX_TARGET ktx ktx_read)
     endif()
 endforeach()
 
-# ufbx - single source file FBX file loader
 FetchContent_Declare(ufbx
     GIT_REPOSITORY "https://github.com/ufbx/ufbx.git"
     GIT_TAG "v0.23.0"
@@ -230,12 +217,10 @@ PUBLIC
     ${ufbx_SOURCE_DIR}
 )
 
-# OffsetAllocator - O(1) offset suballocator for GPU pools (sebbbi, MIT)
 FetchContent_Declare(offsetallocator
     URL "https://github.com/sebbbi/OffsetAllocator/archive/3610a7377088b1e8c8f1525f458c96038a4e6fc0.tar.gz"
     DOWNLOAD_EXTRACT_TIMESTAMP TRUE
-    # its CMakeLists.txt calls functions from the author's own build environment,
-    # so only the sources are consumed via the target below
+    # its CMakeLists.txt calls functions from the author's own build environment
     SOURCE_SUBDIR "cmake-ignored"
 )
 FetchContent_MakeAvailable(offsetallocator)
@@ -249,7 +234,6 @@ SYSTEM PUBLIC
 )
 
 if(CROWY_ENABLE_PHYSICS)
-    # Jolt Physics - rigid body simulation
     FetchContent_Declare(JoltPhysics
         GIT_REPOSITORY "https://github.com/jrouwe/JoltPhysics.git"
         GIT_TAG "v5.6.0"
@@ -271,7 +255,6 @@ if(CROWY_ENABLE_PHYSICS)
     set(ENABLE_OBJECT_STREAM OFF CACHE BOOL "" FORCE)
     set(DEBUG_RENDERER_IN_DEBUG_AND_RELEASE OFF CACHE BOOL "" FORCE)
     set(PROFILER_IN_DEBUG_AND_RELEASE OFF CACHE BOOL "" FORCE)
-    # the GPU hair simulation and its shader toolchains
     set(JPH_USE_DX12 OFF CACHE BOOL "" FORCE)
     set(JPH_USE_VK OFF CACHE BOOL "" FORCE)
     set(JPH_USE_MTL OFF CACHE BOOL "" FORCE)

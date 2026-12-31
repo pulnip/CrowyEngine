@@ -1,7 +1,5 @@
 #pragma once
 
-// Test only. Speed does not matter here, being obviously right does.
-
 #include <memory>
 #include <vector>
 

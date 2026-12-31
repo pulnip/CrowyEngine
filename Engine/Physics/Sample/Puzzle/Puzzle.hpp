@@ -27,12 +27,9 @@ namespace Crowy
     using Waters = std::vector<WaterDesc>;
 
     inline constexpr u64 PuzzleHorizon = 600;
-    // every body but the floor, whose top is y = 0, stays within
-    // |x|, |z| <= half width and y in [0, height] of its own origin
     inline constexpr f32 PuzzleHalfWidth = 1.5f;
     inline constexpr f32 PuzzleHeight = 3.5f;
 
-    // tall ones last: a viewer lays them out in rows of three
     enum class PuzzleKind : u8 {
         KickerJump,
         TiltTray,
@@ -48,38 +45,27 @@ namespace Crowy
         Control,
     };
 
-    // what a body is for, so a viewer can pick its look
     enum class PieceRole : u8 {
         Ground,
         Wall,
-        // kinematic, moved by a track
         Mover,
-        // turns to pass the motion on
         Lever,
         Weight,
-        // what the goal asks for
         Payload,
-        // where the payload ends up; lit once solved
         Goal,
     };
 
-    // how a pose track moves from one key to the next
     enum class Easing : u8 {
         Linear,
-        // starts and ends at rest
         Smooth,
-        // starts at rest and ends moving
         EaseIn,
-        // starts moving and ends at rest
         EaseOut,
     };
 
-    // both modes build the same bodies in the same order; scripts differ
     Puzzle makePuzzle(PuzzleKind kind);
     const PuzzleScript& scriptOf(const Puzzle& puzzle, PuzzleMode mode);
-    // where a track has a body after the Step that ends at `tick`
+    // after the Step that ends at `tick`
     BodyPose poseAt(const PoseTrack& track, const BodyPose& start, u64 tick);
-    // the releases a script applies by its last tick
     inline constexpr usize eventCountOf(const PuzzleScript& script);
 
     struct PuzzleBody {
@@ -88,48 +74,44 @@ namespace Crowy
         BodyDesc desc;
     };
 
-    // desc.body is filled from `body` when a session builds
+    // a session fills desc.body from `body`
     struct PuzzleHinge {
         u32 body = 0;
         HingeDesc desc;
-        // drawn as a rod from the pivot to the body while it holds
+        // drawn as a rod while it holds
         bool tethered = false;
     };
 
-    // a box the puzzle reads with Overlapping; not a body
     struct PuzzleZone {
         std::string_view name;
         Vec3 center = zeros();
         Vec3 halfExtent{0.5f, 0.5f, 0.5f};
     };
 
-    // the pose reached after the Step that ends at `tick`
+    // reached after the Step that ends at `tick`
     struct PoseKey {
         u64 tick = 0;
         BodyPose pose;
         Easing easing = Easing::Smooth;
     };
 
-    // a kinematic body from its desc pose at tick 0 through rising keys,
-    // held after the last
+    // rising keys, held after the last
     struct PoseTrack {
         u32 body = 0;
         PoseKeys keys;
     };
 
-    // the hinge lets go when the world's tick is `tick`, before it steps
+    // released at the world's `tick`, before it steps
     struct HingeRelease {
         u64 tick = 0;
         u32 hinge = 0;
     };
 
-    // what the player does in one mode
     struct PuzzleScript {
         PoseTracks tracks;
         HingeReleases releases;
     };
 
-    // solved once the body is inside the zone
     struct PuzzleGoal {
         u32 body = 0;
         u32 zone = 0;
@@ -137,7 +119,6 @@ namespace Crowy
 
     struct Puzzle {
         PuzzleKind kind = PuzzleKind::KickerJump;
-        // what the solution does, in a few words
         std::string_view task;
         PuzzleBodies bodies;
         PuzzleHinges hinges;

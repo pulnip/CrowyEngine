@@ -9,8 +9,6 @@
 
 using namespace Crowy;
 
-// Rows carry padding past their pixels, so both the packing path (RGB) and
-// the stride path (RGBA) have to honour rowPitch.
 TEST(ImageWriter, PngRoundTrip) {
     constexpr u32 Width = 8;
     constexpr u32 Height = 8;

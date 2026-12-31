@@ -27,14 +27,12 @@ namespace
         va_start(args, format);
         std::vsnprintf(text.data(), text.size(), format, args);
         va_end(args);
-        // error level goes to unbuffered stderr, which survives the abort
-        // some traces precede
+        // unbuffered stderr survives the abort some traces precede
         LOG_ERROR("Jolt: {}", text.data());
     }
 
 #ifdef JPH_ENABLE_ASSERTS
-    // never returns true, which would break into a debugger and kill a
-    // headless run without a word
+    // never returns true, which would break into a debugger
     bool failJoltAssert(
         const char* expression,
         const char* message,
@@ -72,8 +70,7 @@ namespace Crowy
     }
 
     JoltGlobals::~JoltGlobals() {
-        // the allocator and the hooks stay: Jolt has no way to remove them,
-        // and its defaults would assert or break into a debugger
+        // Jolt cannot remove the allocator and the hooks
         JPH::UnregisterTypes();
         JPH::Factory::sInstance = nullptr;
         factory.reset();

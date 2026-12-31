@@ -97,8 +97,6 @@ CROWY_STRUCT_END(PortList)
 
 namespace
 {
-    // short enough that the timeout cases finish inside a test, long enough
-    // that a slow CI box does not trip them by accident
     constexpr f64 TestTimeoutSeconds = 0.05;
     constexpr auto PastTimeout = std::chrono::milliseconds(80);
 
@@ -145,8 +143,6 @@ namespace
         );
     }
 
-    // loopback delivery is asynchronous, so anything the other side
-    // "should have seen by now" is pumped for instead of asserted at once
     template<typename Pred>
     bool pump(CommandPort& port, Pred&& done, int maxDrains = 200) {
         for(int i = 0; i < maxDrains; ++i) {
@@ -160,8 +156,6 @@ namespace
         return false;
     }
 
-    // a blocking connect, then non-blocking so the same thread can pump
-    // the port between reads
     class Client {
     private:
         Socket::Handle socket = Socket::Invalid;
@@ -264,8 +258,6 @@ TEST_F(CommandPortTest, PingRoundTrip) {
     Client client(port.Port());
     client.Send(post(R"({"cmd":"ping"})"));
 
-    // how many drains the client needs to see the close depends on the
-    // loopback stack, so the drain is read where the verb is dispatched
     ASSERT_TRUE(pump(port, [&] { return port.Status().lastVerb == "ping"; }));
     EXPECT_EQ(port.Status().lastVerbDrain, port.Status().drainCount);
 
@@ -471,7 +463,6 @@ TEST_F(CommandPortTest, DeferredReplyTimesOutIntoAnError) {
     EXPECT_TRUE(response.error().starts_with("no reply within"))
         << response.error();
 
-    // answering after the timeout is a no-op, not a crash
     held->Ok(DOM::Value(true));
 }
 
@@ -529,7 +520,6 @@ TEST(CommandPortConfigTest, ForcedPortWithoutRetriesReportsBindFailure) {
 
     EXPECT_EQ(second.Port(), 0);
     EXPECT_EQ(second.Status().server, CommandPortStatus::Server::BindFailed);
-    // a port that failed to bind is inert, never a crash
     second.Drain();
 }
 
@@ -944,7 +934,6 @@ TEST_F(CommandPortTest, AGoneTargetIsAnErrorButStaysListed) {
     EXPECT_EQ(described.json.get<Str>("result.type"), "PortProbe");
 }
 
-// a write access may record a change, so only a write that lands asks for it
 TEST_F(CommandPortTest, OnlyAWriteThatLandsResolvesForWriting) {
     PortProbe probe;
     int writes = 0;

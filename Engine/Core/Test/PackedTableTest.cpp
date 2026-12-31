@@ -62,7 +62,6 @@ TEST(PackedTable, RemoveSwapsTheLastRowIntoTheHole) {
     EXPECT_EQ(table.GetRef(first).value, 0);
 }
 
-// IndexOf is what a GPU row index is read from, so it has to track the swap
 TEST(PackedTable, IndexOfFollowsTheSwap) {
     Table table;
 
@@ -75,8 +74,6 @@ TEST(PackedTable, IndexOfFollowsTheSwap) {
     EXPECT_EQ(table.IndexOf(last), 1u);
 }
 
-// a draw list's identity is the slot HandleAt names, so it has to follow
-// the row the swap moved
 TEST(PackedTable, HandleAtFollowsTheSwap) {
     Table table;
 
@@ -104,7 +101,6 @@ TEST(PackedTable, RemoveLastNeedsNoSwap) {
     EXPECT_EQ(table.GetRef(first).value, 0);
 }
 
-// the generation bump is all that separates the two handles
 TEST(PackedTable, ReusedSlotDoesNotReviveTheOldHandle) {
     Table table;
 
@@ -146,8 +142,6 @@ TEST(PackedTable, ClearExpiresEveryHandle) {
     EXPECT_FALSE(table.IsValid(handle));
 }
 
-// a handle from before Clear must not come back to life when its slot is
-// reused, and a rebuild in the same order reuses the same slots
 TEST(PackedTable, ClearThenAddKeepsOldHandlesDead) {
     Table table;
 

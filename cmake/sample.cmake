@@ -8,7 +8,7 @@
 #                        CROWY_ENABLE_TEST, and declares no TEST label
 #
 # An executable gets a ctest entry only when its declaration names a label
-# with TEST (docs/testing.md): gpu for a check, render for a spike, app for
+# with TEST: gpu for a check, render for a spike, app for
 # a host whose start and shutdown are the test. Without one it is built only.
 
 # The D3D12 Agility SDK exports the loader looks up in the executable itself,
@@ -56,8 +56,6 @@ function(crowy_declare_executable NAME)
         message(FATAL_ERROR "${NAME}: TEST is gpu, render or app, not '${ARG_TEST}'")
     endif()
 
-    # launch and watch through Tools/smoke_run.sh|.ps1: a windowed one exits
-    # by itself after FRAMES frames (the scripts' default when not given)
     if(APPLE)
         set(SMOKE_COMMAND
             "${CMAKE_SOURCE_DIR}/Tools/smoke_run.sh"
@@ -82,21 +80,16 @@ function(crowy_declare_executable NAME)
     set_tests_properties(${NAME}
     PROPERTIES
         LABELS "${ARG_TEST}"
-        # generous: the watch window is env-configurable
         TIMEOUT 300
-        # a sample whose content is missing exits 77, and the scripts pass
-        # it through
         SKIP_RETURN_CODE 77
     )
     if(ARG_TEST STREQUAL "gpu")
-        # a check that outlives the watch window is hung, not healthy; with
-        # no window to focus and no port to bind, checks run side by side
+        # a check that outlives the watch window is hung, not healthy
         set_property(TEST ${NAME}
             APPEND PROPERTY ENVIRONMENT "CROWY_SMOKE_MUST_EXIT=1"
         )
     else()
-        # windowed apps fight over focus and ports; one at a time keeps
-        # results stable
+        # windowed apps fight over focus and ports
         set_tests_properties(${NAME} PROPERTIES RUN_SERIAL TRUE)
     endif()
     if(ARG_FRAMES)
@@ -106,8 +99,6 @@ function(crowy_declare_executable NAME)
     endif()
 endfunction()
 
-# windowed, and shows something. HEADLESS is the one exception that computes
-# and exits, so it needs neither a window nor Main.
 function(crowy_declare_example NAME)
     cmake_parse_arguments(ARG "HEADLESS" "TEST;FRAMES" "SOURCES;DEPENDS" ${ARGN})
 
@@ -127,8 +118,6 @@ function(crowy_declare_example NAME)
     )
 endfunction()
 
-# windowed; pins a semantics difference between the backends, so the picture
-# it draws is the assertion.
 function(crowy_declare_spike NAME)
     cmake_parse_arguments(ARG "" "TEST;FRAMES" "SOURCES;DEPENDS" ${ARGN})
 
@@ -143,8 +132,6 @@ function(crowy_declare_spike NAME)
     )
 endfunction()
 
-# windowed; a root a user runs. It takes the same Agility exports as the
-# samples and has no ctest entry.
 function(crowy_declare_runtime NAME)
     cmake_parse_arguments(ARG "" "" "SOURCES;DEPENDS" ${ARGN})
 
@@ -157,8 +144,6 @@ function(crowy_declare_runtime NAME)
     )
 endfunction()
 
-# headless; reads results back and exits nonzero when they drift from what the
-# CPU says they should be.
 function(crowy_declare_check NAME)
     cmake_parse_arguments(ARG "" "TEST" "SOURCES;DEPENDS" ${ARGN})
 
@@ -171,8 +156,6 @@ function(crowy_declare_check NAME)
     )
 endfunction()
 
-# Crowy::Sample<NAME>. Sources are listed, not globbed: one sample folder holds
-# several libraries and the executables built on them.
 function(crowy_declare_sample_library NAME)
     cmake_parse_arguments(ARG
         "WHOLE_ARCHIVE;FP_CONTRACT_OFF"

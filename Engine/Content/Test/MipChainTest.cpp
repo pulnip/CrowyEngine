@@ -45,7 +45,6 @@ namespace
     }
 }
 
-// half black, half white averages to linear 0.5, which sRGB encodes as 188
 TEST(MipChain, SrgbAveragesInLinearLight) {
     auto image = makeImage(4, 4, RHIPixelFormat::RGBA8_UNORM_SRGB, checker);
     generateMipChain(image);
@@ -112,8 +111,6 @@ TEST(MipChain, TheFirstLevelIsUntouched) {
     EXPECT_TRUE(std::equal(before.begin(), before.end(), image.blob.begin()));
 }
 
-// distinct channels and alpha across an odd width: level 1 of 5 x 1 is
-// 2 x 1, its first texel the mean of columns 0-1 and its last of 2-4
 TEST(MipChain, OddEdgesFoldIntoTheLastBoxPerChannel) {
     ImageData image{
         .format = RHIPixelFormat::RGBA8_UNORM,
@@ -131,13 +128,10 @@ TEST(MipChain, OddEdgesFoldIntoTheLastBoxPerChannel) {
 
     ASSERT_EQ(image.mipLevels, 3u);
     const auto* mip1 = level(image, 1);
-    // (10 + 30) / 2, (200 + 100) / 2, (0 + 50) / 2, (255 + 0) / 2
     EXPECT_NEAR(mip1[0], 20, 1);
     EXPECT_NEAR(mip1[1], 150, 1);
     EXPECT_NEAR(mip1[2], 25, 1);
     EXPECT_NEAR(mip1[3], 128, 1);
-    // (0 + 60 + 90) / 3, (0 + 0 + 30) / 3, (250 + 100 + 0) / 3,
-    // (30 + 60 + 90) / 3
     EXPECT_NEAR(mip1[4], 50, 1);
     EXPECT_NEAR(mip1[5], 10, 1);
     EXPECT_NEAR(mip1[6], 117, 1);

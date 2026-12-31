@@ -1,4 +1,3 @@
-# DLLs no target here builds, copied next to every executable
 set(CROWY_RUNTIME_FILES ${SLANG_RUNTIME_LIBS})
 if(WIN32)
     list(APPEND CROWY_RUNTIME_FILES
@@ -173,12 +172,9 @@ function(crowy_declare_test NAME)
 endfunction()
 
 # Code the compiler has to refuse. Each `// expected-error {{text}}` in the
-# sources names an error of its line; the build fails when one is missing or
-# another appears, so a rule that is loosened by accident stops the build.
 function(crowy_declare_refusal NAME)
     cmake_parse_arguments(ARG "" "" "SOURCES;DEPENDS" ${ARGN})
 
-    # -verify is clang's own
     if(NOT CMAKE_CXX_COMPILER_ID MATCHES "Clang")
         return()
     endif()

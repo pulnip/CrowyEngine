@@ -28,7 +28,6 @@ namespace Crowy
     static_assert(
         AllPuzzleKinds.size() == EnumTraits<PuzzleKind>::entries.size()
     );
-    // by PuzzleKind: every body, those that move, and the hinges
     inline constexpr auto PuzzleBodyCounts = std::to_array<usize>({
         9,
         8,
@@ -66,9 +65,7 @@ namespace Crowy
     }
 
     void runTo(PuzzleSession& session, u64 tick);
-    // the hash at tick 0 and after every tick up to the horizon
     TickHashes hashesToHorizon(PuzzleSession& session);
-    // a sphere's bounds do not turn with it; a compound's unite its parts
     AABB3D boundsOf(const BodyShape& shape, const BodyPose& pose);
     AABB3D worldBoundsOf(const PhysicsWorld& world, BodyHandle body);
 }

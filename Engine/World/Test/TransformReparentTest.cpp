@@ -42,7 +42,6 @@ protected:
 };
 
 TEST_F(ReparentTest, MoveToALaterSubtree) {
-    // first, second are roots; the block travels forward in the array
     auto first = hierarchy.CreateNode();
     auto moving = hierarchy.CreateNode(first);
     auto second = hierarchy.CreateNode();
@@ -61,7 +60,6 @@ TEST_F(ReparentTest, MoveToALaterSubtree) {
 }
 
 TEST_F(ReparentTest, MoveToAnEarlierSubtree) {
-    // the mirror image: the block travels backward in the array
     auto first = hierarchy.CreateNode();
     auto second = hierarchy.CreateNode();
     auto moving = hierarchy.CreateNode(second);
@@ -149,7 +147,6 @@ TEST_F(ReparentTest, MoveUpToTheGrandparent) {
     EXPECT_EQ(hierarchy.GetParent(leaf), root);
     EXPECT_EQ(hierarchy.GetChildCount(root), 3);
     EXPECT_EQ(hierarchy.GetChildCount(branch), 0);
-    // the newcomer clears the whole existing subtree of its new parent
     EXPECT_EQ(
         Order(),
         (std::vector{SlotOf(root), SlotOf(branch), SlotOf(tail), SlotOf(leaf)})
@@ -179,8 +176,6 @@ TEST_F(ReparentTest, SeveralMovesInOneCommit) {
     auto moving = hierarchy.CreateNode(first);
     Commit();
 
-    // each command has to look its node up again, the one before it moved
-    // things
     hierarchy.SetParent(moving, second);
     hierarchy.SetParent(moving, third);
     hierarchy.SetParent(second, third);

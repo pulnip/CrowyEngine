@@ -16,8 +16,8 @@ namespace Crowy
         u32 maxContactConstraints = 1024;
     };
 
-    // Bodies on a fixed tick. Called from one thread, never during a Step;
-    // the worlds of one runtime step one at a time.
+    // Called from one thread, never during a Step; the worlds of one runtime
+    // step one at a time.
     class PhysicsWorld {
     private:
         class Impl;
@@ -34,7 +34,7 @@ namespace Crowy
             const PhysicsWorldDesc& desc = {}
         );
 
-        // a full world asserts; without asserts it logs and returns invalid
+        // invalid when the world is full
         BodyHandle CreateBody(const BodyDesc& desc);
         HingeHandle CreateHinge(const HingeDesc& desc);
 
@@ -42,10 +42,9 @@ namespace Crowy
         void AddImpulseAt(BodyHandle body, Vec3 impulse, Vec3 worldPoint);
         void MoveKinematic(BodyHandle body, const BodyPose& target);
         void ReleaseHinge(HingeHandle hinge);
-        // applied before every Step from then on
         void AddWater(const WaterDesc& water);
 
-        // one tick of PhysicsTickSeconds
+        // one PhysicsTickSeconds
         void Step();
 
         bool IsValid(BodyHandle body) const noexcept;

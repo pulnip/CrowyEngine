@@ -39,7 +39,6 @@ namespace Crowy
     struct Vec3;
     struct Vec4;
 
-    // column vector
     struct Vec2 {
         f32 x = 0.0f, y = 0.0f;
 
@@ -67,7 +66,6 @@ namespace Crowy
 #endif
     static_assert(std::is_standard_layout_v<Vec2>);
 
-    // column vector
     struct Vec3 {
         f32 x = 0.0f, y = 0.0f, z = 0.0f;
 
@@ -102,7 +100,6 @@ namespace Crowy
 #endif
     static_assert(std::is_standard_layout_v<Vec3>);
 
-    // column vector
     struct Vec4 {
         f32 x = 0.0f, y = 0.0f, z = 0.0f, w = 0.0f;
 
@@ -132,7 +129,6 @@ namespace Crowy
 #endif
     static_assert(std::is_standard_layout_v<Vec4>);
 
-    // xyzw = rgba
     using Color = Vec4;
 
     namespace Colors
@@ -393,7 +389,6 @@ namespace Crowy
         return lhs.x <= rhs.x && lhs.y <= rhs.y && lhs.z <= rhs.z;
     }
 
-    // xyzw, the same layout as Vec4; the two convert both ways
     struct Quat {
         f32 x = 0.0f, y = 0.0f, z = 0.0f, w = 1.0f;
 
@@ -442,7 +437,7 @@ namespace Crowy
         Transform rhs
     ) noexcept {
         return Transform{
-            // Notice. Expect lhs has uniform scale
+            // lhs is expected to have a uniform scale
             .position =
                 lhs.position + rotate(lhs.scale * rhs.position, lhs.rotation),
             .rotation = quat(lhs.rotation, rhs.rotation),

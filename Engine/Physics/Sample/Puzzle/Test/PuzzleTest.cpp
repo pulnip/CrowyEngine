@@ -50,7 +50,6 @@ TEST(PuzzleBuild, SessionMirrorsItsPuzzle) {
                 EXPECT_EQ(world.MotionOf(body), desc.motion);
                 EXPECT_EQ(world.ShapeOf(body).index(), desc.shape.index());
                 EXPECT_EQ(world.PoseOf(body).rotation, desc.pose.rotation);
-                // a compound's origin comes back from its center of mass
                 const auto position = world.PoseOf(body).position;
                 if(std::holds_alternative<CompoundShape>(desc.shape)) {
                     EXPECT_LT(distance(position, desc.pose.position), 1.0e-6f);
@@ -92,7 +91,6 @@ TEST(PuzzleBuild, InsideFootprint) {
         const auto puzzle = makePuzzle(kind);
         for(const auto& body: puzzle.bodies) {
             SCOPED_TRACE(body.name);
-            // a floor reaches below the origin; everything else stands on it
             const auto lowestY =
                 body.role == PieceRole::Ground ? -0.5f : -1.0e-4f;
             EXPECT_TRUE(
@@ -149,7 +147,6 @@ TEST(PuzzleRun, StaysInFootprint) {
                     if(puzzle.bodies[i].desc.motion == BodyMotion::Static)
                         continue;
                     ++checked;
-                    // resting contacts sink up to the 0.02 m slop
                     ASSERT_TRUE(isInside(
                         worldBoundsOf(session.GetWorld(), session.HandleOf(i)),
                         -0.05f
@@ -191,7 +188,6 @@ TEST(PuzzleRun, AppliesEveryEventInBothModes) {
             events += session.GetStatus().eventsApplied;
         }
     }
-    // SwingCut cuts once in each mode; BuoyPop only moves its plunger
     EXPECT_EQ(events, 2u);
 }
 
@@ -225,9 +221,6 @@ TEST(PuzzleRun, TracksLandOnTheirKeys) {
             );
         }
     }
-    // KickerJump: the kicker's two and the gate's two, the gate's alone in
-    // the control; TiltTray: five and four; CarriedScoop: six in each mode;
-    // LeverCatapult: four and three; BuoyPop: three in each mode
     EXPECT_EQ(keys, 40u);
 }
 
@@ -281,7 +274,6 @@ TEST(PuzzleDeterminism, WorkerCountsAgree) {
     EXPECT_EQ(alone, shared);
 }
 
-// prints where the moving bodies are every 10 ticks, for tuning by hand
 TEST(PuzzleTrace, DISABLED_Print) {
     PhysicsRuntime runtime;
     for(const auto kind: AllPuzzleKinds) {

@@ -23,8 +23,6 @@ namespace Crowy
         return seconds > 0.0 ? static_cast<i64>(seconds * 1e9 + 0.5) : 0;
     }
 
-    // Frame time to fixed ticks, in integers so nothing drifts; the carry
-    // stays below one tick.
     class FixedTickClock {
     private:
         i64 carry = 0;

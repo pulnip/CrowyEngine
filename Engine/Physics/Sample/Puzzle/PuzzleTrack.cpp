@@ -3,8 +3,8 @@
 #include "Assert.hpp"
 #include "Puzzle.hpp"
 
-// Explicit arithmetic in a contraction-off TU: an inline Core helper would
-// take the flags of whichever file the linker kept it from.
+// an inline Core helper takes the flags of whichever file the linker kept it
+// from
 namespace
 {
     using namespace Crowy;
@@ -33,7 +33,6 @@ namespace
         };
     }
 
-    // the shorter way round, renormalized with one correctly rounded sqrt
     Vec4 nlerp(Vec4 a, Vec4 b, f32 s) {
         const auto cosine = a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
         const auto sign = cosine < 0.0f ? -1.0f : 1.0f;
@@ -68,8 +67,7 @@ namespace Crowy
                            static_cast<f32>(key.tick - from.tick);
             const auto s = eased(key.easing, u);
 
-            // a hold keeps its rotation exactly: nlerp would round it anew
-            // each tick
+            // nlerp would round a held rotation anew each tick
             const auto& rotation = from.pose.rotation;
             return BodyPose{
                 .position = lerp(from.pose.position, key.pose.position, s),

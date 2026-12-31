@@ -2,13 +2,10 @@
 
 namespace Crowy
 {
-    // A weight dropped on the short arm of a lever throws the cube on the
-    // long arm. Dropped from high, the throw reaches the ledge; let down
-    // from where it waits, it only tosses the cube.
     Puzzle makeLeverCatapult() {
         using enum PieceRole;
 
-        // every pose on the lever: 20 degrees about z, short arm up
+        // 20 degrees about z
         constexpr Vec4 Tilt{0.0f, 0.0f, 0.17364818f, 0.98480775f};
         constexpr BodyPose ShelfRest{
             .position = {0.66259866f, 1.20122845f, 0.0f},
@@ -34,8 +31,6 @@ namespace Crowy
                         {1.5f, 0.25f, 1.5f},
                         {0.0f, -0.25f, 0.0f}
                     ),
-                    // 2.6 m, its 1.75 m long arm toward -x; thick enough that
-                    // the weight's 9 cm a tick cannot pass through
                     PuzzleBody{
                         .name = "plank",
                         .role = Lever,
@@ -54,7 +49,6 @@ namespace Crowy
                                 .angularDamping = 0.0f,
                             },
                     },
-                    // 1.5 m out on the long arm, well inside its rounded end
                     PuzzleBody{
                         .name = "cube",
                         .role = Payload,
@@ -71,8 +65,6 @@ namespace Crowy
                                 .friction = 0.8f,
                             },
                     },
-                    // landed, it balances the long arm and the cube at rest and
-                    // outweighs them as the lever turns
                     PuzzleBody{
                         .name = "weight",
                         .role = Weight,
@@ -114,7 +106,6 @@ namespace Crowy
                         {0.025f, 0.2f, 0.25f},
                         {0.375f, 1.9f, 0.0f}
                     ),
-                    // the stand under the pivot, clear of the plank's width
                     staticBox(
                         "standNear",
                         Wall,
@@ -127,7 +118,6 @@ namespace Crowy
                         {0.04f, 0.375f, 0.04f},
                         {0.3f, 0.375f, 0.26f}
                     ),
-                    // the ledge's board, behind the plank and the cube's flight
                     staticBox(
                         "ledgeBoard",
                         Wall,
@@ -135,7 +125,6 @@ namespace Crowy
                         {-0.25f, 0.875f, 0.3f}
                     ),
                 },
-            // stops with the long arm 20 degrees up
             .hinges =
                 {
                     PuzzleHinge{
@@ -158,7 +147,6 @@ namespace Crowy
                         .halfExtent = {0.5f, 0.065f, 0.25f},
                     },
                 },
-            // 1.2 m up, held, then out from under faster than it falls
             .solution =
                 PuzzleScript{
                     .tracks =
@@ -191,7 +179,6 @@ namespace Crowy
                             },
                         },
                 },
-            // the same release from where it waits: a 0.28 m drop
             .control =
                 PuzzleScript{
                     .tracks =

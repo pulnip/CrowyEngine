@@ -7,7 +7,6 @@
 #include <stdexcept>
 #include <vector>
 
-// the file variants open through narrow C stdio; this writes through a stream
 #define STBI_WRITE_NO_STDIO
 #define STB_IMAGE_WRITE_IMPLEMENTATION
 #include <stb_image_write.h>
@@ -89,7 +88,6 @@ namespace Crowy
         requirePixels(image);
 
         const usize channels = alpha ? 4 : 3;
-        // stb takes int sizes
         constexpr auto IntMax =
             static_cast<usize>(std::numeric_limits<int>::max());
 

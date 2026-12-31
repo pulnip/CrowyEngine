@@ -24,8 +24,6 @@ namespace Crowy
         return box.center + side * box.halfScale;
     }
 
-    // the box around `box` carried by an affine matrix (Arvo): the centre
-    // moves with the matrix, each half extent sums the |columns| it spans
     inline constexpr AABB3D transformAABB3D(
         const Mat4& m,
         const AABB3D& box

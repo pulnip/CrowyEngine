@@ -9,13 +9,11 @@
 namespace
 {
     constexpr Crowy::u32 GridTiles = 10;
-    // a four-level step: 8-bit banding stays below it
+    // 8-bit banding stays below it
     constexpr Crowy::u32 MinEdgeMagnitude = 16;
     // |Gx| + |Gy| of a 3 x 3 Sobel over 8-bit luma
     constexpr Crowy::u32 MaxEdgeMagnitude = 2040;
 
-    // where tile t starts along an axis of size pixels; tiles differ by at
-    // most one pixel
     constexpr Crowy::u32 tileEdge(Crowy::u32 size, Crowy::u32 t) {
         return static_cast<Crowy::u32>(
             static_cast<Crowy::u64>(size) * t / GridTiles
@@ -62,7 +60,6 @@ namespace
         }
     }
 
-    // the worst tile's failing fraction, each tile over its own pixel count
     void findWorstTile(Crowy::ImageComparison& result) {
         using namespace Crowy;
 
@@ -78,7 +75,6 @@ namespace
             for(u32 tx = 0; tx < GridTiles; ++tx) {
                 const auto x0 = tileEdge(result.width, tx);
                 const auto x1 = tileEdge(result.width, tx + 1);
-                // a side under ten pixels leaves some tiles empty
                 if(x0 == x1 || y0 == y1)
                     continue;
 
@@ -107,14 +103,13 @@ namespace
         }
     }
 
-    // Rec. 709 weights on the stored bytes
+    // Rec. 709 weights
     Crowy::u8 lumaOf(const Crowy::u8* pixel) {
         return static_cast<Crowy::u8>(
             (54u * pixel[0] + 183u * pixel[1] + 19u * pixel[2] + 128u) >> 8
         );
     }
 
-    // per pixel, the Sobel magnitude thinning across the edge keeps, else 0;
     // a tie goes to the later pixel, so two renderers thin a boundary alike
     std::vector<Crowy::u16> thinnedEdges(Crowy::Rgba8View image) {
         using namespace Crowy;
@@ -135,7 +130,6 @@ namespace
             y = std::clamp<i64>(y, 0, height - 1);
             return static_cast<int>(luma[static_cast<usize>(y * width + x)]);
         };
-        // the neighbor after a pixel across its edge; the one before mirrors it
         constexpr std::array<std::array<int, 2>, 4> Across = {
             {{1, 0}, {0, 1}, {1, 1}, {-1, 1}}
         };
@@ -185,8 +179,6 @@ namespace
         return kept;
     }
 
-    // 1 where a thinned edge is among the strongest `density` of all pixels;
-    // ties at the threshold are kept
     std::vector<Crowy::u8> keepStrongest(
         const std::vector<Crowy::u16>& magnitudes,
         Crowy::f64 density
@@ -217,7 +209,6 @@ namespace
         return mask;
     }
 
-    // a (2 radius + 1)-pixel square maximum, rows then columns
     std::vector<Crowy::u8> dilate(
         const std::vector<Crowy::u8>& mask,
         Crowy::u32 width,
@@ -226,7 +217,6 @@ namespace
     ) {
         using namespace Crowy;
 
-        // the window's count slides along a line of `size` cells `stride` apart
         const auto slide =
             [radius](const u8* in, u8* out, u32 size, usize stride) {
                 u32 inside = 0;
@@ -253,7 +243,6 @@ namespace
         return square;
     }
 
-    // the tile of the 10 x 10 grid where A's edges find B's least
     void rankEdgeTiles(Crowy::EdgeComparison& result) {
         using namespace Crowy;
 
@@ -293,8 +282,6 @@ namespace
         }
     }
 
-    // the offset at which each picture's edges land exactly on the other's
-    // most often
     void findEdgeShift(
         Crowy::EdgeComparison& result,
         const std::vector<Crowy::u8>& lenientA,
@@ -320,7 +307,6 @@ namespace
         if(total == 0)
             return;
 
-        // how many of `edges`, moved by (dx, dy), land on `mask`
         const auto landing = [&](const EdgePoints& edges,
                                  const std::vector<u8>& mask,
                                  i64 dx,
@@ -436,7 +422,6 @@ namespace Crowy
 
     std::vector<u8> paintHeatMap(const ImageComparison& comparison) {
         const int tolerance = comparison.tolerance.channelDelta;
-        // the deltas a failing pixel can have past the first, tolerance + 1
         const int failRange = 254 - tolerance;
 
         std::vector<u8> pixels(comparison.delta.size() * 4);
@@ -453,7 +438,6 @@ namespace Crowy
                 pixel[1] = static_cast<u8>(green);
             }
             else if(d > 0) {
-                // the floor of 64 keeps a difference apart from black
                 const auto grey = 64 + (191 * d + tolerance / 2) / tolerance;
                 pixel[0] = pixel[1] = pixel[2] = static_cast<u8>(grey);
             }

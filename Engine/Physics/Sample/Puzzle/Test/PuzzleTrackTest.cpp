@@ -74,7 +74,6 @@ TEST(PuzzleTrack, EasingShapesTheQuarter) {
         Easing easing;
         f32 x;
     };
-    // a quarter of the way through the time
     for(const auto [easing, x]: {
             Case{Easing::Linear, 0.25f},
             Case{Easing::Smooth, 0.15625f},
@@ -131,7 +130,6 @@ TEST(PuzzleTrack, HoldsATurnedPoseExactly) {
 }
 
 TEST(PuzzleTrack, TakesTheShorterWay) {
-    // the negated identity is the same orientation: nothing turns
     const auto track = PoseTrack{
         .keys = {
             PoseKey{

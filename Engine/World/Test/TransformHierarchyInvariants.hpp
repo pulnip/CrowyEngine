@@ -35,8 +35,6 @@ namespace Crowy
         };
     }
 
-    // Knows nothing about TransformHierarchy, so a hand-broken view can be fed
-    // in to check that the checker itself still bites.
     inline bool CheckInvariants(
         const HierarchyView& view,
         Str* outError = nullptr
@@ -62,7 +60,6 @@ namespace Crowy
             }
         }
 
-        // I3. handles round trip both ways
         for(usize i = 0; i < count; ++i) {
             const auto& node = nodes[i];
 
@@ -86,7 +83,6 @@ namespace Crowy
                 );
             }
 
-            // asked before IndexOf, which asserts on a slot that is not living
             if(!node.IsRoot() && !view.slots->IsLiving(node.parentSlot)) {
                 return fail(
                     std::format(
@@ -112,7 +108,6 @@ namespace Crowy
             }
         }
 
-        // I1. a parent always sits in front of its children
         for(usize i = 0; i < count; ++i) {
             const auto& node = nodes[i];
 
@@ -135,7 +130,6 @@ namespace Crowy
             }
         }
 
-        // I2. a subtree fills exactly [i, i + subtreeSize)
         for(usize i = 0; i < count; ++i) {
             const auto end = i + nodes[i].subtreeSize;
             if(end > count) {
@@ -174,7 +168,6 @@ namespace Crowy
             }
         }
 
-        // I4. the roots together cover everything, exactly once
         usize rooted = 0;
         for(const auto& node: nodes) {
             if(node.IsRoot()) {

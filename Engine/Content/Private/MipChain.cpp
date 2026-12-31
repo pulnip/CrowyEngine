@@ -49,8 +49,6 @@ namespace Crowy
             );
         }
 
-        // the source span a destination texel covers, [first, last): two
-        // texels, and the last one also takes an odd edge's leftover
         constexpr std::pair<u32, u32> footprint(
             u32 index,
             u32 source,

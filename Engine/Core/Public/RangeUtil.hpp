@@ -7,7 +7,7 @@
 
 namespace Crowy
 {
-    // the elements of `keys` that `known` does not list, in their order
+    // the `keys` that `known` does not list
     template<std::ranges::input_range Keys, std::ranges::input_range Known>
     inline constexpr auto stray(Keys&& keys, const Known& known) {
         std::vector<std::ranges::range_value_t<Keys>> found;

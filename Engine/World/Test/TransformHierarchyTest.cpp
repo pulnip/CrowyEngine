@@ -98,7 +98,6 @@ TEST_F(TransformHierarchyTest, ReadsThroughAConstReference) {
 
     EXPECT_TRUE(readOnly.IsValid(committed));
     expectSameTransform(readOnly.GetLocalTransform(committed), makeLocal(1.0f));
-    // pending nodes read through the same door
     expectSameTransform(
         readOnly.GetLocalTransform(uncommitted),
         makeLocal(2.0f)
@@ -112,7 +111,6 @@ TEST_F(TransformHierarchyTest, CreationIsDeferredButHandleIsValid) {
 
     EXPECT_TRUE(hierarchy.IsValid(handle));
     EXPECT_TRUE(hierarchy.HasPendingChanges());
-    // the array has not moved yet
     EXPECT_EQ(hierarchy.Size(), 0u);
 
     Commit();
@@ -138,7 +136,6 @@ TEST_F(TransformHierarchyTest, ChildAttachesToParent) {
     auto parent = commitedNode();
     auto child = hierarchy.CreateNode(parent);
 
-    // structural queries answer as of the last commit
     EXPECT_FALSE(hierarchy.GetParent(child).IsValid());
     EXPECT_EQ(hierarchy.GetChildCount(parent), 0);
 
@@ -175,7 +172,6 @@ TEST_F(TransformHierarchyTest, SiblingsShareOneParent) {
     EXPECT_EQ(hierarchy.GetParent(third), parent);
 }
 
-// world transforms cannot see sibling order, so the array itself has to say it
 TEST_F(TransformHierarchyTest, SiblingsKeepCreationOrderInTheArray) {
     auto parent = hierarchy.CreateNode();
     auto first = hierarchy.CreateNode(parent);
@@ -197,7 +193,6 @@ TEST_F(TransformHierarchyTest, ChildLandsBehindAnExistingDeepSubtree) {
     auto leaf = hierarchy.CreateNode(branch);
     Commit();
 
-    // root's subtree is 3 long now, so the newcomer has to clear all of it
     auto late = hierarchy.CreateNode(root);
     Commit();
 
@@ -246,7 +241,6 @@ TEST_F(TransformHierarchyTest, DestructionIsDeferredButHandleDiesNow) {
 
     EXPECT_FALSE(hierarchy.IsValid(handle));
     EXPECT_TRUE(hierarchy.HasPendingChanges());
-    // the array has not moved yet
     EXPECT_EQ(hierarchy.Size(), 1);
 
     Commit();
@@ -263,7 +257,6 @@ TEST_F(TransformHierarchyTest, SubtreeGoesLeafFirstInOneCommit) {
     auto tail = hierarchy.CreateNode(root);
     Commit();
 
-    // the whole subtree in one batch, deepest first
     hierarchy.DestroyNode(leaf);
     hierarchy.DestroyNode(branch);
     hierarchy.DestroyNode(tail);
@@ -325,7 +318,6 @@ TEST_F(TransformHierarchyTest, DestroyingLeafShrinksItsAncestors) {
     EXPECT_EQ(hierarchy.GetChildCount(root), 1);
     EXPECT_EQ(hierarchy.GetParent(branch), root);
 
-    // the shrunk chain still accepts a newcomer at the right place
     auto late = hierarchy.CreateNode(root);
     Commit();
 
@@ -343,7 +335,6 @@ TEST_F(TransformHierarchyTest, DestroySubtreeTakesEveryDescendant) {
     std::vector<TransformHandle> destroyed;
     hierarchy.DestroySubtree(branch, destroyed);
 
-    // the caller never named leaf, so it has to be told
     EXPECT_EQ(destroyed.size(), 2);
     EXPECT_FALSE(hierarchy.IsValid(branch));
     EXPECT_FALSE(hierarchy.IsValid(leaf));
@@ -432,7 +423,6 @@ TEST_F(TransformHierarchyTest, DestroyingAnAlreadyDeadHandleIsIgnored) {
     std::vector<TransformHandle> destroyed;
     hierarchy.DestroySubtree(root, destroyed);
 
-    // a caller sweeping its own list may name the same node again
     hierarchy.DestroyNode(leaf);
     hierarchy.DestroyNode(root);
     hierarchy.DestroySubtree(root, destroyed);
@@ -459,7 +449,6 @@ TEST_F(TransformHierarchyTest, DestroyNodeInvalidatesOnlyItsHandle) {
     EXPECT_TRUE(hierarchy.IsValid(third));
     EXPECT_EQ(hierarchy.Size(), 2);
 
-    // the survivor behind the hole moved, its handle must still find it
     expectSameTransform(hierarchy.GetLocalTransform(first), makeLocal(1.0f));
     expectSameTransform(hierarchy.GetLocalTransform(third), makeLocal(3.0f));
 }

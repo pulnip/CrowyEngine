@@ -13,17 +13,12 @@ using namespace Crowy;
 
 namespace
 {
-    // The tests keep their values around 1, and a world matrix here is a
-    // handful of multiply-adds on f32, which holds about 7 decimal digits. 1e-5
-    // leaves an order of magnitude of room over the error that can actually
-    // accumulate.
     constexpr f32 EPSILON = 1e-5f;
 
     Transform translation(Vec3 position) {
         return Transform{.position = position};
     }
 
-    // right hand rule, around +Z
     Transform rotationZ(f32 radian) {
         return Transform{
             .rotation =
@@ -87,7 +82,6 @@ TEST_F(TransformWorldTest, ChildIsParentTimesLocal) {
     EXPECT_NEAR(positionOf(hierarchy.GetWorldMatrix(child)).y, 2.0f, EPSILON);
 }
 
-// catches a flipped multiplication order, which a translation-only case cannot
 TEST_F(TransformWorldTest, ParentRotationCarriesTheChildAround) {
     constexpr f32 QUARTER_TURN = std::numbers::pi_v<f32> / 2;
 
@@ -96,7 +90,6 @@ TEST_F(TransformWorldTest, ParentRotationCarriesTheChildAround) {
 
     hierarchy.UpdateWorldTransforms();
 
-    // the child's +X offset comes out along +Y once the parent turned it
     auto position = positionOf(hierarchy.GetWorldMatrix(child));
     EXPECT_NEAR(position.x, 0.0f, EPSILON);
     EXPECT_NEAR(position.y, 1.0f, EPSILON);
@@ -132,7 +125,6 @@ TEST_F(TransformWorldTest, DeepChainNeedsNoRecursion) {
 
     hierarchy.UpdateWorldTransforms();
 
-    // whole steps along one axis, so f32 carries them exactly
     for(usize i = 0; i < DEPTH; ++i) {
         ASSERT_EQ(
             positionOf(hierarchy.GetWorldMatrix(chain[i])).x,
@@ -147,7 +139,6 @@ TEST_F(TransformWorldTest, WorldFollowsAStructuralChange) {
     auto second = Create(root, translation(Vec3{2.0f, 0.0f, 0.0f}));
     hierarchy.UpdateWorldTransforms();
 
-    // first moves out from under root, so second slides forward in the array
     hierarchy.DestroyNode(first);
     hierarchy.CommitStructuralChanges();
     hierarchy.UpdateWorldTransforms();

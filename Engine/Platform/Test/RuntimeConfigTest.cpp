@@ -51,7 +51,6 @@ TEST(RuntimeConfig, OtherDocumentTypesAreRefused) {
     );
 }
 
-// a typo on the command line is loud, unlike an env var nobody reads
 TEST(RuntimeConfig, CommandLineRefusesWhatItDoesNotKnow) {
     RuntimeConfig config;
 
@@ -107,10 +106,8 @@ TEST(RuntimeConfig, CommandLineRefusesAFrameCaptureItCannotTake) {
     refused(captureFlag);
     refused(captureFlag, sixty);
     refused(captureFlag, zero, path);
-    // the frame comes first, so a path where it goes is caught
     refused(captureFlag, path, sixty);
     refused(captureFlag, word, path);
-    // two dumps of one frame, or into one file
     refused(captureFlag, sixty, path, captureFlag, sixty, other);
     refused(captureFlag, sixty, path, captureFlag, ninety, path);
 }
@@ -149,7 +146,6 @@ TEST(RuntimeConfig, CommandLineRefusesAnExitItCannotTake) {
     refused(exitFlag);
     refused(exitFlag, zero);
     refused(exitFlag, word);
-    // a capture past the exit would never be written; either order is caught
     refused(exitFlag, thirty, captureFlag, sixty, path);
     refused(captureFlag, sixty, path, exitFlag, thirty);
 }
@@ -162,7 +158,6 @@ TEST(RuntimeConfig, CommandLineTakesHold) {
     applyCommandLine(config, std::array{holdFlag});
     EXPECT_TRUE(config.hold);
 
-    // still loud about whatever follows it
     static char misspelled[] = "--confg";
     EXPECT_THROW(
         applyCommandLine(config, std::array{holdFlag, misspelled}),
@@ -170,7 +165,6 @@ TEST(RuntimeConfig, CommandLineTakesHold) {
     );
 }
 
-// kept as given: Main resolves it against the cwd it was launched from
 TEST(RuntimeConfig, CommandLineTakesTheProjectFolder) {
     RuntimeConfig config;
     EXPECT_FALSE(config.project);

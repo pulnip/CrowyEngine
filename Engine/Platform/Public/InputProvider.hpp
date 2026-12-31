@@ -26,7 +26,7 @@ namespace Crowy
     public:
         CROWY_DECLARE_INTERFACE(InputProvider)
 
-        // Call After All Event Process Done
+        // call after the frame's events
         virtual bool IsKeyDown(KeyCode) const noexcept = 0;
 
         bool IsKeyPressed(KeyCode keyCode) const noexcept {
@@ -40,9 +40,8 @@ namespace Crowy
             return releasedState.test(ordKey);
         }
 
-        // The reads of a key the UI may be holding back: held, and a press
-        // this frame, whatever the UI took. A provider with no gate has no
-        // difference to show.
+        // whatever the UI took; the same as the gated reads in a provider with
+        // no gate
         virtual bool IsKeyDownUngated(KeyCode keyCode) const noexcept {
             return IsKeyDown(keyCode);
         }
@@ -86,7 +85,7 @@ namespace Crowy
             pressedState.set(ordKey);
             ungatedPressedState.set(ordKey);
         }
-        // a press the UI took: only the ungated read sees it
+        // only the ungated read sees it
         void PressKeyBehindGate(KeyCode keyCode) noexcept {
             auto ordKey = static_cast<usize>(keyCode);
 
@@ -114,7 +113,6 @@ namespace Crowy
         void SetCurrentMousePos(Vec2 pos) noexcept {
             SetMouseMotion(pos, pos - mouse.pos);
         }
-        // the motion a frame reports, apart from where the mouse ended up
         void SetMouseMotion(Vec2 pos, Vec2 dpos) noexcept {
             mouse.dpos = dpos;
             mouse.pos = pos;

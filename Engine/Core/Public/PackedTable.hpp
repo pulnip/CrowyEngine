@@ -28,7 +28,6 @@ namespace Crowy
     private:
         Slots slots;
         Rows rows;
-        // the direction HandleTable does not store, needed by swap-remove
         RowOwners slotOfRow;
 
     public:

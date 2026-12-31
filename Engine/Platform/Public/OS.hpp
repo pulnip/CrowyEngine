@@ -31,7 +31,6 @@ namespace Crowy
 
         RHIDevice& Device() const noexcept;
         const RuntimeConfig& Config() const noexcept;
-        // the loop's time, hold gate, frame number and quit request
         FrameClock& Clock() noexcept;
 
         inline static OS* Get() { return singleton; }
@@ -39,10 +38,9 @@ namespace Crowy
         const InputProvider& GetInputProvider() const noexcept;
         InputStatus ReadInput() const noexcept;
 
-        // the window's title; Config() keeps the configured one
+        // Config() keeps the configured one
         void SetWindowTitle(StrView title);
 
-        // a --port-input run's input, taken by the next frame that advances
         void PushInput(const InputEvent&);
     };
 

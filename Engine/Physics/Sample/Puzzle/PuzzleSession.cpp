@@ -92,7 +92,6 @@ namespace Crowy
         }
     }
 
-    // every track every tick, toward where its key puts it after this Step
     void PuzzleSession::driveTracks() {
         const auto next = world->TickCount() + 1;
         for(const auto& track: scriptOf(puzzle, mode).tracks) {

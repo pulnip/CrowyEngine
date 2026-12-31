@@ -154,7 +154,6 @@ TEST(World, ADestroyTakesTheSubtreeAtOnce) {
     EXPECT_TRUE(world.IsValid(other));
 
     world.Frame(0.0);
-    // the freed slots go to new actors, and the old handles stay dead
     world.Spawn();
     world.Spawn();
     EXPECT_FALSE(world.IsValid(parent));
@@ -298,7 +297,6 @@ TEST(World, AGivenFileIdPutsLaterSpawnsAboveIt) {
     const auto next = world.Spawn();
     EXPECT_EQ(world.FileId(next), 11);
 
-    // a lower id given later leaves the next spawn above the highest
     world.SetFileId(next, 3);
     EXPECT_EQ(world.FileId(world.Spawn()), 12);
 }
@@ -353,7 +351,6 @@ TEST(World, ARemovalMovesTheLastRowIntoTheHole) {
     world.Frame(0.0);
 
     world.Remove<WorldMarker>(actors[0]);
-    // still there until Sync
     EXPECT_EQ(world.Get<WorldMarker>(actors[0])->value, 1);
 
     world.Frame(0.0);
@@ -423,7 +420,6 @@ TEST(World, HooksRunAtSyncAroundTheRow) {
     world.Remove<WorldHooked>(kept);
     world.Destroy(destroyed);
     world.Frame(0.0);
-    // the dying leave before the removals
     EXPECT_EQ(
         hookCalls,
         (std::vector<Str>{"add 7", "add 8", "remove 8", "remove 7"})
@@ -432,7 +428,6 @@ TEST(World, HooksRunAtSyncAroundTheRow) {
 
 namespace
 {
-    // the marker values an Extract system sees changed, per frame
     std::vector<std::vector<i32>> extracted;
 
     void recordChanges(World& world, const FrameTime&) {
@@ -479,7 +474,6 @@ TEST(WorldChanges, AWriteIsTheNextExtractsChange) {
     world.Frame(0.0);
 
     world.Write<WorldMarker>(written)->value = 5;
-    // written twice, reported once
     world.Write<WorldMarker>(written)->value = 6;
     world.Frame(0.0);
 

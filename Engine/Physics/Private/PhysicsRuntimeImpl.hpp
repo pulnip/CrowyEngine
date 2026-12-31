@@ -13,8 +13,7 @@
 
 namespace Crowy
 {
-    // Jolt's allocator, hooks, factory and registered types, set up before
-    // anything else allocates through them and torn down last
+    // set up before anything else allocates through Jolt, torn down last
     class JoltGlobals {
     private:
         RAII<JPH::Factory> factory;

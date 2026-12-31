@@ -121,8 +121,8 @@ namespace Crowy
             return HeadParse::Complete;
         }
 
-        // nlohmann: "[json.exception.parse_error.101] parse error at line 1,
-        // column 8: syntax error while parsing value - unexpected ..."
+        // nlohmann's text: "[json.exception.parse_error.101] parse error at
+        // line 1, column 8: ..."
         Str briefParseError(StrView what) {
             if(what.starts_with('[')) {
                 if(const auto close = what.find("] "); close != StrView::npos)
@@ -571,7 +571,6 @@ namespace Crowy
 
             return;
         }
-        // a misspelt "args" would otherwise run the verb with none
         constexpr std::array<StrView, 2> RequestKeys{"cmd", "args"};
         if(const auto unknown = stray(doc.asTable()->keys(), RequestKeys);
            !unknown.empty()) {
@@ -614,7 +613,6 @@ namespace Crowy
 
             return;
         }
-        // a key the verb does not read would be dropped without a word
         const auto& keys = verb->second.keys;
         const auto unknown = args != nullptr
                                  ? stray(args->asTable()->keys(), keys)

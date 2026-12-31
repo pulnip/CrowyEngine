@@ -15,18 +15,13 @@ namespace
     constexpr u32 Plunger = 7;
     constexpr f32 BuoyRadius = 0.2f;
     constexpr f32 Surface = 1.2f;
-    // where the plunger lets go
     constexpr u64 HoldEnds = 90;
 
-    // what one run of the buoy shows after the hold
     struct BuoyRun {
         f32 heldAt = 0.0f;
-        // rising, as its bottom comes out of the water
         std::optional<f32> surfacingSpeed;
         f32 apex = 0.0f;
-        // off the plunger's line, which a clean rise never leaves
         f32 drift = 0.0f;
-        // whether the buoy's top went under while held
         bool submerged = false;
     };
 
@@ -49,7 +44,6 @@ namespace
             if(!run.surfacingSpeed && velocity.y > 0.0f &&
                position.y - BuoyRadius >= Surface)
                 run.surfacingSpeed = velocity.y;
-            // the first rise's top
             if(!run.surfacingSpeed || velocity.y > 0.0f)
                 run.apex = std::max(run.apex, position.y);
         }
@@ -63,7 +57,6 @@ TEST(BuoyPop, FloatsWhereItStarts) {
     PuzzleSession session(runtime, PuzzleKind::BuoyPop, PuzzleMode::Solution);
     const auto& world = session.GetWorld();
     const auto buoy = session.HandleOf(Buoy);
-    // the plunger, a centimeter above, has not reached it yet
     for(u64 tick = 1; tick <= 4; ++tick) {
         session.Tick();
         EXPECT_NEAR(world.PoseOf(buoy).position.y, 1.255154f, 0.005f)
@@ -82,13 +75,11 @@ TEST(BuoyPop, SolutionPopsThroughTheHoop) {
     PuzzleSession session(runtime, PuzzleKind::BuoyPop, PuzzleMode::Solution);
     const auto run = runBuoy(session);
 
-    // 0.6 m deep, wholly under
     EXPECT_NEAR(run.heldAt, 0.6f, 0.01f);
     EXPECT_TRUE(run.submerged);
     ASSERT_TRUE(run.surfacingSpeed.has_value());
     EXPECT_GT(*run.surfacingSpeed, 3.5f);
     EXPECT_LT(*run.surfacingSpeed, 4.3f);
-    // its top clears the hoop's 1.7 by more than its own height
     EXPECT_GT(run.apex, 2.0f);
     EXPECT_LT(run.drift, 0.01f);
 
@@ -110,12 +101,10 @@ TEST(BuoyPop, ControlStopsShortOfTheHoop) {
     PuzzleSession session(runtime, PuzzleKind::BuoyPop, PuzzleMode::Control);
     const auto run = runBuoy(session);
 
-    // 0.15 m deep: its top stays out of the water
     EXPECT_NEAR(run.heldAt, 1.05f, 0.01f);
     EXPECT_FALSE(run.submerged);
     ASSERT_TRUE(run.surfacingSpeed.has_value());
     EXPECT_LT(*run.surfacingSpeed, 1.6f);
-    // its top only reaches the hoop
     EXPECT_LT(run.apex, 1.6f);
     EXPECT_LT(run.drift, 0.01f);
 

@@ -7,7 +7,6 @@
 
 #include "Primitives.hpp"
 
-// component by component: Jolt's vectors are 16-byte SIMD values
 namespace Crowy
 {
     inline JPH::Vec3 toJolt(Vec3 v) noexcept {

@@ -26,7 +26,6 @@ namespace Crowy
         if(mode == Mode::Free)
             return Gate::Free;
 
-        // a counted run that has reached its frame becomes a plain hold
         if(IsHeld(lastFrame)) {
             mode = Mode::Held;
             return Gate::Hold;
@@ -52,7 +51,6 @@ namespace Crowy
         case Frames:
             return lastFrame + target;
         case Until:
-            // a frame already passed holds at once
             return std::max(target, lastFrame);
         }
         return std::nullopt;

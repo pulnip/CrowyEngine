@@ -176,7 +176,6 @@ bool deepEqual(const DOM::Value& a, const DOM::Value& b) {
     case Int:
         return *a.asInt() == *b.asInt();
     case Float:
-        // text read back from an f32 is the f32, not its widened value
         if(a.asSingle() || b.asSingle())
             return static_cast<f32>(*a.asFloat()) ==
                    static_cast<f32>(*b.asFloat());
@@ -283,8 +282,6 @@ TEST(Serializer, AnF32WritesAsItsOwnShortestText) {
         "0.10000000149011612"
     );
 
-    // every f32 reads back as itself; 7.038531e-26 read as an f64 lands on
-    // the tie between two f32 and rounds to the other one
     for(const f32 value:
         {0.1f, 1.0f / 3.0f, 3.4e38f, 1.4e-45f, -2.5e-7f, 7.038531e-26f}) {
         const auto back = parseJsonString(emitJson(DOM::Value::from(value)));

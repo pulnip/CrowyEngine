@@ -12,7 +12,6 @@ using namespace Crowy;
 
 namespace
 {
-    // the bounds of the box's eight corners carried one by one
     AABB3D bruteForce(const Mat4& m, const AABB3D& box) {
         Vec3 low{1e30f, 1e30f, 1e30f};
         Vec3 high{-1e30f, -1e30f, -1e30f};
@@ -47,8 +46,6 @@ namespace
     }
 }
 
-// a footprint-centered box, not one around the origin, under a yaw, a
-// per-axis scale that makes the matrix asymmetric, and an offset
 TEST(TransformAABB, MatchesTheCornersUnderYawScaleAndOffset) {
     const AABB3D model{
         .center = {0.0f, 1.0f, 0.0f},

@@ -6,7 +6,6 @@
 
 using namespace Crowy;
 
-// every byte value against SRGB.slang's formula: lerp(lo, hi, step(0.04045, x))
 TEST(ColorSpace, MatchesTheShaderCurve) {
     for(u32 byte = 0; byte < 256; ++byte) {
         const auto x = static_cast<f32>(byte) / 255.0f;
@@ -20,7 +19,6 @@ TEST(ColorSpace, MatchesTheShaderCurve) {
 }
 
 TEST(ColorSpace, AppliesPerChannel) {
-    // #F2B705, the axis probe's core
     const auto color =
         srgbToLinear(Vec3{242.0f / 255.0f, 183.0f / 255.0f, 5.0f / 255.0f});
     EXPECT_NEAR(color.x, 0.88792f, 1e-5f);

@@ -75,7 +75,6 @@ TEST_F(WorldAccessorTest, WorldRotationComposesTheChain) {
 
     hierarchy.UpdateWorldTransforms();
 
-    // two quarter turns about +Z make a half turn
     auto rotation = hierarchy.GetWorldRotation(child);
     auto expected = Vec4{0.0f, 0.0f, std::sin(QUARTER), std::cos(QUARTER)};
     EXPECT_NEAR(std::abs(dot(rotation, expected)), 1.0f, EPSILON);
@@ -136,15 +135,12 @@ TEST_F(WorldAccessorTest, UpdateWarnsOnceAndOnlyBelowAnUnevenScale) {
     Create(uneven, Transform::Identity());
     Create(Transform::Identity());
 
-    // nobody asked for a rotation, the scene itself is what is being reported;
-    // the uneven node's own matrix is exact, so only its child is
     hierarchy.UpdateWorldTransforms();
 
     EXPECT_FALSE(HasWarned(FlagsAt(0)));
     EXPECT_TRUE(HasWarned(FlagsAt(1)));
     EXPECT_FALSE(HasWarned(FlagsAt(2)));
 
-    // the bit is what keeps the next frame from logging again
     hierarchy.UpdateWorldTransforms();
     EXPECT_FALSE(HasWarned(FlagsAt(0)));
     EXPECT_TRUE(HasWarned(FlagsAt(1)));
@@ -161,7 +157,6 @@ TEST_F(WorldAccessorTest, RotationSurvivesAZeroScale) {
 
     hierarchy.UpdateWorldTransforms();
 
-    // reading the rotation back out of the basis would divide by zero here
     auto rotation = hierarchy.GetWorldRotation(child);
     auto expected = Vec4{0.0f, 0.0f, std::sin(QUARTER), std::cos(QUARTER)};
     EXPECT_NEAR(std::abs(dot(rotation, expected)), 1.0f, EPSILON);
@@ -176,7 +171,6 @@ TEST_F(WorldAccessorTest, RotationSurvivesAMirroringScale) {
 
     hierarchy.UpdateWorldTransforms();
 
-    // the mirror stays in the scale, it does not leak into the rotation
     auto rotation = hierarchy.GetWorldRotation(mirrored);
     auto expected =
         Vec4{0.0f, 0.0f, std::sin(QUARTER / 2), std::cos(QUARTER / 2)};

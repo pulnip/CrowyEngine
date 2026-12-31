@@ -83,8 +83,7 @@ namespace Crowy
 
         void describeType(const TypeOps& type, DOM::Table& entry) {
             const auto* nested = nestedDesc(type);
-            // a struct's TypeOps name is the compiler's; the desc has the
-            // registered one
+            // a struct's TypeOps name is the compiler's
             entry.emplace(
                 "type",
                 nested != nullptr ? nested->name : Str(type.name)
@@ -283,8 +282,6 @@ namespace Crowy
             return;
         }
 
-        // a whole-struct write would go through applyProperties, which writes
-        // what binds before it reports the rest; the port answers per leaf
         if(nestedDesc(*checked.type) != nullptr) {
             reply.Error(
                 std::format(

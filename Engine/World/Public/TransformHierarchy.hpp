@@ -16,7 +16,7 @@ namespace Crowy
 {
     struct TransformNode;
 
-    // The index in this handle is a slot number, not a node array position
+    // the index is a slot, not a position in the node array
     using TransformHandle = GenericHandle<TransformNode>;
     using TransformNodeTable = HandleTable<TransformNode>;
     using TransformSlot = TransformNodeTable::Slot;
@@ -24,25 +24,22 @@ namespace Crowy
 
     struct TransformNode {
         static constexpr u32 NON_UNIFORM_IN_CHAIN = 1u << 0;
-        // already warned about, so the log stays readable
         static constexpr u32 WARNED_NON_UNIFORM = 1u << 1;
-        // its world is owed: a local write, a commit that placed it
         static constexpr u32 DIRTY = 1u << 2;
 
         Transform local = Transform::Identity();
         // caches, refreshed by UpdateWorldTransforms
         Mat4 world = unitMat();
-        // composed along the chain instead of read back out of world, which
-        // would divide by a zero scale and read a mirrored basis as a rotation
+        // composed along the chain: a zero or mirrored scale would spoil it if
+        // read back from `world`
         Vec4 worldRotation = unitQuat();
         u32 flags = 0;
 
         TransformSlot slot = TransformSlot::Invalid();
-        // source of truth for the parent link, stays valid while nodes move
+        // the parent link; parentIndex is derived from it
         TransformSlot parentSlot = TransformSlot::Invalid();
-        // derived from parentSlot
         TransformIndex parentIndex = TransformIndex::Invalid();
-        // subtree node count, including this node
+        // including this node
         usize subtreeSize = 1;
 
         bool IsRoot() const noexcept { return !parentSlot.IsValid(); }
@@ -52,8 +49,7 @@ namespace Crowy
     // at CommitStructuralChanges; handles and local transforms do not wait.
     class TransformHierarchy {
     private:
-        // a slot whose node is not in the array yet: never a position, but
-        // valid, so its handle is too
+        // a slot whose node is not in the array yet
         static constexpr TransformIndex PENDING_INDEX{
             TransformIndex::INVALID - 1
         };
@@ -62,8 +58,7 @@ namespace Crowy
             TransformSlot slot;
             TransformSlot parentSlot;
         };
-        // Slots, not indexes: every command before this one moves nodes around,
-        // so the position has to be looked up when the turn comes.
+        // slots, since each command before this one moves nodes
         struct PendingReparent {
             TransformSlot slot;
             TransformSlot parentSlot;
@@ -78,9 +73,7 @@ namespace Crowy
         std::unordered_map<TransformSlot, Transform> pendingLocals;
         std::unordered_set<TransformSlot> pendingDestroys;
 
-        // slots marked since the last update; one may have died since
         std::vector<TransformSlot> dirtySlots;
-        // what the last update recomputed, in preorder
         std::vector<TransformHandle> updated;
 
     private:
@@ -117,18 +110,16 @@ namespace Crowy
             TransformHandle parent,
             const Transform& local = Transform::Identity()
         );
-        // asserts unless every descendant is already destroyed; an invalid
-        // handle is ignored
+        // the descendants must be destroyed already
         void DestroyNode(TransformHandle handle);
-        // invalidates handles the caller never named; each lands in
-        // outDestroyed
+        // each invalidated handle lands in outDestroyed
         void DestroySubtree(
             TransformHandle handle,
             std::vector<TransformHandle>& outDestroyed
         );
 
-        // An invalid parent promotes to root. Asserts on a parent that sits
-        // inside the moved subtree.
+        // an invalid parent makes it a root; the parent must be outside the
+        // moved subtree
         void SetParent(TransformHandle handle, TransformHandle newParent);
 
         void CommitStructuralChanges();
@@ -141,8 +132,7 @@ namespace Crowy
         TransformHandle GetParent(TransformHandle handle) const noexcept;
         usize GetChildCount(TransformHandle handle) const noexcept;
 
-        // a destroyed node keeps its place until the commit, but its handle
-        // dies at once, as a created one lives at once
+        // true from CreateNode and false from DestroyNode, before the commit
         bool IsValid(TransformHandle handle) const noexcept {
             return slots.IsValid(handle) &&
                    !pendingDestroys.contains(
@@ -155,8 +145,7 @@ namespace Crowy
         ) const noexcept {
             return localTransform(handle);
         }
-        // to write in place: the node is marked now, so the write must land
-        // before the next UpdateWorldTransforms
+        // write before the next UpdateWorldTransforms
         Transform& WriteLocalTransform(TransformHandle handle) noexcept {
             markDirty(handle);
             return localTransform(handle);
@@ -169,10 +158,8 @@ namespace Crowy
             markDirty(handle);
         }
 
-        // world transform: the marked subtrees only
         void UpdateWorldTransforms();
-        // the nodes the last UpdateWorldTransforms recomputed, in preorder,
-        // until the next one
+        // in preorder, until the next update
         std::span<const TransformHandle> GetUpdatedNodes() const noexcept {
             return updated;
         }
@@ -183,15 +170,13 @@ namespace Crowy
         Vec3 GetWorldPosition(TransformHandle handle) const noexcept {
             return static_cast<Vec3>(nodeOf(handle).world[3]);
         }
-        // the rotation of the TRS chain; under an uneven scale it is not
-        // GetWorldMatrix's, which carries shear as well
+        // without the shear an uneven scale puts in GetWorldMatrix
         Vec4 GetWorldRotation(TransformHandle handle) const noexcept {
             return nodeOf(handle).worldRotation;
         }
 
-        // committed nodes only
         usize Size() const noexcept { return nodes.size(); }
-        // committed nodes in preorder, so a parent comes before its children
+        // committed nodes, a parent before its children
         TransformHandle HandleAt(usize index) const noexcept {
             CROWY_ASSERT(index < nodes.size());
 
@@ -215,7 +200,6 @@ namespace Crowy
         ) const noexcept;
         void insertNode(TransformIndex at, TransformNode node);
         void moveBlock(TransformIndex from, usize size, TransformIndex to);
-        // Keeps the slot table pointing at nodes that a shift moved
         void rebindFrom(TransformIndex from) noexcept;
         void growAncestors(TransformSlot parentSlot, usize count = 1) noexcept;
         void shrinkAncestors(
@@ -223,10 +207,8 @@ namespace Crowy
             usize count = 1
         ) noexcept;
 
-        // The only place allowed to write parentIndex
         void rebuildParentIndexes() noexcept;
 
-        // a pending node needs none: its commit marks it
         void markDirty(TransformHandle handle) noexcept;
         void markDirty(TransformNode& node);
         void updateNode(usize index);

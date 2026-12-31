@@ -8,8 +8,6 @@
 
 namespace Crowy
 {
-    // For a failure that is a bug where it happens, such as geometry the code
-    // itself builds: the caller stops with the reason.
     template<typename T>
     T valueOrThrow(std::expected<T, Str> result) {
         if(!result)

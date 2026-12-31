@@ -25,7 +25,7 @@ namespace Crowy
         ~GenericHandle() = default;
         CROWY_DECLARE_TRANSFERABLE_NOEXCEPT(GenericHandle)
 
-        // Notice! This doesn't mean pointed slot (in Container) is valid.
+        // only its container knows whether the slot is still live
         bool IsValid() const noexcept { return index != INVALID_INDEX; }
 
         usize GetIndex() const noexcept { return index; }

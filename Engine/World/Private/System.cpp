@@ -38,7 +38,6 @@ namespace Crowy
                     dependents[before].push_back(&system);
             }
 
-            // a sorted set, so the next ready system is the first by name
             std::set<Str> ready;
             for(const auto& [name, count]: waitingOn) {
                 if(count == 0)

@@ -41,8 +41,6 @@ namespace
         return triangles;
     }
 
-    // the winding normal's agreement with the stored one: +1 or -1 for a
-    // triangle whose corners are not collinear
     f32 windingSign(const Triangle& t) {
         const auto& [a, b, c] = t.corners;
         const auto winding =
@@ -57,7 +55,6 @@ namespace
         return (a.position + b.position + c.position) / 3.0f;
     }
 
-    // the texel a face's UVs name, as #RRGGBB
     u32 paletteColor(const Rgba8View& palette, Vec2 uv) {
         const auto x = static_cast<u32>(uv.x * static_cast<f32>(palette.width));
         const auto y =
@@ -87,15 +84,12 @@ namespace
     }
 }
 
-// MakeBox is the convention's reference: every one of its triangles winds
-// the same way relative to its outward normal, and that way is "front".
 TEST(ModelLoader, MakeBoxDefinesTheFrontWinding) {
     const auto box = MakeBox(0.5f);
     for(const auto& triangle: trianglesOf(box))
         EXPECT_EQ(windingSign(triangle), windingSign(trianglesOf(box).front()));
 }
 
-// the axis probe's table from the content's contract
 TEST(ModelLoader, AxisProbeMatchesItsTable) {
     constexpr f32 Tolerance = 1e-4f;
 
@@ -149,8 +143,6 @@ TEST(ModelLoader, AxisProbeMatchesItsTable) {
     EXPECT_NEAR(core.low.y, 0.0f, Tolerance);
     EXPECT_NEAR(core.high.y, 0.2f, Tolerance);
 
-    // the long arm reaches +Z; a swapped pair of arms is an unconverted
-    // handedness, an arm on a negative axis a rotation instead of the swap
     const auto& longArm = extents[LongArm];
     EXPECT_NEAR(longArm.high.z, 0.5f, Tolerance);
     EXPECT_GT(longArm.high.z - longArm.low.z, longArm.high.x - longArm.low.x);
@@ -190,7 +182,6 @@ TEST(ModelLoader, AxisProbeNormalsPointOutward) {
     }
 }
 
-// the node probe's three boxes as Blender holds them, each in its own space
 TEST(ModelLoader, NodeProbeKeepsItsHierarchy) {
     constexpr f32 Tolerance = 1e-4f;
 
@@ -212,15 +203,12 @@ TEST(ModelLoader, NodeProbeKeepsItsHierarchy) {
         EXPECT_NEAR(actual.y, expected.y, Tolerance);
         EXPECT_NEAR(actual.z, expected.z, Tolerance);
     };
-    // a node's space is the file's with Z negated; the top node turns the
-    // file's front, +Y, to +Z and its up to +Y
     expectNear(base.local.position, zeros());
     expectNear(rotate(unitY(), base.local.rotation), unitZ());
     expectNear(rotate(-unitZ(), base.local.rotation), unitY());
     expectNear(arm.local.position, Vec3{0.1f, 0.0f, -0.1f});
     expectNear(rotate(unitX(), arm.local.rotation), unitY());
     expectNear(arm.local.scale, ones());
-    // the tip's mirror along its own X, however the file splits it
     expectNear(
         transformPoint(modelMat(tip.local), Vec3{1.0f, 1.0f, 1.0f}),
         Vec3{-0.7f, 1.0f, 1.0f}
@@ -253,8 +241,6 @@ TEST(ModelLoader, NodeProbeKeepsItsHierarchy) {
     }
 }
 
-// each node's slots, carried up its chain of local transforms, are the root
-// slots' triangles with the same winding, the mirrored tip's included
 TEST(ModelLoader, NodeSlotsPlacedByTheirChainAreTheRootSlots) {
     constexpr f32 Tolerance = 1e-4f;
 
@@ -287,7 +273,6 @@ TEST(ModelLoader, NodeSlotsPlacedByTheirChainAreTheRootSlots) {
         return norm(a.position - b.position) < Tolerance &&
                norm(a.normal - b.normal) < Tolerance;
     };
-    // a turn of the corners keeps the winding, a swap of two does not
     const auto sameTriangle = [&](const Triangle& a, const Triangle& b) {
         for(usize turn = 0; turn < 3; ++turn) {
             if(sameCorner(a.corners[0], b.corners[turn]) &&
@@ -310,8 +295,6 @@ TEST(ModelLoader, NodeSlotsPlacedByTheirChainAreTheRootSlots) {
     }
 }
 
-// Tools/gen.py's output as the engine reads it: a moving part is the root's
-// child with its origin on the card's anchor, the slots in the card's palette
 TEST(ModelLoader, GeneratedPropPartSitsOnItsAnchor) {
     constexpr f32 Tolerance = 1e-4f;
 
@@ -325,7 +308,6 @@ TEST(ModelLoader, GeneratedPropPartSitsOnItsAnchor) {
     EXPECT_EQ(handle.name, "Handle");
     EXPECT_EQ(handle.parent, 0u);
 
-    // the card's anchor (0, 0, 0.45) is Z up
     const auto anchor =
         transformPoint(modelMat(root.local), handle.local.position);
     EXPECT_NEAR(anchor.x, 0.0f, Tolerance);

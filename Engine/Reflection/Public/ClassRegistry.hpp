@@ -32,9 +32,8 @@ namespace Crowy
     struct TypeDesc {
         Str name;
         const TypeDesc* parent = nullptr;
-        // what creating the type by name goes through
         const TypeOps* ops = nullptr;
-        // registration order, which consumers treat as declaration order
+        // registration order
         std::vector<PropertyDesc> properties;
         StringHashMap<usize> indexByName;
 
@@ -127,8 +126,6 @@ namespace Crowy
             return *slot;
         }
 
-        // a name registered twice stops the process in every build, since
-        // the winner would otherwise be whichever object the linker put first
         void Register(TypeDesc& desc);
     };
 
@@ -215,8 +212,6 @@ namespace Crowy
                 ops.deserialize = &TypeTraits<T>::deserialize;
                 ops.serialize = &TypeTraits<T>::serialize;
             }
-            // the desc may stay empty, which just means
-            // the type was never registered
             if constexpr(std::is_class_v<T> && !ListType<T>) {
                 ops.getDesc = &getDesc<T>;
             }
@@ -266,38 +261,33 @@ namespace Crowy
         return &ops;
     }
 
-    // the registered type this property or type recurses into,
-    // or nullptr when it is a leaf or a list
+    // nullptr for a leaf or a list
     const TypeDesc* nestedDesc(const PropertyDesc&);
     const TypeDesc* nestedDesc(const TypeOps&);
 
-    // what applyProperties could not apply, one message per key, sorted
+    // one message per key that did not apply, sorted
     using PropertyErrors = std::vector<Str>;
 
-    // parents first, then own properties in declaration order; a key the
-    // table lacks keeps the member's value, and everything else that does
-    // not bind is reported while the rest still applies
+    // parents first; a key the table lacks keeps the member's value, and the
+    // rest still applies after an error
     [[nodiscard]] PropertyErrors applyProperties(
         const TypeDesc&,
         void* object,
         const DOM::Value& table
     );
-    // the same walk in the other direction, into one flat table
     void serializeProperties(
         const TypeDesc&,
         const void* object,
         DOM::Value& out
     );
 
-    // one value as a property of its type is applied, its errors under path
     [[nodiscard]] PropertyErrors applyValue(
         const TypeOps&,
         void* member,
         const DOM::Value& value,
         StrView path
     );
-    // one value as a property of its type is written; false when the type
-    // has nothing to write
+    // false when the type has nothing to write
     bool serializeValue(const TypeOps&, const void* member, DOM::Value& out);
 
     template<typename T>
@@ -317,13 +307,10 @@ namespace Crowy
         serializeProperties(desc, object, out);
     }
 
-    // Member is void or const void, as the target was
     template<typename Member>
     struct BasicResolvedProperty {
         Member* member = nullptr;
-        // what member is; null on failure, and error says which segment and why
         const TypeOps* type = nullptr;
-        // the named property's; an element shares its list's
         const PropertyMeta* meta = nullptr;
         Str error;
     };
@@ -331,8 +318,7 @@ namespace Crowy
     using ResolvedProperty = BasicResolvedProperty<void>;
     using ResolvedConstProperty = BasicResolvedProperty<const void>;
 
-    // "a.b[2].c" from target: each interior segment must be a reflected
-    // struct, and an [index] picks one element of a list
+    // a path such as a.b[2].c
     ResolvedProperty resolveProperty(
         void* target,
         const TypeDesc&,

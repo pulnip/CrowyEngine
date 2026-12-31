@@ -142,7 +142,6 @@ namespace Crowy
             );
         }
 
-        // the first motion event moves it from here
         Vec2 mousePos;
         SDL_GetMouseState(&mousePos.x, &mousePos.y);
         SetMouseMotion(mousePos, Vec2{0.0f, 0.0f});
@@ -172,7 +171,6 @@ namespace Crowy
         InputProvider::ConsumeEdge();
         this->gate = gate;
 
-        // the motion events add the frame's delta
         SetMouseMotion(GetMousePos(), Vec2{0.0f, 0.0f});
     }
 
@@ -189,8 +187,8 @@ namespace Crowy
         }
 
         if(!relative && restore) {
-            // still relative, this only moves SDL's own position, which
-            // leaving puts the cursor back at
+            // still relative, so this only moves where SDL puts the cursor on
+            // leaving
             const auto hiddenAt = GetMousePos();
             SDL_WarpMouseInWindow(window, hiddenAt.x, hiddenAt.y);
         }
@@ -199,7 +197,6 @@ namespace Crowy
     }
 
     void SDLInputProvider::OnFocusLost(SDL_Window* window) noexcept {
-        // the cursor stays wherever the other window has it
         SetRelativeMouse(window, false, false);
         mouseHeldState.reset();
     }
@@ -208,7 +205,6 @@ namespace Crowy
         const InputEvent& input,
         SDL_WindowID window
     ) const noexcept {
-        // zeroed: a stray `which` would read as a touch
         SDL_Event event{};
         const auto timestamp = SDL_GetTicksNS();
         const auto pos = GetMousePos();
@@ -218,7 +214,6 @@ namespace Crowy
                 [&](const KeyInput& key) {
                     auto held = keyHeldState;
                     held.set(static_cast<usize>(key.key), key.down);
-                    // as SDL sets it: the modifiers after this key
                     const auto mod = static_cast<SDL_Keymod>(
                         (held.test(static_cast<usize>(KeyCode::Ctrl))
                              ? SDL_KMOD_LCTRL
@@ -307,8 +302,6 @@ namespace Crowy
             if(keyCode == KeyCode::Unknown)
                 break;
 
-            // held whatever the gate, which only hides it, so a release the
-            // UI took still lets go
             keyHeldState.set(static_cast<usize>(keyCode), event.down);
             if(gate.keyboard) {
                 if(event.down)
@@ -329,13 +322,12 @@ namespace Crowy
     void SDLInputProvider::OnPlatformEvent(
         const SDL_MouseMotionEvent& event
     ) noexcept {
-        // a relative look's position is SDL's, clamped to the window
+        // SDL clamps a relative look's position to the window
         if(!relative)
             SetMousePos(Vec2{event.x, event.y});
         if(gate.mouse)
             return;
 
-        // its own delta, which a window edge clamps in neither mode
         AddMouseMotion(Vec2{event.xrel, event.yrel});
     }
 
@@ -370,7 +362,6 @@ namespace Crowy
         if(gate.mouse)
             return;
 
-        // a flipped wheel reports the other way round from how it turned
         const auto flipped = event.direction == SDL_MOUSEWHEEL_FLIPPED;
         AddMouseWheel(flipped ? -event.y : event.y);
     }

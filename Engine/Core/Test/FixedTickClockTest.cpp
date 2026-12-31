@@ -9,7 +9,6 @@ using namespace Crowy;
 
 namespace
 {
-    // what Timer hands a frame: whole nanoseconds as f64 seconds
     f64 asTimerSeconds(i64 nanoseconds) {
         return std::chrono::duration<f64>(std::chrono::nanoseconds(nanoseconds))
             .count();
@@ -22,7 +21,6 @@ TEST(FixedTickClock, OneFixedStepIsOneTick) {
     EXPECT_EQ(clock.Carry(), 0);
 }
 
-// a counted port frame is one tick whatever free frames left behind
 TEST(FixedTickClock, FixedStepsKeepTheCarry) {
     FixedTickClock clock;
     EXPECT_EQ(clock.Advance(16'666'666), 0u);

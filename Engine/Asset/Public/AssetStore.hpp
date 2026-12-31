@@ -19,7 +19,7 @@ namespace Crowy
     template<typename T>
     class AssetHandle;
 
-    // One thread owns a store, so the count is not atomic.
+    // owned by one thread
     template<typename T>
     class AssetStore {
     public:
@@ -45,7 +45,6 @@ namespace Crowy
         Releaser release;
         Entries entries;
         StringHashMap<EntryHandle> entryOfPath;
-        // may repeat an entry that was held again and dropped again
         EntryHandles unheld;
 
     public:
@@ -63,7 +62,6 @@ namespace Crowy
         explicit AssetStore(Loader load, Releaser release = {})
             : load(std::move(load)), release(std::move(release)) {}
 
-        // the error names the path, so a list of them reads on its own
         [[nodiscard]] LoadResult Load(const AssetRef& ref) {
             CROWY_ASSERT(!ref.IsNone(), "loading a ref that names no asset");
 
@@ -127,8 +125,7 @@ namespace Crowy
         }
     };
 
-    // A reference from it lasts until the store's next Collect, as rows
-    // move when one is released.
+    // a reference from it lasts until the store's next Collect
     template<typename T>
     class AssetHandle {
     private:

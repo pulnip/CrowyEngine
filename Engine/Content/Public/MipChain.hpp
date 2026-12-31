@@ -4,7 +4,6 @@
 
 namespace Crowy
 {
-    // one-level RGBA8 to its chain down to 1 x 1: 2 x 2 boxes, an odd edge
-    // folded into the last; sRGB averaged in linear light, others throw
+    // one level of RGBA8 to a chain down to 1 x 1; other formats throw
     void generateMipChain(ImageData& image);
 }

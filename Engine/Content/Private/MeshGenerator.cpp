@@ -13,7 +13,6 @@ namespace Crowy
     MeshData MakeBox(f32 halfSize) {
         struct Face {
             Vec3 normal;
-            // direction of increasing u.
             Vec3 tangent;
         };
         constexpr std::array faces = {
@@ -38,8 +37,6 @@ namespace Crowy
         indices.reserve(faces.size() * 6);
 
         for(const auto& [normal, tangent]: faces) {
-            // the corners are laid out along this, so it is the direction of
-            // increasing v by construction, hence the constant handedness of 1
             const auto bitangent = cross(normal, tangent);
             const auto base = static_cast<u32>(vertices.size());
 
@@ -137,7 +134,6 @@ namespace Crowy
     }
 
     MeshData MakeSphere(f32 radius, u32 slices, u32 stacks) {
-        // below this the sphere has no surface left: every ring would be a pole
         CROWY_ASSERT(slices >= 3, "MakeSphere needs at least 3 slices");
         CROWY_ASSERT(stacks >= 2, "MakeSphere needs at least 2 stacks");
 
@@ -149,7 +145,6 @@ namespace Crowy
         vertices.reserve((slices + 1) * (stacks + 1));
 
         for(u32 i = 0; i <= stacks; ++i) {
-            // phi grows from the north pole downward, so v does too
             const f32 phi = dPhi * i;
             const f32 cosp = std::cos(phi), sinp = std::sin(phi);
             const f32 v = static_cast<f32>(i) / stacks;
@@ -166,8 +161,6 @@ namespace Crowy
                         .position = radius * normal,
                         .normal = normal,
                         .texCoord = Vec2{u, v},
-                        // d(position)/d(theta), unit even at the poles;
-                        // cross(normal, tangent) is d(position)/d(phi)
                         .tangent = Vec4{-sint, 0.0f, cost, 1.0f}
                     }
                 );
@@ -175,8 +168,6 @@ namespace Crowy
         }
 
         std::vector<u32> indices;
-        // every ring of quads makes 2 triangles per quad,
-        // except the two pole rings, where one of the two collapses
         indices.reserve(3 * slices * (2 * stacks - 2));
 
         for(u32 i = 0; i < stacks; ++i) {
@@ -188,8 +179,6 @@ namespace Crowy
                 const u32 bottomLeft = base + (slices + 1) + j;
                 const u32 bottomRight = base + (slices + 1) + (j + 1);
 
-                // the first ring's top row is the north pole: no area here;
-                // its vertices stay apart because u and tangent differ
                 if(i != 0) {
                     indices.insert(
                         indices.end(),

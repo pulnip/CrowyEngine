@@ -7,8 +7,7 @@
 
 namespace Crowy
 {
-    // one actor's own behaviour, for what is not worth a system: run once a
-    // frame in Update, after the ticks, in row order
+    // run once a frame in Update
     struct ScriptComponent {
         std::function<void(World&, ActorId, const FrameTime&)> run;
     };

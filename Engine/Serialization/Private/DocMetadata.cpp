@@ -15,7 +15,6 @@ namespace Crowy
         if(root.asTable() == nullptr)
             return {std::format("a {} is a table", type)};
 
-        // another format altogether: nothing below would read right
         const auto givenType = root.get<Str>("metadata.type");
         if(givenType != type) {
             return {std::format(
@@ -35,7 +34,6 @@ namespace Crowy
         }
 
         constexpr std::array<StrView, 3> keys{"version", "type", "name"};
-        // the type was found, so the metadata is a table
         const auto& metadata =
             *root.asTable()->find("metadata")->second.asTable();
         std::vector<Str> errors;

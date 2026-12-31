@@ -10,11 +10,10 @@ namespace
 {
     constexpr Crowy::StrView EnginePrefix = "engine:";
 
-    // Split by hand: std::filesystem turns '/' into '\' on Windows.
+    // std::filesystem turns '/' into '\' on Windows
     std::optional<Crowy::Str> normalizePath(Crowy::StrView text) {
         using namespace Crowy;
 
-        // a backslash is a name character on POSIX, so it has no one meaning
         if(text.starts_with('/') || text.contains('\\') || text.contains(':'))
             return std::nullopt;
 

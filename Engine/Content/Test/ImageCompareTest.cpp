@@ -16,7 +16,6 @@ using namespace Crowy;
 
 namespace
 {
-    // one colour, tightly packed, subs[0] into blob; move it, never copy it
     ImageData makeImage(u32 width, u32 height, u8 r, u8 g, u8 b, u8 a = 255) {
         ImageData image{
             .format = RHIPixelFormat::RGBA8_UNORM_SRGB,
@@ -64,7 +63,6 @@ namespace
         return image;
     }
 
-    // `level` inside [x0, x1) x [y0, y1), 0 outside
     std::function<u8(u32, u32)> box(u32 x0, u32 y0, u32 x1, u32 y1) {
         return [=](u32 x, u32 y) -> u8 {
             return x >= x0 && x < x1 && y >= y0 && y < y1 ? 200 : 0;
@@ -124,7 +122,6 @@ TEST(ImageCompare, OnePixelOverTolerance) {
     EXPECT_FALSE(strict.similar);
     EXPECT_EQ(strict.failing, 1u);
     EXPECT_EQ(strict.globalFail, 0.0625);
-    // a four-pixel side leaves four one-pixel tiles of the ten
     EXPECT_EQ(strict.localFail, 1.0);
     EXPECT_EQ(strict.tileX, 4u);
     EXPECT_EQ(strict.tileY, 7u);
@@ -146,7 +143,6 @@ TEST(ImageCompare, OnePixelOverTolerance) {
 
     EXPECT_TRUE(loose.similar);
     EXPECT_EQ(loose.failing, 0u);
-    // the delta plane does not depend on the tolerance
     EXPECT_EQ(loose.delta[9], 3);
 }
 
@@ -189,7 +185,6 @@ TEST(ImageCompare, FormatMismatchThrows) {
     EXPECT_THROW(viewRgba8(bgra), std::invalid_argument);
     EXPECT_THROW(viewRgba8(mipped), std::invalid_argument);
 
-    // the colour-space tag says how to sample, not what the bytes are
     auto linear = makeImage(2, 2, 7, 8, 9);
     linear.format = RHIPixelFormat::RGBA8_UNORM;
     const auto srgb = makeImage(2, 2, 7, 8, 9);
@@ -230,7 +225,6 @@ TEST(ImageCompare, LocalThresholdInclusive) {
     };
     const auto a = makeImage(200, 200, 50, 50, 50);
     auto b = makeImage(200, 200, 50, 50, 50);
-    // tile (3,7) of the 10 x 10 grid covers x 60..80, y 140..160
     constexpr std::array<std::pair<u32, u32>, 4> InTile = {
         {{60, 140}, {61, 140}, {60, 141}, {75, 155}}
     };
@@ -385,7 +379,6 @@ TEST(ImageCompare, EdgesIgnoreAToneCurve) {
 }
 
 TEST(ImageCompare, EdgesHoldUnderASymmetricBlur) {
-    // a 0 to 200 step at 16 blurred by [1 4 6 4 1] / 16
     const auto image = grayImage(32, 16, [](u32 x, u32) -> u8 {
         constexpr std::array<u8, 4> Ramp = {13, 63, 138, 188};
         if(x <= 13)

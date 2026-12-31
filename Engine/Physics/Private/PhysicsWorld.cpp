@@ -53,10 +53,8 @@ namespace
     inline constexpr JPH::BroadPhaseLayer StaticBroadPhase{0};
     inline constexpr JPH::BroadPhaseLayer MovingBroadPhase{1};
     inline constexpr u32 BroadPhaseLayerCount = 2;
-    // the table's own generation, below the world's tag
     inline constexpr u64 GenerationMask = 0xffff'ffffu;
 
-    // never 0, so a default handle names no world
     std::atomic<u32> nextWorldTag{1};
 
     JPH::EMotionType joltMotion(BodyMotion motion) {
@@ -81,7 +79,6 @@ namespace
         return Crowy::toJoltQuat(rotation).IsNormalized();
     }
 
-    // A compound part's own friction; every other surface keeps sDefault.
     class PartMaterial final: public JPH::PhysicsMaterial {
     public:
         f32 friction = 0.0f;
@@ -160,7 +157,6 @@ namespace
                             part.friction.value_or(0.0f) >= 0.0f,
                             "a part's friction is not negative"
                         );
-                        // the shape holds its material by reference count
                         const auto material =
                             part.friction ? JPH::RefConst<JPH::PhysicsMaterial>(
                                                 new PartMaterial(*part.friction)
@@ -191,7 +187,7 @@ namespace
 
     struct BodyRow {
         JPH::BodyID id;
-        // creation order, which every result is sorted by; BodyIDs are reused
+        // creation order, which results are sorted by; Jolt reuses BodyIDs
         u64 serial = 0;
         BodyMotion motion = BodyMotion::Dynamic;
         BodyShape shape;
@@ -216,18 +212,17 @@ namespace Crowy
     public:
         PhysicsRuntime::Impl& runtime;
         u32 tag = nextWorldTag.fetch_add(1);
-        // the layer tables outlive the system, which keeps references
+        // the system keeps references to these
         JPH::ObjectLayerPairFilterTable layerPairs{ObjectLayerCount};
         JPH::BroadPhaseLayerInterfaceTable broadPhaseLayers{
             ObjectLayerCount,
             BroadPhaseLayerCount
         };
-        // it copies the other two when built, so it is built after them
+        // built after the other two, which it copies
         LayerVsBroadPhase layerVsBroadPhase;
         JPH::PhysicsSystem system;
         BodyRows bodies;
         HingeRows hinges;
-        // indexed by serial, which a body's user data holds
         BodyRowHandles rowBySerial;
         std::vector<WaterDesc> waters;
         u64 tickCount = 0;
@@ -411,8 +406,8 @@ namespace Crowy
         settings.mRestitution = desc.restitution;
         settings.mLinearDamping = desc.linearDamping;
         settings.mAngularDamping = desc.angularDamping;
-        // reduction merges coplanar hits into one manifold that keeps a single
-        // part's ID, so a part's own friction would leak across a seam
+        // reduction merges coplanar hits under one part's ID, which would leak
+        // its friction across a seam
         if(const auto* compound = std::get_if<CompoundShape>(&desc.shape)) {
             auto ownsFriction = [](const CompoundPart& part) {
                 return part.friction.has_value();
@@ -497,7 +492,7 @@ namespace Crowy
             row.id
         );
         CROWY_ASSERT(lock.Succeeded());
-        // Jolt is built without RTTI, and a hinge's settings make a hinge
+        // Jolt is built without RTTI
         HingeConstraintRef constraint = static_cast<JPH::HingeConstraint*>(
             settings.Create(JPH::Body::sFixedToWorld, lock.GetBody())
         );
@@ -563,8 +558,6 @@ namespace Crowy
         if(!std::exchange(impl->broadPhaseOptimized, true))
             impl->system.OptimizeBroadPhase();
 
-        // Jolt measures how much of each body is under the surface; the
-        // buoyancy it takes is the water's density over the body's
         const auto gravity = impl->system.GetGravity();
         for(const auto& water: impl->waters) {
             const auto surface =
@@ -573,8 +566,7 @@ namespace Crowy
                 const auto& row = impl->Row(body);
                 if(row.motion != BodyMotion::Dynamic)
                     continue;
-                // the Body call, unlike the interface's, wakes nothing, so a
-                // body at rest in the water can sleep
+                // unlike the interface's call, this wakes nothing
                 JPH::BodyLockWrite lock(
                     impl->system.GetBodyLockInterfaceNoLock(),
                     row.id
@@ -595,8 +587,8 @@ namespace Crowy
             }
         }
 
-        // the velocity MoveKinematic sets persists, so a reached target is
-        // asked for again and the velocity drops to zero
+        // MoveKinematic's velocity persists, so a reached target is asked for
+        // again
         auto& interface = impl->Bodies();
         for(const auto handle: impl->rowBySerial) {
             if(!impl->bodies.IsValid(handle))
@@ -697,7 +689,7 @@ namespace Crowy
             "a query box needs a positive half extent"
         );
 
-        // radius 0: the default convex radius would round the query's corners
+        // the default convex radius would round the query's corners
         JPH::BoxShapeSettings box(toJolt(halfExtent), 0.0f);
         box.SetEmbedded();
         const auto shape = box.Create().Get();
@@ -714,7 +706,6 @@ namespace Crowy
             JPH::SpecifiedObjectLayerFilter(MovingLayer)
         );
 
-        // hits arrive in an order the broad phase decides
         std::vector<u64> serials;
         serials.reserve(hits.mHits.size());
         for(const auto& hit: hits.mHits)

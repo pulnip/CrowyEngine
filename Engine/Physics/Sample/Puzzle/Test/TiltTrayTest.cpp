@@ -15,7 +15,6 @@ namespace
     constexpr u32 Marble = 7;
     constexpr f32 MarbleRadius = 0.1f;
 
-    // the marble where the tray would see it: its floor's top is y 0
     Vec3 inTray(const PuzzleSession& session) {
         const auto& world = session.GetWorld();
         const auto tray = world.PoseOf(session.HandleOf(Tray));
@@ -26,7 +25,6 @@ namespace
         return transformPoint(toTray, marble);
     }
 
-    // the first tick at which `reached` holds, if any
     template<typename Reached>
     std::optional<u64> firstTick(PuzzleSession& session, Reached reached) {
         while(session.GetStatus().tick < PuzzleHorizon) {
@@ -43,20 +41,17 @@ TEST(TiltTray, SolutionRollsRoundTheDivider) {
     PhysicsRuntime runtime;
     PuzzleSession session(runtime, PuzzleKind::TiltTray, PuzzleMode::Solution);
 
-    // far side down: it rolls to the far rim, past the divider's end
     const auto atFarRim = firstTick(session, [](const PuzzleSession& run) {
         return inTray(run).z >= 0.6f;
     });
     ASSERT_TRUE(atFarRim.has_value());
     EXPECT_LE(*atFarRim, 135u);
-    // right side down too: along the far rim into the right lane
     const auto inRightLane = firstTick(session, [](const PuzzleSession& run) {
         return inTray(run).x >= 0.6f;
     });
     ASSERT_TRUE(inRightLane.has_value());
     EXPECT_GT(*inRightLane, 170u);
     EXPECT_LE(*inRightLane, 275u);
-    // near side down: down the right lane and out through the gap
     const auto offTheTray = firstTick(session, [](const PuzzleSession& run) {
         const auto& world = run.GetWorld();
         return world.PoseOf(run.HandleOf(Marble)).position.y < 0.8f;
@@ -69,7 +64,6 @@ TEST(TiltTray, SolutionRollsRoundTheDivider) {
     EXPECT_TRUE(status.solved);
     EXPECT_GE(status.solvedAt, *offTheTray);
     EXPECT_LT(status.solvedAt, *offTheTray + 30);
-    // at rest in the cup
     const auto rest =
         session.GetWorld().PoseOf(session.HandleOf(Marble)).position;
     EXPECT_NEAR(rest.y, 0.3f + MarbleRadius, 0.02f);
@@ -89,7 +83,6 @@ TEST(TiltTray, ControlStaysLeftOfTheDivider) {
     PuzzleSession session(runtime, PuzzleKind::TiltTray, PuzzleMode::Control);
     const auto& world = session.GetWorld();
 
-    // never tilted far side down, so it never reaches the passage
     u64 checked = 0;
     while(session.GetStatus().tick < PuzzleHorizon) {
         session.Tick();

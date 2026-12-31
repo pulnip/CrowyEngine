@@ -83,10 +83,9 @@ namespace Crowy
             ufbx_load_opts opts{};
             opts.target_axes = ufbx_axes_left_handed_y_up;
             opts.target_unit_meters = 1.0f;
-            // the conversion lands in the vertices, not in a root transform
             opts.space_conversion = UFBX_SPACE_CONVERSION_MODIFY_GEOMETRY;
             // ufbx reverses a mirrored mesh's indices unless told to retain
-            // them, which turns FBX's counter-clockwise fronts clockwise
+            // them
             opts.handedness_conversion_axis = UFBX_MIRROR_AXIS_Z;
             opts.generate_missing_normals = true;
             opts.normalize_normals = true;
@@ -106,7 +105,6 @@ namespace Crowy
             return SceneOwner(scene, ufbx_free_scene);
         }
 
-        // the node's own materials win: one mesh may be instanced with others
         u32 slotOf(
             const ufbx_node& node,
             const ufbx_mesh& mesh,
@@ -151,7 +149,6 @@ namespace Crowy
             return vertex;
         }
 
-        // a slot's corners, one vertex per triangle corner until indexing
         struct SlotBuilder {
             Str material;
             Vertices corners;
@@ -161,8 +158,6 @@ namespace Crowy
             return ufbx_matrix_determinant(&node.geometry_to_world) < 0.0;
         }
 
-        // typed_id indexes scene.materials: a slot per material in that
-        // order, and one more for faces with none
         SlotBuilders emptySlotsOf(const ufbx_scene& scene) {
             SlotBuilders builders;
             builders.reserve(scene.materials.count + 1);
@@ -175,8 +170,7 @@ namespace Crowy
             return builders;
         }
 
-        // a node whose chain to the root mirrors swaps two corners in any
-        // space, so its fronts are clockwise once placed
+        // a chain that mirrors would turn its fronts away once placed
         void addMesh(
             const ufbx_node& node,
             const ufbx_matrix& toSpace,
@@ -190,7 +184,6 @@ namespace Crowy
             const bool swaps = mirrors(node);
             const auto noMaterialSlot = static_cast<u32>(slots.size() - 1);
 
-            // ufbx_triangulate_face needs room for the mesh's largest face
             std::vector<u32> faceCorners(
                 3 * std::max<usize>(mesh.max_face_triangles, 1)
             );
@@ -232,8 +225,6 @@ namespace Crowy
             }
         }
 
-        // per-triangle tangents averaged per vertex, after indexing so a UV
-        // seam keeps a frame on each side
         void generateTangents(
             Vertices& vertices,
             const std::vector<u32>& indices
@@ -253,7 +244,6 @@ namespace Crowy
                 const auto duv1 = vertices[i1].texCoord - vertices[i0].texCoord;
                 const auto duv2 = vertices[i2].texCoord - vertices[i0].texCoord;
 
-                // a triangle whose UVs collapse carries no direction
                 const auto det = duv1.x * duv2.y - duv2.x * duv1.y;
                 if(det == 0.0f)
                     continue;
@@ -273,7 +263,6 @@ namespace Crowy
 
                 auto tangent = projectOntoPlane(alongU[i], normal);
                 if(normSquared(tangent) < 1e-12f) {
-                    // no usable UV gradient: any axis orthogonal to the normal
                     const auto axis =
                         std::abs(normal.x) < 0.9f ? unitX() : unitY();
                     tangent = cross(axis, normal);
@@ -301,7 +290,6 @@ namespace Crowy
                 .vertex_size = sizeof(Vertex)
             };
             ufbx_error error{};
-            // compacts the stream in place and keeps the triangle order
             const auto unique = ufbx_generate_indices(
                 &stream,
                 1,

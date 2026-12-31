@@ -7,9 +7,6 @@
 #include "CommandPort.hpp"
 #include "DOM.hpp"
 
-// The network HelloWorld: one port, two verbs, one exposed struct, a bare
-// loop standing in for the frame. docs/verification.md has the request shape.
-
 enum class HelloBlend : Crowy::u8 { Opaque, Additive };
 
 namespace Crowy
@@ -22,7 +19,6 @@ namespace Crowy
     // clang-format on
 }
 
-// the reflection verbs need nothing beyond a registered struct
 struct HelloKnobs {
     Crowy::f32 gain = 1.0f;
     Crowy::Str label = "hello";
@@ -53,7 +49,6 @@ int main(void) {
         bool quitRequested = false;
         HelloKnobs knobs;
 
-        // the callback is the write's only side effect a frame would see
         port.Expose("knobs", &knobs, *getDesc<HelloKnobs>(), [&knobs] {
             std::println("knobs: gain {} label {}", knobs.gain, knobs.label);
         });

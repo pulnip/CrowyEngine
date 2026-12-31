@@ -20,7 +20,6 @@ namespace Crowy
         deltaTime = step;
         elapsedTime += step;
 
-        // so the next wall-clock frame starts from here, not from before it
         lastPoint = Clock::now();
     }
 

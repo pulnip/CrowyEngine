@@ -14,7 +14,6 @@
 
 namespace Crowy
 {
-    // an app that opens the scene file named on its command line says so
     template<typename T>
     concept SceneOpener = requires { requires T::OpensScene; };
 

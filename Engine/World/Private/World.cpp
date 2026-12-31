@@ -190,7 +190,6 @@ namespace Crowy
         run(Phase::Extract, ticked);
         extracting = false;
 
-        // what changed is now extracted; the next frame records afresh
         for(const auto& store: stores)
             store->changed.clear();
         ++epoch;
@@ -250,7 +249,6 @@ namespace Crowy
         if(auto* store = findStore(desc))
             return *store;
 
-        // getDesc made an empty desc: the registration was never linked
         CROWY_ASSERT(!desc.name.empty(), "a type that was never registered");
         const auto* info = ComponentRegistry::Get().Find(desc);
         CROWY_ASSERT(info != nullptr, "a type that is not a component");
@@ -274,7 +272,6 @@ namespace Crowy
         const TypeDesc& desc,
         ActorId actor
     ) const noexcept {
-        // a destroyed actor keeps its rows until Sync
         if(!IsValid(actor))
             return nullptr;
 
@@ -333,9 +330,7 @@ namespace Crowy
     void World::sync(const FrameTime& time) {
         applyingStructure = true;
 
-        // the dying first, so nothing below adds to an actor that is gone
         for(const auto actor: dyingActors) {
-            // the slot is released below, and its next actor starts unnamed
             if(actor.GetIndex() < names.size())
                 names[actor.GetIndex()].clear();
 
@@ -364,7 +359,6 @@ namespace Crowy
             store->pendingRemoves.clear();
         }
 
-        // the dying actors' slots are released here, after their rows left
         hierarchy.CommitStructuralChanges();
 
         for(const auto& store: stores) {
@@ -382,7 +376,6 @@ namespace Crowy
 
         run(Phase::Sync, time);
 
-        // only the marked subtrees, and every row riding on them changed
         hierarchy.UpdateWorldTransforms();
         for(const auto node: hierarchy.GetUpdatedNodes()) {
             const auto actor = actorOf(node);
@@ -393,7 +386,6 @@ namespace Crowy
         }
     }
 
-    // here rather than in a file of its own: every World user links this one
     // clang-format off
     CROWY_STRUCT(Transform)
         .AddProperty("position", &Transform::position)

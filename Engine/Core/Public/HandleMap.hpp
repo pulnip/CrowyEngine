@@ -9,8 +9,6 @@
 
 namespace Crowy
 {
-    // A value beside each GenericHandle, stored by the handle's slot. A handle
-    // its slot no longer holds finds nothing and erases nothing.
     template<typename Handle, typename V>
     class HandleMap {
     private:

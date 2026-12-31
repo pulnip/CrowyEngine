@@ -52,7 +52,6 @@ TEST(AssetRef, EverySpellingOfAPathIsOneRef) {
     EXPECT_EQ(parsed("a/b/").Path(), "a/b");
     EXPECT_EQ(parsed("engine:./Shader/../Builtin/Box").Path(), "Builtin/Box");
 
-    // the same path under another mount is another asset
     EXPECT_NE(parsed("Builtin/Box"), parsed("engine:Builtin/Box"));
 }
 
@@ -93,7 +92,6 @@ TEST(AssetRef, APropertyReadsAndWritesItsText) {
     EXPECT_EQ(back.mesh, holder.mesh);
     EXPECT_EQ(back.textures, holder.textures);
 
-    // a file's spelling reads as the one spelling
     EXPECT_TRUE(
         applyProperties(&back, parseJsonString(R"({"mesh":"./b/../a.png"})"))
             .empty()

@@ -5,8 +5,6 @@
 
 using namespace Crowy;
 
-// non-contiguous and negative in a signed underlying type,
-// so a name round trip cannot pass by accident of index
 enum class SerializeBlend : i16 { Opaque = -1, Masked = 7, Additive = 300 };
 
 namespace Crowy
@@ -22,7 +20,6 @@ namespace Crowy
 
 namespace
 {
-    // the erased pair the port drives, through the text the wire carries
     template<typename T>
     T roundTrip(const T& in) {
         const auto* ops = getTypeOps<T>();
@@ -122,7 +119,6 @@ TEST(Serialize, ShapesFollowTheParsingConvention) {
     ASSERT_TRUE(out.is_string());
     EXPECT_EQ(*out.asString(), "Masked");
 
-    // no enumerator, no name
     const auto unlisted = static_cast<SerializeBlend>(9);
     getTypeOps<SerializeBlend>()->serialize(&unlisted, out);
     EXPECT_TRUE(out.is_none());
@@ -169,11 +165,8 @@ TEST(Serialize, EnumOpsCarryTheEnumeratorValue) {
     const auto* ops = getTypeOps<SerializeBlend>();
     ASSERT_TRUE(ops->enumLoad != nullptr);
     ASSERT_TRUE(ops->enumStore != nullptr);
-    // no enum ops on a leaf
     EXPECT_TRUE(getTypeOps<i32>()->enumLoad == nullptr);
 
-    // negative in a signed underlying type reads back signed,
-    // the same i64 enumerators() lists it as
     auto blend = SerializeBlend::Opaque;
     EXPECT_EQ(ops->enumLoad(&blend), -1);
     EXPECT_EQ(ops->enumerators()[0].value, -1);

@@ -9,7 +9,7 @@ namespace Crowy
 {
     class World;
 
-    // the frame's fixed order; the FixedUpdate phases run once per fixed tick
+    // the FixedUpdate phases run once per fixed tick
     enum class Phase : u8 {
         Input,
         PreFixedUpdate,
@@ -23,11 +23,10 @@ namespace Crowy
     inline constexpr usize PhaseCount = static_cast<usize>(Phase::Extract) + 1;
 
     struct FrameTime {
-        // the wall clock's
         f64 realSeconds = 0.0;
-        // the game's; in a FixedUpdate phase, one fixed tick
+        // one fixed tick in a FixedUpdate phase
         f64 gameSeconds = 0.0;
-        // fixed ticks run so far, the running one included
+        // the running one included
         u64 tick = 0;
     };
 
@@ -41,15 +40,14 @@ namespace Crowy
         SystemFn run = nullptr;
         // systems of the same phase that run before this one
         SystemNames after;
-        // play, not editing: a World that only edits leaves it out
+        // left out of a World that only edits
         bool gameplay = false;
     };
 
     using SystemDescs = std::vector<SystemDesc>;
     using PhaseSchedule = std::array<std::vector<SystemFn>, PhaseCount>;
 
-    // every `after` before its system, ties by name; an unknown name, one in
-    // another phase or a cycle stops the process in every build
+    // systems that `after` leaves tied go by name
     PhaseSchedule scheduleSystems(const SystemDescs& systems);
 
     class SystemRegistry {
@@ -57,15 +55,12 @@ namespace Crowy
         SystemDescs systems;
 
     public:
-        // every system linked in, registered by CROWY_SYSTEM at static init
         static SystemRegistry& Global();
 
-        // a name registered twice stops the process in every build
         void Add(SystemDesc system);
 
         const SystemDescs& All() const noexcept { return systems; }
 
-        // a registry of every system that is not gameplay
         SystemRegistry WithoutGameplay() const;
     };
 
@@ -84,7 +79,6 @@ namespace Crowy
 }
 
 // clang-format off
-// NAME is the system's name, which After names; FN is a SystemFn
 #define CROWY_SYSTEM(NAME, PHASE, FN) \
 namespace{ \
     const auto Is##NAME##SystemRegistered = \

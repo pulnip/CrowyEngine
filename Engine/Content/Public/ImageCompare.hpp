@@ -10,10 +10,8 @@
 
 namespace Crowy
 {
-    // One backend repeats its frames byte for byte, so by default no pixel
-    // may fail; a looser comparison, such as across backends, passes fractions.
     struct ImageTolerance {
-        // per channel, absolute, inclusive
+        // per channel, inclusive
         u8 channelDelta = 2;
         // failing pixels over all pixels
         f64 maxGlobalFail = 0.0;
@@ -45,7 +43,6 @@ namespace Crowy
         u64 failing = 0;
         f64 globalFail = 0.0;
         f64 localFail = 0.0;
-        // the worst tile's place in the 10 x 10 grid, and its pixels
         u32 tileX = 0;
         u32 tileY = 0;
         TileRect worstTile;
@@ -79,20 +76,15 @@ namespace Crowy
         Matched,
     };
 
-    // Two renderers place things alike when their edges coincide, whatever
-    // the tone of either picture.
     struct EdgeOptions {
-        // chessboard pixels within which one picture's edge finds the other's
+        // chessboard pixels
         u32 radius = 2;
-        // the thinned edges each picture keeps, strongest first, over its
-        // pixels
+        // the strongest thinned edges kept, over all pixels
         f64 density = 0.05;
-        // the side searched keeps this many times more, so a tone curve that
-        // reorders edge strengths does not read as a missing edge
+        // the side searched keeps this many times more, or a tone curve would
+        // read as a missing edge
         f64 lenience = 2.0;
-        // the largest offset per axis the shift search tries
         u32 maxShift = 8;
-        // a tile with fewer of A's edges is not ranked
         u32 minTileEdges = 100;
     };
 
@@ -102,18 +94,17 @@ namespace Crowy
         u32 height = 0;
         u64 edgesA = 0;
         u64 edgesB = 0;
-        // A's edges with one of B's within the radius, over A's edges, and
-        // the reverse; 1 without edges
+        // A's edges with one of B's within the radius, over A's edges; 1
+        // without edges
         f64 aNearB = 1.0;
         f64 bNearA = 1.0;
-        // where A's edges find B's least; worstTileEdges 0 when no tile ranks
+        // worstTileEdges is 0 when no tile ranks
         u32 tileX = 0;
         u32 tileY = 0;
         TileRect worstTile;
         u64 worstTileEdges = 0;
         f64 worstTileNear = 1.0;
-        // where B's content sits against A's, by exact coincidence both ways;
-        // a tie keeps the shift nearest (0, 0)
+        // B's content against A's
         i32 shiftX = 0;
         i32 shiftY = 0;
         f64 shiftCoincide = 0.0;
@@ -123,8 +114,7 @@ namespace Crowy
         std::vector<EdgeState> b;
     };
 
-    // 1 where `image` has a thinned edge among its strongest `density` of
-    // pixels, rows top-down
+    // 1 at an edge, rows top-down
     std::vector<u8> findEdges(Rgba8View image, f64 density);
     // throws std::invalid_argument unless both hold pixels of one non-empty
     // size

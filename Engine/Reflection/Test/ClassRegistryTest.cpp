@@ -107,7 +107,6 @@ TEST(Reflection, NestedStructDesc) {
 
     StructProbe probe;
 
-    // a single registered property, two levels of struct below it
     auto dom = parseJsonString(R"({
 "stats": {
     "speed": 3.5,
@@ -118,7 +117,6 @@ TEST(Reflection, NestedStructDesc) {
 
     EXPECT_EQ(probe.stats.speed, 3.5f);
     EXPECT_EQ(probe.stats.health.current, 7);
-    // not specified in the DOM, so the default survives
     EXPECT_EQ(probe.stats.health.maximum, 100);
 }
 
@@ -126,7 +124,6 @@ struct AliasProbe {
     Stats stats;
 };
 
-// a member chain ending on a reflected struct: both features compose
 // clang-format off
 CROWY_STRUCT(AliasProbe)
     .AddProperty("hp", &AliasProbe::stats, &Stats::health)
@@ -148,7 +145,6 @@ TEST(Reflection, ChainedStructDesc) {
 
     EXPECT_EQ(probe.stats.health.current, 3);
     EXPECT_EQ(probe.stats.health.maximum, 12);
-    // "stats" itself is not a property of AliasProbe
     EXPECT_EQ(probe.stats.speed, 1.0f);
 }
 
@@ -159,7 +155,6 @@ struct OrderProbe {
     f32 delta = 0.0f;
 };
 
-// deliberately not member order
 // clang-format off
 CROWY_STRUCT(OrderProbe)
     .AddProperty("delta", &OrderProbe::delta)
@@ -248,7 +243,6 @@ TEST(Reflection, InheritedPropertyApplies) {
 "baseValue": 2.5,
 "ownValue": 7.5
 })");
-    // one flat table holds the parent's keys and the child's
     EXPECT_TRUE(applyProperties(&probe, dom).empty());
 
     EXPECT_EQ(probe.baseValue, 2.5f);
@@ -258,7 +252,6 @@ TEST(Reflection, InheritedPropertyApplies) {
 TEST(Reflection, InheritedPropertyStaysOnTheParentTable) {
     const auto* desc = getDesc<InheritanceChild>();
 
-    // per-class tables are not merged: a consumer follows parent itself
     EXPECT_TRUE(desc->Find("ownValue") != nullptr);
     EXPECT_TRUE(desc->Find("baseValue") == nullptr);
 
@@ -309,7 +302,6 @@ TEST(Reflection, TheMostDerivedPropertyTakesAShadowedName) {
 enum class BlendProbe : u8 {
     Off = 0,
     Additive = 1,
-    // deliberately sparse: value != index
     Multiply = 4,
 };
 
@@ -365,7 +357,6 @@ TEST(Reflection, EnumDeserializesByName) {
     EXPECT_TRUE(applyProperties(&probe, dom).empty());
     EXPECT_EQ(probe.mode, BlendProbe::Multiply);
 
-    // an unknown name is reported and keeps the current value
     auto unknown = parseJsonString(R"({"mode": "Screen"})");
     EXPECT_EQ(
         applyProperties(&probe, unknown),
@@ -393,7 +384,6 @@ TEST(Reflection, SerializedObjectAppliesBack) {
     DOM::Value out;
     serializeProperties(&source, out);
     ASSERT_TRUE(out.is_table());
-    // two levels of struct below the one registered property
     EXPECT_TRUE(out.at("stats.health.current") != nullptr);
 
     StructProbe back;
@@ -411,7 +401,6 @@ TEST(Reflection, SerializeFlattensTheParentChain) {
     DOM::Value out;
     serializeProperties(&child, out);
 
-    // the parent's keys sit beside the child's, the shape applyProperties reads
     EXPECT_EQ(out.get<f32>("baseValue"), 2.5f);
     EXPECT_EQ(out.get<f32>("ownValue"), 7.5f);
 }
@@ -429,7 +418,6 @@ TEST(Reflection, ResolvePropertyWalksDots) {
     ASSERT_TRUE(current.type != nullptr);
     EXPECT_TRUE(current.member == &object.stats.health.current);
 
-    // a terminal struct resolves too; it has no leaf serializer
     auto stats = resolveProperty(&object, desc, "stats");
     ASSERT_TRUE(stats.type != nullptr);
     EXPECT_TRUE(stats.member == &object.stats);
@@ -437,7 +425,6 @@ TEST(Reflection, ResolvePropertyWalksDots) {
     EXPECT_TRUE(nestedDesc(*stats.type) != nullptr);
 }
 
-// a const object resolves to const members only, so a read cannot write
 TEST(Reflection, AConstObjectResolvesToAConstMember) {
     const StructProbe object;
     const auto& desc = *getDesc<StructProbe>();
@@ -497,7 +484,6 @@ TEST(Reflection, ApplyReportsUnknownKeysWithTheirPath) {
 "stat": 1
 })"));
 
-    // sorted, and what did bind still applied
     EXPECT_EQ(
         errors,
         (PropertyErrors{
@@ -585,7 +571,6 @@ TEST(Reflection, ATypeFoundByNameLivesInCallerMemory) {
     ASSERT_LE(ops.size, sizeof(first));
 
     ops.construct(first);
-    // the desc found by name, not a static type, decides what applies
     EXPECT_TRUE(applyProperties(*desc, first, parseJsonString(R"({
 "speed": 2.5, "health": {"current": 9}
 })"))
@@ -678,7 +663,6 @@ TEST(Reflection, AListTakesTheLengthItIsGiven) {
     );
     EXPECT_EQ(probe.weights, (std::vector<f32>{9.0f}));
 
-    // a new element starts from its default, and its absent keys keep it
     EXPECT_TRUE(
         applyProperties(&probe, parseJsonString(R"({"items":[{"label":"x"}]})"))
             .empty()
@@ -728,7 +712,6 @@ TEST(Reflection, AnIndexPicksAnElement) {
     ASSERT_TRUE(item.type != nullptr) << item.error;
     EXPECT_EQ(nestedDesc(*item.type), getDesc<ListItem>());
 
-    // a list path names the whole list
     const auto list = resolveProperty(&probe, desc, "items");
     ASSERT_TRUE(list.type != nullptr) << list.error;
     EXPECT_TRUE(list.type->list != nullptr);

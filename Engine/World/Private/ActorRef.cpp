@@ -80,7 +80,6 @@ namespace Crowy
 
     void TypeTraits<ActorRef>::serialize(const void* data, DOM::Value& out) {
         const auto& ref = *static_cast<const ActorRef*>(data);
-        // an actor the file does not hold is no actor to it
         if(const auto* scope = ActorRefScope::Current()) {
             const auto id = scope->FileIdOf(ref.actor);
             out = id ? DOM::Value(*id) : DOM::Value();

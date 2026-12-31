@@ -16,11 +16,9 @@ namespace
 {
     using namespace Crowy;
 
-    // keeps an object's keys in the file's order
     using Json = nlohmann::ordered_json;
 
-    // JSON 1 lands as i64 and 1.0 as f64; an f64 never binds an integer
-    // property, so a wrong literal fails loudly instead of converting.
+    // 1 lands as i64 and 1.0 as f64, and an f64 never binds an integer property
     DOM::Value parseFromJson(const Json& j) {
         using namespace DOM;
 
@@ -125,12 +123,10 @@ namespace
 
     void writeNumberText(Str& out, StrView text) {
         out += text;
-        // without a point or an exponent it would read back as an integer
         if(text.find_first_of(".e") == StrView::npos)
             out += ".0";
     }
 
-    // the shortest text that reads back as the same value
     template<typename T>
         requires std::floating_point<T>
     void writeFloat(Str& out, T value) {
@@ -146,8 +142,8 @@ namespace
         writeNumberText(out, StrView(std::begin(buffer), end));
     }
 
-    // a reader parses through an f64, which can round the shortest f32 text
-    // onto the tie between two f32; the f64 text of the same value cannot
+    // readers parse through an f64, which can round an f32's shortest text onto
+    // the tie between two f32
     void writeSingle(Str& out, f32 value) {
         if(!std::isfinite(value)) {
             out += "null";

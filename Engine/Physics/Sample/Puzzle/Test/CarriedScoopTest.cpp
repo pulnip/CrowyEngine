@@ -15,12 +15,9 @@ namespace
     constexpr u32 Scoop = 1;
     constexpr u32 Ball = 5;
     constexpr f32 BallRadius = 0.1f;
-    // where the ball sits at rest, against the front wall
     constexpr Vec3 Seat{0.25f, 0.1f, 0.0f};
-    // the two carries agree from here on
     constexpr u64 SameFrom = 120;
 
-    // the ball where the scoop would see it: the open edge is its origin
     Vec3 inScoop(const PuzzleSession& session) {
         const auto& world = session.GetWorld();
         const auto scoop = world.PoseOf(session.HandleOf(Scoop));
@@ -31,7 +28,6 @@ namespace
         return transformPoint(toScoop, ball);
     }
 
-    // one tick, and how much it changed the scoop's velocity
     f32 tickJolt(PuzzleSession& session) {
         const auto& world = session.GetWorld();
         const auto scoop = session.HandleOf(Scoop);
@@ -54,8 +50,6 @@ TEST(CarriedScoop, SolutionKeepsTheBallSeated) {
         PuzzleMode::Solution
     );
 
-    // at most 1.2 m/s^2 either way, under the slope's hold of g tan 8
-    // degrees, 1.38 m/s^2
     f32 jolt = 0.0f;
     while(session.GetStatus().tick < 210) {
         jolt = std::max(jolt, tickJolt(session));
@@ -63,7 +57,6 @@ TEST(CarriedScoop, SolutionKeepsTheBallSeated) {
         const auto tick = session.GetStatus().tick;
         EXPECT_NEAR(seat.x, Seat.x, 0.02f) << "at tick " << tick;
         EXPECT_NEAR(seat.y, Seat.y, 0.02f) << "at tick " << tick;
-        // the side walls leave it 5 cm either way
         EXPECT_LT(std::abs(seat.z), 0.06f) << "at tick " << tick;
     }
     EXPECT_LT(jolt, 1.25f / 60.0f);
@@ -71,7 +64,6 @@ TEST(CarriedScoop, SolutionKeepsTheBallSeated) {
     runTo(session, PuzzleHorizon);
     const auto& status = session.GetStatus();
     EXPECT_TRUE(status.solved);
-    // poured from tick 240
     EXPECT_GT(status.solvedAt, 240u);
     EXPECT_LT(status.solvedAt, 340u);
     const auto rest = ballPosition(session);
@@ -104,7 +96,6 @@ TEST(CarriedScoop, ControlJoltsTheBallOut) {
         if(!onTheFloor && ballPosition(session).y < 0.2f)
             onTheFloor = tick;
     }
-    // from rest to 1.2 m/s in one tick
     EXPECT_GT(jolt, 1.1f);
     ASSERT_TRUE(outTheBack.has_value());
     EXPECT_GT(*outTheBack, 75u);
@@ -113,7 +104,6 @@ TEST(CarriedScoop, ControlJoltsTheBallOut) {
     EXPECT_LT(*onTheFloor, 140u);
 
     EXPECT_FALSE(session.GetStatus().solved);
-    // on the floor, short of the basket it cannot climb
     const auto rest = ballPosition(session);
     EXPECT_NEAR(rest.y, BallRadius, 0.02f);
     EXPECT_LT(rest.x, 0.35f - BallRadius + 0.02f);

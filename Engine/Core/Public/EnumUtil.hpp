@@ -68,11 +68,6 @@ namespace Crowy
     }
 }
 
-// Write it inside namespace Crowy; the enum itself may live anywhere.
-//   CROWY_ENUM_BEGIN(RHIBackend)
-//       CROWY_ENUM_VALUE(DirectX12)
-//       CROWY_ENUM_VALUE(Metal)
-//   CROWY_ENUM_END()
 #define CROWY_ENUM_BEGIN(TYPE)                                                 \
     template<>                                                                 \
     struct EnumTraits<TYPE> {                                                  \

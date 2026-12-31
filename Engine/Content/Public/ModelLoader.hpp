@@ -16,20 +16,19 @@ namespace Crowy
     using ModelNodes = std::vector<ModelNode>;
     using ModelSlots = std::vector<ModelSlot>;
 
-    // into MeshData's convention, metres; throws std::runtime_error when the
+    // into MeshData's convention, meters; throws std::runtime_error when the
     // file cannot be read
     ModelData loadModel(const std::filesystem::path& path);
 
-    // the triangles of one material, indexed on their own
     struct ModelSlot {
-        // as the file names the material; empty for faces that have none
+        // as the file names it; empty for faces without one
         Str material;
         MeshData mesh;
         AABB3D bounds;
     };
 
-    // one node of the file and its own geometry in its own space, wound as
-    // ModelData::slots are: under a mirroring chain, front once placed
+    // its geometry in its own space; under a mirroring chain it winds the other
+    // way
     struct ModelNode {
         static constexpr u32 NoParent = ~0u;
 
@@ -40,12 +39,12 @@ namespace Crowy
         ModelSlots slots;
     };
 
-    // every node's geometry moved into the root's space, a slot per material
-    // that has faces, in the file's material order
+    // every node's geometry in the root's space, a slot per material that has
+    // faces
     struct ModelData {
         ModelSlots slots;
         AABB3D bounds;
-        // the file's nodes below its root, in preorder
+        // below the file's root, in preorder
         ModelNodes nodes;
     };
 }

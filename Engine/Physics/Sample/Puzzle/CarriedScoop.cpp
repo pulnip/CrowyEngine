@@ -4,9 +4,6 @@
 
 namespace Crowy
 {
-    // The ball rides a scoop open at the back; only its slope holds it
-    // against the front wall. Started gently, the carry keeps it; started
-    // with a jolt, its inertia rolls it out the back.
     Puzzle makeCarriedScoop() {
         using enum PieceRole;
 
@@ -33,7 +30,6 @@ namespace Crowy
                 .easing = easing,
             };
         };
-        // over the basket: wait, then pour
         const PoseKeys delivery{
             at(150, 0.3f, Easing::Linear),
             at(210, 0.9f, Easing::EaseOut),
@@ -61,8 +57,6 @@ namespace Crowy
                         {1.5f, 0.25f, 1.5f},
                         {0.0f, -0.25f, 0.0f}
                     ),
-                    // its origin is the floor's open back edge, the pour's
-                    // pivot
                     PuzzleBody{
                         .name = "scoop",
                         .role = Mover,
@@ -110,7 +104,6 @@ namespace Crowy
                         {0.025f, 0.4f, 0.3f},
                         {1.025f, 0.4f, 0.0f}
                     ),
-                    // against the front wall
                     PuzzleBody{
                         .name = "ball",
                         .role = Payload,
@@ -136,12 +129,10 @@ namespace Crowy
                         .halfExtent = {0.28f, 0.05f, 0.25f},
                     },
                 },
-            // speeds up at 0.8 m/s^2, under the slope's hold of g tan 8
             .solution = carry({
                 PoseKey{.tick = 30, .pose = Rest},
                 at(120, -0.3f, Easing::EaseIn),
             }),
-            // the same carry from tick 120, reached by a jolt to 1.2 m/s
             .control = carry({
                 PoseKey{.tick = 75, .pose = Rest},
                 at(120, -0.3f, Easing::Linear),

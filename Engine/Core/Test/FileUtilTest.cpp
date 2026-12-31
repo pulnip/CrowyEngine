@@ -155,8 +155,6 @@ TEST_F(ReplaceFileContentsTest, ATakenTemporaryNameIsSkippedNotOverwritten) {
         }
     };
 
-    // The temporary counter is process-wide, so take ever later names until
-    // a call runs into them.
     constexpr int Window = 256;
     constexpr int MaxRounds = 64;
     int taken = 0;

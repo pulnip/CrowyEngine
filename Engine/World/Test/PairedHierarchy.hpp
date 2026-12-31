@@ -1,8 +1,5 @@
 #pragma once
 
-// Test only. Feeds one operation sequence to both implementations and holds
-// them against each other.
-
 #include <algorithm>
 #include <cmath>
 #include <limits>
@@ -32,9 +29,6 @@ namespace Crowy
     class PairedHierarchy {
     public:
         static constexpr usize NO_PARENT = std::numeric_limits<usize>::max();
-        // Both sides evaluate the same products in the same order, so they are
-        // expected to agree to the bit. This is slack for the day they stop
-        // associating the same way, on values that stay near 1.
         static constexpr f32 EPSILON = 1e-4f;
 
     private:
@@ -47,8 +41,6 @@ namespace Crowy
         TransformHierarchy real;
         ReferenceHierarchy reference;
         std::vector<Pair> pairs;
-        // living nodes only, so a recycled address never resolves to a dead
-        // pair
         std::unordered_map<const RefNode*, usize> indexOfNode;
         std::vector<usize> living;
 
@@ -77,8 +69,6 @@ namespace Crowy
 
             real.DestroyNode(pair.handle);
             reference.DestroyNode(pair.node);
-            // the allocator hands the same address out again, so a dangling
-            // entry here would make a later node look like this one
             indexOfNode.erase(pair.node);
             std::erase(living, index);
             pair.alive = false;
@@ -92,7 +82,6 @@ namespace Crowy
             real.DestroySubtree(pairs[index].handle, destroyed);
             EXPECT_EQ(destroyed.size(), victims.size());
 
-            // leaf first, which is all the reference will accept
             for(auto victim = victims.rbegin(); victim != victims.rend();
                 ++victim) {
                 auto& pair = pairs[*victim];
@@ -105,7 +94,6 @@ namespace Crowy
             }
         }
 
-        // preorder, so reversing it gives a leaf first order
         std::vector<usize> SubtreeOf(usize index) const {
             std::vector<usize> subtree;
             collectSubtree(pairs[index].node, subtree);
@@ -180,7 +168,6 @@ namespace Crowy
                     pair.node->world,
                     EPSILON
                 );
-                // a quaternion and its negation are the same rotation
                 EXPECT_NEAR(
                     std::abs(
                         dot(real.GetWorldRotation(pair.handle),

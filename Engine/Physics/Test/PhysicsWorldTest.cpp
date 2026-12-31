@@ -17,7 +17,6 @@ namespace
 {
     using Hashes = std::vector<u64>;
 
-    // top face at y = 0
     BodyHandle addFloor(PhysicsWorld& world) {
         return world.CreateBody(
             BodyDesc{
@@ -43,7 +42,6 @@ namespace
             world.Step();
     }
 
-    // a stack, a hinged plank, a held kinematic target and a thrown ball
     void buildMixedScene(PhysicsWorld& world, f32 topBoxY = 2.7f) {
         addFloor(world);
         addBox(world, {0.0f, 0.5f, 0.0f});
@@ -85,7 +83,6 @@ namespace
         world.AddImpulse(ball, {0.0f, 0.0f, 40.0f});
     }
 
-    // the hash before the first tick and after each of `ticks`
     Hashes hashEveryTick(PhysicsWorld& world, u32 ticks) {
         Hashes hashes{world.StateHash()};
         for(u32 i = 0; i < ticks; ++i) {
@@ -128,8 +125,6 @@ TEST(Body, RestingBoxSettlesWithinSlop) {
     EXPECT_TRUE(world.IsAwake(box));
 
     stepTimes(world, 120);
-    // contact starts within 0.02 and penetration under the 0.02 slop stays,
-    // so the box rests between its half extent and 0.02 below it
     const auto pose = world.PoseOf(box);
     EXPECT_GE(pose.position.y, 0.479f);
     EXPECT_LE(pose.position.y, 0.501f);
@@ -153,7 +148,6 @@ TEST(Body, StaticPoseReadsBackBitForBit) {
     PhysicsWorld world(runtime);
     const auto pose = BodyPose{
         .position = {1.25f, -0.5f, 3.0f},
-        // every component non-zero, so a swapped or negated slot shows
         .rotation = {0.1f, 0.2f, 0.3f, 0.92736185f},
     };
     const auto body = world.CreateBody(
@@ -188,7 +182,6 @@ TEST(Body, FreeFallFollowsGravity) {
     );
 
     stepTimes(world, 60);
-    // sixty float additions of dt * g, each off by under 5e-7
     const auto velocity = world.LinearVelocityOf(ball);
     EXPECT_NEAR(velocity.y, -9.81f, 1.0e-4f);
     EXPECT_EQ(velocity.x, 0.0f);
@@ -225,7 +218,6 @@ TEST(Body, ImpulseWakesSleeper) {
     stepTimes(world, 300);
     ASSERT_FALSE(world.IsAwake(box));
 
-    // sleeping zeroed the velocity, and 10 * 1/2 is exact
     world.AddImpulse(box, {0.0f, 0.0f, 10.0f});
     EXPECT_TRUE(world.IsAwake(box));
     EXPECT_EQ(world.LinearVelocityOf(box), (Vec3{0.0f, 0.0f, 5.0f}));
@@ -245,9 +237,7 @@ TEST(Body, ImpulseAtAddsSpin) {
     EXPECT_EQ(world.LinearVelocityOf(spun), (Vec3{0.0f, 0.0f, 1.0f}));
 
     stepTimes(world, 10);
-    // no spin skips the rotation step entirely
     EXPECT_EQ(world.PoseOf(plain).rotation, unitQuat());
-    // r x J = (0, -0.5, 0) over I = 1/6 is -3 rad/s: about -0.5 rad by now
     const auto rotation = world.PoseOf(spun).rotation;
     EXPECT_GE(rotation.y, -0.26f);
     EXPECT_LE(rotation.y, -0.23f);
@@ -278,7 +268,6 @@ TEST(Body, MaterialReachesJolt) {
         EXPECT_EQ(world.BodyCount(), 2u);
         return rise;
     };
-    // restitution combines by max, so the ball's alone decides the bounce
     EXPECT_GT(highestRise(1.0f), 4.0f);
     EXPECT_LT(highestRise(0.0f), 0.5f);
 
@@ -299,9 +288,7 @@ TEST(Body, MaterialReachesJolt) {
         EXPECT_EQ(world.BodyCount(), 2u);
         return world.LinearVelocityOf(box).x;
     };
-    // friction combines by geometric mean: 0 with anything is frictionless
     EXPECT_GT(speedAfterSliding(0.0f), 1.95f);
-    // 0.2 decelerates at about 1.96 m/s^2, so 2 m/s is gone within a second
     EXPECT_LT(speedAfterSliding(0.2f), 0.1f);
 
     auto turnedAngle = [&](f32 angularDamping) {
@@ -315,7 +302,6 @@ TEST(Body, MaterialReachesJolt) {
         world.AddImpulseAt(ball, {0.0f, 0.0f, 100.0f}, {0.5f, 0.0f, 0.0f});
         stepTimes(world, 60);
         EXPECT_EQ(world.TickCount(), 60u);
-        // w = cos(angle / 2), so a smaller turn leaves a larger w
         return world.PoseOf(ball).rotation.w;
     };
     EXPECT_GT(turnedAngle(2.0f), turnedAngle(0.0f) + 0.05f);
@@ -336,7 +322,6 @@ TEST(Body, KinematicReachesAndHolds) {
     world.MoveKinematic(mover, BodyPose{.position = {1.0f, 0.0f, 0.0f}});
     world.Step();
     EXPECT_NEAR(world.PoseOf(mover).position.x, 1.0f, 1.0e-6f);
-    // the velocity that got it there is still set
     EXPECT_NEAR(world.LinearVelocityOf(mover).x, 60.0f, 1.0e-3f);
 
     for(u32 tick = 2; tick <= 10; ++tick) {
@@ -374,7 +359,6 @@ TEST(Hinge, StopsAtLimit) {
     const auto hinge = hingeAt(limited, 0.5f, 0.0f);
     EXPECT_NEAR(limited.HingeAngleOf(hinge), 0.0f, 1.0e-6f);
     stepTimes(limited, 300);
-    // gravity swings +x toward -y: negative about +z, held at the limit
     EXPECT_GE(limited.HingeAngleOf(hinge), -0.52f);
     EXPECT_LE(limited.HingeAngleOf(hinge), -0.48f);
     EXPECT_EQ(limited.TickCount(), 300u);
@@ -394,7 +378,6 @@ TEST(Hinge, StopsAtLimit) {
     EXPECT_LT(lowestOver60(free, freeHinge), -1.0f);
     EXPECT_EQ(free.TickCount(), 60u);
 
-    // the 10 kg plank pulls with about 49 N m; friction outweighs it
     PhysicsWorld stiff(runtime);
     const auto stiffHinge = hingeAt(stiff, 3.14159f, 200.0f);
     EXPECT_GT(lowestOver60(stiff, stiffHinge), -0.05f);
@@ -404,7 +387,6 @@ TEST(Hinge, StopsAtLimit) {
 
 namespace
 {
-    // an open-top box: a floor and four walls around its origin
     CompoundShape openBox(f32 halfWidth, f32 wallHeight) {
         constexpr f32 Thickness = 0.05f;
         const auto wallY = Thickness + 0.5f * wallHeight;
@@ -451,7 +433,6 @@ TEST(Compound, CupHoldsABallAndWeighsItsBoxes) {
             .pose = BodyPose{.position = {0.2f, 1.0f, -0.1f}},
         }
     );
-    // the same boxes, dynamic: 1000 kg/m^3 over their summed volume
     const auto heavy = world.CreateBody(
         BodyDesc{
             .shape = openBox(0.5f, 0.3f),
@@ -462,8 +443,6 @@ TEST(Compound, CupHoldsABallAndWeighsItsBoxes) {
 
     stepTimes(world, 120);
     const auto rest = world.PoseOf(ball).position;
-    // on the cup's floor, whose top is at 0.05, sunk at most the 0.02 slop,
-    // and inside its walls
     EXPECT_GE(rest.y, 0.125f);
     EXPECT_LE(rest.y, 0.151f);
     EXPECT_LT(std::abs(rest.x), 0.4f);
@@ -478,7 +457,6 @@ TEST(Compound, CupHoldsABallAndWeighsItsBoxes) {
     EXPECT_EQ(world.BodyCount(), 3u);
 }
 
-// the ball is never pushed; moving its container carries it along
 TEST(Compound, MovedTrayCarriesTheBall) {
     PhysicsRuntime runtime;
     PhysicsWorld world(runtime);
@@ -497,7 +475,6 @@ TEST(Compound, MovedTrayCarriesTheBall) {
     );
 
     stepTimes(world, 30);
-    // 0.5 m along x over 2 s, in literal steps of 1/240 m a tick
     Vec3 target = zeros();
     for(u32 tick = 0; tick < 120; ++tick) {
         target.x += 0.5f / 120.0f;
@@ -514,7 +491,6 @@ TEST(Compound, MovedTrayCarriesTheBall) {
     EXPECT_EQ(world.BodyCount(), 2u);
 }
 
-// a hinge disabled wakes nothing by itself; the release must
 TEST(Hinge, ReleaseWakesASleeper) {
     PhysicsRuntime runtime;
     PhysicsWorld world(runtime);
@@ -533,7 +509,6 @@ TEST(Hinge, ReleaseWakesASleeper) {
         }
     );
 
-    // hanging straight down, it falls asleep
     u32 ticks = 0;
     while(world.IsAwake(bob) && ticks < 120) {
         world.Step();
@@ -568,7 +543,6 @@ TEST(Hinge, ReleaseFreesTheBody) {
         }
     );
 
-    // held, the bob stays one arm's length from the pivot
     stepTimes(world, 30);
     const auto held = world.PoseOf(bob).position;
     EXPECT_NEAR(norm(held - Vec3{0.0f, 2.0f, 0.0f}), 1.0f, 0.01f);
@@ -577,7 +551,6 @@ TEST(Hinge, ReleaseFreesTheBody) {
     world.ReleaseHinge(hinge);
     EXPECT_FALSE(world.IsHingeHeld(hinge));
     stepTimes(world, 60);
-    // released, it flies off the circle
     const auto free = world.PoseOf(bob).position;
     EXPECT_GT(norm(free - Vec3{0.0f, 2.0f, 0.0f}), 2.0f);
     EXPECT_TRUE(world.IsValid(hinge));
@@ -624,7 +597,6 @@ TEST(Compound, OnePartKeepsItsOffset) {
     PhysicsRuntime runtime;
     PhysicsWorld world(runtime);
     addFloor(world);
-    // one part becomes a rotated-translated shape in Jolt
     world.CreateBody(
         BodyDesc{
             .shape = CompoundShape{{CompoundPart{
@@ -638,7 +610,6 @@ TEST(Compound, OnePartKeepsItsOffset) {
     const auto offPart = addBox(world, {-0.5f, 2.0f, 0.0f});
 
     stepTimes(world, 120);
-    // the part's top is at 1.1; the floor's at 0
     EXPECT_GT(world.PoseOf(onPart).position.y, 1.5f);
     EXPECT_LT(world.PoseOf(offPart).position.y, 0.6f);
     EXPECT_EQ(world.TickCount(), 120u);
@@ -659,7 +630,6 @@ TEST(Compound, TurnsAboutItsOrigin) {
         }
     );
 
-    // a quarter turn about y
     world.MoveKinematic(
         arm,
         BodyPose{
@@ -678,9 +648,8 @@ TEST(Compound, TurnsAboutItsOrigin) {
     EXPECT_EQ(world.BodyCount(), 1u);
 }
 
-// one ramp, half frictionless: a block on that half slides, the other holds
 TEST(Compound, PartsKeepTheirFriction) {
-    // a 20 degree slope down toward -x
+    // 20 degrees down toward -x
     constexpr Vec4 Slope{0.0f, 0.0f, 0.17364818f, 0.98480775f};
     constexpr f32 Sin = 0.34202014f;
     constexpr f32 Cos = 0.93969262f;
@@ -705,7 +674,6 @@ TEST(Compound, PartsKeepTheirFriction) {
             .friction = 1.0f,
         }
     );
-    // resting on the slope, 0.15 m along its normal
     auto blockOn = [&](f32 z) {
         return world.CreateBody(
             BodyDesc{
@@ -725,9 +693,7 @@ TEST(Compound, PartsKeepTheirFriction) {
     const auto slidStart = world.PoseOf(slid).position;
 
     stepTimes(world, 30);
-    // tan 20 degrees is 0.36, under the held half's friction of 1
     EXPECT_LT(norm(world.PoseOf(held).position - heldStart), 0.01f);
-    // g sin 20 degrees for half a second: 0.42 m
     const auto slide = slidStart - world.PoseOf(slid).position;
     EXPECT_GT(slide.x, 0.3f);
     EXPECT_GT(slide.y, 0.1f);
@@ -735,8 +701,6 @@ TEST(Compound, PartsKeepTheirFriction) {
     EXPECT_EQ(world.BodyCount(), 3u);
 }
 
-// a block across the seam of two touching parts feels both, whichever part
-// is listed first
 TEST(Compound, ASeamFeelsBothParts) {
     constexpr Vec4 Slope{0.0f, 0.0f, 0.17364818f, 0.98480775f};
     constexpr f32 Sin = 0.34202014f;
@@ -780,8 +744,6 @@ TEST(Compound, ASeamFeelsBothParts) {
         const auto start = world.PoseOf(block).position;
 
         stepTimes(world, 30);
-        // the rough half alone holds half the weight at friction 1, more
-        // than the 0.34 tan 20 degrees asks for
         if(norm(world.PoseOf(block).position - start) < 0.01f)
             ++held;
         EXPECT_EQ(world.TickCount(), 30u);
@@ -794,14 +756,12 @@ TEST(Water, LightFloatsHeavySinks) {
     PhysicsRuntime runtime;
     PhysicsWorld world(runtime);
     addFloor(world);
-    // surface at y = 2
     world.AddWater(
         WaterDesc{
             .center = {0.0f, 1.0f, 0.0f},
             .halfExtent = {3.0f, 1.0f, 3.0f},
         }
     );
-    // 0.2 m spheres at 300 and 3000 kg/m^3 (the volume is 0.0335 m^3)
     const auto ballAt = [&](f32 x, f32 mass) {
         return world.CreateBody(
             BodyDesc{
@@ -815,16 +775,13 @@ TEST(Water, LightFloatsHeavySinks) {
     const auto heavy = ballAt(1.0f, 100.53f);
 
     stepTimes(world, 300);
-    // floating with about 30 % of it under the surface
     EXPECT_GT(world.PoseOf(light).position.y, 1.9f);
     EXPECT_LT(world.PoseOf(light).position.y, 2.2f);
-    // on the floor, top at y = 0
     EXPECT_NEAR(world.PoseOf(heavy).position.y, 0.2f, 0.03f);
     EXPECT_EQ(world.TickCount(), 300u);
     EXPECT_EQ(world.BodyCount(), 3u);
 }
 
-// pushed deeper, a float accelerates for longer and rises higher
 TEST(Water, DeeperRisesHigher) {
     PhysicsRuntime runtime;
     auto peakFrom = [&](f32 depth) {
@@ -865,7 +822,6 @@ TEST(Water, OnlyInsideTheBox) {
             .halfExtent = {1.0f, 1.0f, 1.0f},
         }
     );
-    // below the surface's height, beside the water
     const auto outside = world.CreateBody(
         BodyDesc{
             .shape = SphereShape{0.2f},
@@ -888,7 +844,6 @@ TEST(Water, InertWithoutBodies) {
         addFloor(*world);
         addBox(*world, {0.0f, 2.0f, 0.0f});
     }
-    // nothing ever enters it
     wet.AddWater(
         WaterDesc{
             .center = {5.0f, 1.0f, 0.0f},
@@ -909,7 +864,6 @@ TEST(Query, OverlapSeesSleepersSkipsStatics) {
     PhysicsRuntime runtime;
     PhysicsWorld world(runtime);
     addFloor(world);
-    // created out of spatial order, so the result's order is creation's
     const auto right = addBox(world, {2.0f, 0.5f, 0.0f});
     const auto left = addBox(world, {-2.0f, 0.5f, 0.0f});
     const auto middle = addBox(world, {0.0f, 0.5f, 0.0f});
@@ -977,7 +931,6 @@ TEST(Hash, SeesTheTick) {
     PhysicsWorld world(runtime);
     addFloor(world);
 
-    // nothing is active, so Jolt's state stays put and only the tick moves
     const auto hashes = hashEveryTick(world, 2);
     EXPECT_NE(hashes[0], hashes[1]);
     EXPECT_NE(hashes[1], hashes[2]);
@@ -1029,7 +982,6 @@ TEST(Handle, ScopedToItsWorld) {
     EXPECT_FALSE(one.IsValid(theirs));
     EXPECT_TRUE(other.IsValid(theirs));
     EXPECT_FALSE(other.IsValid(mine));
-    // both hinge tables hold slot 0, so only the world tag tells them apart
     EXPECT_TRUE(one.IsValid(hinge));
     EXPECT_FALSE(other.IsValid(hinge));
     EXPECT_TRUE(other.IsValid(theirHinge));
@@ -1141,7 +1093,6 @@ TEST(Water, RestingBodiesSleep) {
             .halfExtent = {1.0f, 1.0f, 1.0f},
         }
     );
-    // three times the water's density: it sinks to the floor and rests
     const auto stone = world.CreateBody(
         BodyDesc{
             .shape = SphereShape{0.2f},

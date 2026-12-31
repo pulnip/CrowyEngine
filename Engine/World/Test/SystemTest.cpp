@@ -16,7 +16,6 @@ namespace
     std::vector<FrameTime> frameTimes;
     i32 globalRuns = 0;
 
-    // one exact fixed tick, as a counted frame is given
     const f64 OneTick = static_cast<f64>(TickNanoseconds) * 1e-9;
 
     SystemDesc describe(
@@ -38,7 +37,6 @@ namespace
     }
 }
 
-// a captureless lambda that records NAME when its system runs
 #define RECORD(NAME)                                                           \
     +[](World&, const FrameTime&) {                                            \
         ran.push_back(NAME);                                                   \
@@ -111,13 +109,11 @@ TEST(WorldSystems, TheFixedUpdatePhasesRunOncePerTickTheGameClockOwes) {
     ));
     World world(registry);
 
-    // under a tick owes none, and the carry makes the next one whole
     world.Frame(OneTick * 0.5);
     EXPECT_TRUE(ticksSeen.empty());
     world.Frame(OneTick * 0.5);
     EXPECT_EQ(ticksSeen, (std::vector<u64>{1}));
 
-    // a counted frame is one tick, and a long frame stops at the limit
     world.Frame(OneTick);
     EXPECT_EQ(ticksSeen, (std::vector<u64>{1, 2}));
     world.Frame(1.0);
@@ -155,7 +151,6 @@ TEST(WorldSystems, AnUnorderedRegistryStillRunsEachPhaseOnce) {
     World world(registry);
     world.Frame(0.0);
 
-    // no tick is owed, so only the frame's phases run
     EXPECT_EQ(ran, (std::vector<Str>{"update"}));
 }
 

@@ -81,14 +81,12 @@ namespace Crowy
         explicit CommandPort(const CommandPortConfig& config = {});
 
         void RegisterVerb(Str name, VerbKeys keys, VerbHandler);
-        // The resolver must stay callable until the port is gone or the name
-        // is unexposed.
+        // the resolver must stay callable until the name is unexposed
         void Expose(
             Str name,
             PropertyTarget target,
             DirtyCallback onDirty = {}
         );
-        // an object whose address never changes
         void Expose(
             Str name,
             void* target,
@@ -102,8 +100,6 @@ namespace Crowy
         u16 Port() const noexcept;
     };
 
-    // A host's exposures, unexposed together when it goes, so no name
-    // outlives the members its target and callback point at.
     class PortExposures {
     private:
         CommandPort* port = nullptr;
@@ -116,7 +112,6 @@ namespace Crowy
         PortExposures(PortExposures&& other) noexcept;
         PortExposures& operator=(PortExposures&& other) noexcept;
 
-        // nullptr exposes nothing
         explicit PortExposures(CommandPort* port) noexcept
             : port(port) {}
 

@@ -15,19 +15,15 @@ namespace
         return degrees * Pi / 180.0f;
     }
 
-    // q and -q are one rotation
     f32 sameRotation(Vec4 a, Vec4 b) {
         return std::abs(dot(a, b));
     }
 
-    // into (-pi, pi]
     f32 wrapped(f32 angle) {
         return std::remainder(angle, 2.0f * Pi);
     }
 }
 
-// within +-90 degrees of pitch the angles come back; past it, and at either
-// end, another triple names the same rotation
 TEST(Angle, EulerRoundTripsThroughTheQuaternion) {
     for(const auto pitch:
         {-120.0f, -90.0f, -89.0f, -30.0f, 0.0f, 45.0f, 89.0f, 90.0f, 150.0f}) {
