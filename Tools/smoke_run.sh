@@ -5,9 +5,9 @@
 #
 # usage: smoke_run.sh <executable> [capture-image-path]
 #
-# The contract (frames, timeout, captures, goldens, the 77 skip) is
-# docs/testing.md "Windowed runs and goldens". Run from the repository root:
-# samples load Engine/Shader and Content by relative path.
+# Same contract as Tools/smoke_run.ps1: its header lists the variables, the
+# captures, the goldens and the 77 skip. Run from the repository root: samples
+# load Engine/Shader and Content by relative path.
 set -u
 
 APP="$1"
@@ -179,7 +179,7 @@ case $? in
     if [ -f "$DIFF" ]; then
         echo "diff: $DIFF" >&2
     fi
-    echo "a new golden is the owner's to accept: docs/testing.md" >&2
+    echo "a new golden is the owner's to accept" >&2
     exit 1
     ;;
 *)

@@ -15,6 +15,15 @@
     long build cannot be killed by a shell timeout. Poll it with -Status.
 
     One target per call and one build at a time; never kill a running build.
+    A full Debug build takes about a minute. After ten, look at what ninja,
+    clang-cl and lld-link are doing.
+
+    Run it with Windows PowerShell 5.1 (powershell), not pwsh.
+
+    ninja can miss a change:
+    - a new source file is seen after a reconfigure, which touching any
+      CMakeLists.txt triggers;
+    - a file put back with its old mtime (Copy-Item) is skipped until touched.
 
 .EXAMPLE
     Tools/build.ps1                                  # foreground, configure if needed

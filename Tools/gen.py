@@ -10,6 +10,18 @@ preview sheet under captures/prop/previews/. The output is the generator's
 [spec], [export], [preview] and [zfight] lines (faces of two materials
 overlapping in one plane), any traceback, and one [gen] line per prop. The
 exit code is 0 only when every prop passed.
+
+<Name>.prop.json lists the moving parts, which the engine reads instead of the
+FBX:
+    {"name": <prop>, "moving": [{"name", "kind", "anchor", "axis", "range"}]}
+`name` is the part's node in the FBX, a child of the root whose origin is on
+`anchor`. The axes are Blender's: Z up, front +Y, right +X, meters from the
+prop's origin. The engine's loader puts (x, y, z) at (x, z, y); that swap
+mirrors, so a hinge's angle changes sign with it.
+    hinge   `range` in degrees about `axis` through `anchor`,
+            counter-clockwise seen from the axis's positive end
+    slider  `range` in meters along `axis`
+    spin    turns freely, no `range`
 """
 import argparse
 import os

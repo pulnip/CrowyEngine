@@ -12,9 +12,11 @@ folder cannot go unchecked.
 
 The last line is the result, and the exit code repeats it:
     0 PASS        every check ran and passed
-    1 FAIL        a check failed, or could not be chosen
-    2 OWNER       the checks passed, but the change moves what passing means
-    3 INCOMPLETE  nothing failed, but a check could not run here
+    1 FAIL        a check failed, or could not be chosen: fix the code, never
+                  the check
+    2 OWNER       the checks passed, but the change moves what passing means:
+                  only the owner accepts the lines listed
+    3 INCOMPLETE  nothing failed, but the check named could not run here
   130 STOPPED     interrupted before the end, so nothing is verified
 
 In a terminal, one line updates in place while a step runs: how far it is, and

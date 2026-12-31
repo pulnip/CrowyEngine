@@ -12,7 +12,7 @@
 #   port_rpc quit '{}'
 #
 # Every function returns nonzero when the port answers with an error or
-# stops answering.
+# stops answering. Tools/port.ps1 says how to launch an app for it.
 
 # port_use <number>
 port_use() {

@@ -19,6 +19,8 @@
 #   Tools/build.sh --status                             # running? / exit code / log tail
 #
 # One target per call and one build at a time; never kill a running build.
+# A new source file is seen after a reconfigure, which touching any
+# CMakeLists.txt triggers.
 set -u
 
 PRESET="macOS-brew-llvm"

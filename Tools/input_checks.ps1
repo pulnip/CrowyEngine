@@ -7,6 +7,9 @@
 # usage: Tools/input_checks.ps1 [-Exe build/bin/Debug/Playground.exe] [-Port 27530]
 #
 # Debug builds only (the port). Run from the repository root.
+#
+# Only a hand shows the OS cursor hiding and coming back, raw input, and a real
+# change of focus.
 param(
     [string]$Exe = "build\bin\Debug\Playground.exe",
     [int]$Port = 27530

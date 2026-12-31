@@ -9,7 +9,13 @@
 #   Save-PortFrame captures/street.bmp
 #   Invoke-Port quit
 #
-# Every function throws when the port answers with an error.
+# Every function throws when the port answers with an error. GET / lists the
+# verbs and their keys.
+#
+# An app launched with --port-input hears no mouse or keyboard and never takes
+# the focus: push_input feeds it, and read_input reports what it saw. --hold
+# launches it paused. Apps running at the same time each need their own port:
+# StageEditor's scripts use 27520, input_checks 27530, playground_edit 27540.
 
 # the port does not answer .NET's Expect: 100-continue
 [System.Net.ServicePointManager]::Expect100Continue = $false

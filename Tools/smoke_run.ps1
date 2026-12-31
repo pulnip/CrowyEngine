@@ -4,9 +4,27 @@
 #
 # usage: smoke_run.ps1 <executable> [capture-image-path]
 #
-# The contract (frames, timeout, captures, goldens, the 77 skip) is
-# docs/testing.md "Windowed runs and goldens". Run from the repository root:
-# samples load Engine/Shader and Content by relative path.
+# Run from the repository root: samples load Engine/Shader and Content by
+# relative path.
+#
+# CROWY_SMOKE_FRAMES       frames to run, 60 by default
+# CROWY_SMOKE_TIMEOUT      seconds it has, shutdown included, 60 by default
+# CROWY_SMOKE_CAPTURE_AT   the frame captured, 60 by default
+# CROWY_SMOKE_CAPTURE_DIR  collects <exe>.bmp when no path is given
+# CROWY_SMOKE_MUST_EXIT    1 for a headless check, which gets no arguments
+#
+# A .bmp capture becomes a PNG when ImageCompareCheck is built beside the
+# executable. Exit 77 is a skip: the program's content is missing.
+#
+# A golden, Engine/*/Spike/Golden/<exe>.<dx12|metal>.png, is compared with
+# frame 60 on every run; a difference leaves a .diff.png beside the capture.
+# Only the owner accepts a new one: the capture is copied over it, and the
+# other backend's is deleted, since it shows the old picture.
+#
+# D3D12 debug-layer messages reach stderr only with CROWY_D3D_DEBUG_BREAK=1,
+# which this script sets. No debugger works on this machine: for a crash, take
+# the faulting module and offset from the Application event log (Id 1000) and run
+#   llvm-symbolizer --obj=build\bin\X.exe --inlines --relative-address 0x<offset>
 param(
     [Parameter(Mandatory = $true)][string]$App,
     [string]$Capture = ""
@@ -213,7 +231,7 @@ if ($compared -eq 1) {
     if (Test-Path $diff) {
         Write-Host "diff: $diff"
     }
-    Write-Host "a new golden is the owner's to accept: docs/testing.md"
+    Write-Host "a new golden is the owner's to accept"
     exit 1
 }
 Write-Host "FAIL: could not compare against $golden"
