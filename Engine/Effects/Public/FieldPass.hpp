@@ -4,6 +4,7 @@
 #include <vector>
 
 #include "ComputeKernel.hpp"
+#include "Cost.hpp"
 #include "EffectConstants.h"
 #include "FieldBuffer.hpp"
 #include "Primitives.hpp"
@@ -53,8 +54,8 @@ namespace Crowy
         FieldPass(RHICommandList& cmdList, FieldKernels& kernels);
 
         // every field is written in the pass
-        void Begin(FieldBuffers fields);
-        void Clear(FieldBuffer& field);
+        void Begin(FieldBuffers fields) LINEAR;
+        void Clear(FieldBuffer& field) LINEAR_IN(fields);
         // `touches`: the fields of this pass the kernel reads or writes
         template<typename Push>
         void Dispatch(
@@ -62,11 +63,11 @@ namespace Crowy
             const Push& push,
             Size3D threads,
             FieldBuffers touches
-        ) {
+        ) QUADRATIC_IN(touches, fields) {
             dispatch(kernel, &push, sizeof(Push), threads, touches);
         }
         // what the readers acquire
-        std::span<const RHIBufferBarrier> End();
+        std::span<const RHIBufferBarrier> End() LINEAR_IN(fields);
 
     private:
         void dispatch(
@@ -75,7 +76,7 @@ namespace Crowy
             u32 size,
             Size3D threads,
             FieldBuffers touches
-        );
-        usize indexOf(const FieldBuffer& field) const;
+        ) QUADRATIC_IN(touches, fields);
+        usize indexOf(const FieldBuffer& field) const LINEAR_IN(fields);
     };
 }

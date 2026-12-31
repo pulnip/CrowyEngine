@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "ComputeKernel.hpp"
+#include "Cost.hpp"
 #include "FieldBuffer.hpp"
 #include "FieldPass.hpp"
 #include "FrameGraph.hpp"
@@ -70,7 +71,7 @@ namespace Crowy
             const EffectView& view,
             u32 worldStep,
             u32 steps
-        );
+        ) CUBIC_IN(effects, steps, fields);
         // in the order added; returns how many draws
         u32 Draw(
             RHICommandList& cmdList,
