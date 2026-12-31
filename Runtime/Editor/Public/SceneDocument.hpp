@@ -14,8 +14,6 @@ namespace Crowy
         Str text;
     };
 
-    // The session the editor edits with the path it was opened from, the text
-    // last saved, and whether the World differs from it.
     class SceneDocument {
     public:
         using SessionMaker = std::function<RAII<WorldSession>()>;
@@ -36,15 +34,15 @@ namespace Crowy
         // the first load; throws on a structural error
         void Open(const std::filesystem::path& file);
 
-        // a new session with the file, or what was last saved, loaded; one
-        // that cannot be saved fails. The document is untouched.
+        // loads the file, or what was last saved, into a new session; the
+        // document is untouched
         [[nodiscard]] std::expected<LoadedScene, Str> Load(
             const std::filesystem::path& file
         ) const;
         [[nodiscard]] std::expected<LoadedScene, Str> LoadSaved() const;
 
-        // `loaded` becomes current and clean; the old session is returned for
-        // the caller to destroy after taking down what points at it
+        // `loaded` becomes current and clean; destroy the returned session
+        // after taking down what points at it
         [[nodiscard]] RAII<WorldSession> Adopt(
             LoadedScene loaded,
             const std::filesystem::path& file
@@ -52,19 +50,18 @@ namespace Crowy
 
         // a failure keeps the path, the baseline and dirty
         std::expected<void, Str> Save();
-        // an existing file other than the open one is refused unless
-        // `overwrite`, the same as any failure
+        // refuses an existing file other than the open one unless `overwrite`
         std::expected<void, Str> SaveAs(
             const std::filesystem::path& file,
             bool overwrite = false
         );
-        // whether SaveAs to `file` would replace a file other than the open one
+        // whether SaveAs would replace a file other than the open one
         [[nodiscard]] bool WouldOverwrite(
             const std::filesystem::path& file
         ) const;
 
-        // once per frame: the first call after a World write settles by
-        // comparing with the baseline. Dirty sees a write before that call.
+        // once per frame: the first call after the World settles compares with
+        // the baseline
         void Track();
 
         WorldSession& Session() noexcept { return *session; }

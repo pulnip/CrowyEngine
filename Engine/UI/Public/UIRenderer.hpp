@@ -29,8 +29,7 @@ namespace Crowy
         std::vector<RHITextureBarrier> textureAcquires;
 
     public:
-        // pass the render pass's depth format when the UI is recorded inside
-        // a pass that binds one - the PSO formats must match the pass
+        // depthFormat must be the format the pass that draws the UI binds
         UIRenderer(
             RHIDevice&,
             RHIPixelFormat renderTargetFormat,
@@ -41,15 +40,12 @@ namespace Crowy
 
         u32 BeginDockSpace();
 
-        // one window of the frame, named by the caller
         void DrawPanel(CStr title, Widget&);
-        // ends the ImGui frame, which must end even on a frame that draws no
-        // panel
+        // ends the ImGui frame, so call it even on a frame that draws no panel
         void Prepare(RHICommandList&);
         void Record(RHICommandList&);
 
-        // the acquire halves of Prepare's texture updates, for the
-        // BeginRenderPass that draws the UI
+        // for the BeginRenderPass that draws the UI, after Prepare
         std::span<const RHITextureBarrier> TextureAcquires() const {
             return textureAcquires;
         }

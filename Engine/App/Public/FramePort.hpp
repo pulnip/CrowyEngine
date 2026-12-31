@@ -25,29 +25,23 @@ namespace Crowy
 
         const FrameCaptures& captures;
         QuitAsk quitRefusal;
-        // null when disabled, inert with Status().server == BindFailed when
-        // no port could bind
+        // null when disabled; Status().server is BindFailed when no port could
+        // bind
         CommandPortPtr port;
-        // a wait the port already timed out stays until its frame ends, and
-        // answering it then does nothing
         std::vector<PendingWait> pendingWaits;
 
     public:
         ~FramePort() = default;
-        // the port's verbs point at it
         CROWY_DECLARE_PINNED(FramePort)
 
         FramePort(const FrameCaptures& captures, QuitAsk quitRefusal);
 
-        // the port CROWY_COMMAND_PORT asks for, or none
         void Open();
-        // on a port that bound
         void RegisterVerbs();
-        // --hold, which throws without a bound port to release it
+        // throws without a bound port to release it
         void Hold();
-        // --port-input, which throws without a bound port to push its input
+        // throws without a bound port to push its input
         void CheckPortInput() const;
-        // the waits whose frame ended, then every request that arrived
         void Drain();
 
         CommandPort* Port() noexcept { return port.get(); }

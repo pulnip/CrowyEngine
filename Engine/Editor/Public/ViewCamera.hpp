@@ -5,7 +5,6 @@
 
 namespace Crowy
 {
-    // the World's camera, or the editor's while one is shown
     class ViewCamera final: public SnapshotCamera {
     private:
         const EditorCamera* shown = nullptr;

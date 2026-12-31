@@ -34,7 +34,6 @@ namespace Crowy
             {GizmoHandle::ScaleZ, "scaleZ", &GizmoAims::scaleZ},
         }};
 
-        // the parent's world transform, which the actor's local one sits in
         struct ParentFrame {
             Mat4 toWorld = unitMat();
             Vec4 rotation = unitQuat();
@@ -392,7 +391,6 @@ namespace Crowy
         const auto ray = rayThroughPixel(camera, point, *viewport);
         const auto edit =
             ray ? dragGizmo(hold->drag, *ray, state.snap) : std::nullopt;
-        // a ray that misses the plane leaves the last change standing
         if(!edit)
             return;
 
@@ -423,7 +421,6 @@ namespace Crowy
             release();
             return;
         }
-        // only a press takes a handle
         state.handle = Held();
         Report(
             "editor.handle names the held handle: write editor.grab to take "
@@ -476,7 +473,6 @@ namespace Crowy
 
     namespace
     {
-        // not CROWY_STRUCT: the aims register in a loop over NamedAims
         const auto IsGizmoAimsRegistered = [] {
             auto view = reflectStruct<GizmoAims>();
             view.SetName("GizmoAims")

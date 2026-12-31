@@ -234,7 +234,6 @@ TEST(EditorModes, AltHeldThroughPanelDoesNotPeekWhenPanelIsLeft) {
     ASSERT_TRUE(modes.Enter(Panel).changed);
     ASSERT_TRUE(modes.Escape(!Handle, !Selected).transition.changed);
 
-    // Alt is down but no press came in Explore
     EXPECT_FALSE(modes.PollAlt(false, true).changed);
     EXPECT_EQ(modes.Mode(), Explore);
 }
@@ -299,7 +298,6 @@ TEST(HeldKeyMask, AKeyHeldAtTheChangeStaysMaskedUntilItIsLetGo) {
     EXPECT_TRUE(mask.Update(held).test(static_cast<usize>(KeyCode::W)));
     EXPECT_TRUE(mask.Update(held).test(static_cast<usize>(KeyCode::W)));
     EXPECT_FALSE(mask.Update({}).test(static_cast<usize>(KeyCode::W)));
-    // pressed again, it flies
     EXPECT_FALSE(mask.Update(held).test(static_cast<usize>(KeyCode::W)));
 }
 
@@ -317,7 +315,6 @@ TEST(ProbePacing, PicksAtMostFifteenTimesASecondWhileTheViewMoves) {
     ViewPose pose;
     int picks = 0;
 
-    // two seconds of 120 Hz frames, the view moving each one
     for(int frame = 0; frame < 240; ++frame) {
         pose.yaw += 0.01f;
         if(pacing.Due(1.0 / 120.0, pose))
@@ -338,7 +335,6 @@ TEST(ProbePacing, AStillViewIsPickedAgainOnlyWhenTheLastPickIsStale) {
             ++picks;
     }
 
-    // the first, then one every half second
     EXPECT_GE(picks, 3);
     EXPECT_LE(picks, 5);
 }

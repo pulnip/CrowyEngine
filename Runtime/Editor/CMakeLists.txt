@@ -1,4 +1,3 @@
-# the editor's document and modes hold rules a window run cannot corner
 crowy_declare_module(EditorApp
 PUBLIC
     Crowy::Asset
@@ -13,7 +12,6 @@ PRIVATE
     Crowy::Serialization
 )
 
-# opens a scene file for editing in a Scene View, in memory
 crowy_declare_runtime(Editor
 SOURCES
     Editor.cpp
@@ -33,7 +31,6 @@ if(CROWY_ENABLE_TEST)
             Crowy::Scene
         LABELS "unit"
     )
-    # the engine: mount the built-in materials resolve against
     target_compile_definitions(CrowyEditorAppTest
     PRIVATE
         CROWY_ENGINE_ROOT="${PROJECT_SOURCE_DIR}/Engine"

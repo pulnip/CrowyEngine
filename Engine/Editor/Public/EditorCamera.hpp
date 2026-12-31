@@ -23,7 +23,6 @@ namespace Crowy
         bool operator==(const EditorCut&) const = default;
     };
 
-    // the cut that looks where a snapshot's camera does, upright
     EditorCut editorCutOf(const CameraSnapshot& snapshot);
 
     class EditorCamera final: public Camera {
@@ -46,7 +45,6 @@ namespace Crowy
         explicit EditorCamera(const EditorCut& cut) noexcept;
 
         void PollInput(const InputProvider& input) override;
-        // the fly and the speed keys alone, with no look
         void PollKeys(const InputProvider& input);
         void Update(f64 deltaTime) override;
 
@@ -62,7 +60,7 @@ namespace Crowy
         void SetIgnoredKeys(const std::bitset<NUM_KEY>& keys) noexcept {
             ignoredKeys = keys;
         }
-        // the fly stops until the next poll
+        // until the next poll
         void Halt() noexcept { moveInput = zeros(); }
         void Snap(const EditorCut& cut) noexcept;
         void RecomputeView() noexcept;

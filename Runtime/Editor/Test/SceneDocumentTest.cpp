@@ -179,7 +179,6 @@ TEST_F(SceneDocumentTest, ADragIsDirtyAtEveryFrameAndComparedOnceItSettles) {
     document.Track();
     moveBox(document.Session(), 0.0f);
     document.Track();
-    // back on the saved state, yet no compare has run while it moved
     EXPECT_TRUE(document.Dirty());
 
     document.Track();

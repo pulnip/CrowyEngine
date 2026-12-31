@@ -7,8 +7,6 @@
 
 namespace Crowy
 {
-    // The scene file named on the command line, seen through the scene's
-    // start camera. It has no camera of its own and hears no input.
     class Game: public FrameHost {
     public:
         static constexpr bool OpensScene = true;
@@ -20,7 +18,6 @@ namespace Crowy
         Game()
             : FrameHost(
                   Config{
-                      // the fit spans a whole set and its 128 m grid
                       .shadowMapSize = 4096,
                       .vertexPoolCapacity = 1u << 18,
                       .indexPoolCapacity = 1u << 19

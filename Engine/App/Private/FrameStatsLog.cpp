@@ -11,9 +11,8 @@ namespace Crowy
 {
     namespace
     {
-        // every number describes stats.report.frame, one frame that ended,
-        // except gpu: the newest GPU time then, with what that frame drew
-        // from gpuFrame; the time alone once gpuFrame has aged out
+        // everything describes the last frame that ended, except gpu: the
+        // newest GPU time by then, with what gpuFrame drew
         DOM::Value statsToDom(
             const FrameStats& stats,
             const FrameStats* gpuFrame
@@ -191,8 +190,6 @@ namespace Crowy
     }
 
     void FrameStatsLog::RegisterVerbs(CommandPort& port, LastFrame lastFrame) {
-        // verbs drain before the next frame records, so the newest is the
-        // last to finish
         port.RegisterVerb(
             "read_stats",
             withSelectorKeys({}),

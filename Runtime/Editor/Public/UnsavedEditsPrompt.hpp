@@ -10,8 +10,7 @@
 
 namespace Crowy
 {
-    // The modal a refused open or a refused quit raises: save, discard or
-    // cancel, then the open or the quit that was refused runs.
+    // Raised by a refused open or quit, which runs after a save or a discard.
     class UnsavedEditsPrompt {
     public:
         enum class Choice : u8 { Save, Discard, Cancel };
@@ -40,7 +39,7 @@ namespace Crowy
         // `document` names what holds the edits; a new ask replaces the last
         void AskOpen(OpenScene open, Str document);
         void AskQuit(Str document);
-        // Save that fails keeps the ask, with its error
+        // a Save that fails keeps the ask, with its error
         void Resolve(Choice choice);
 
         bool Asking() const noexcept {
@@ -48,8 +47,8 @@ namespace Crowy
         }
         const Str& Error() const noexcept { return error; }
 
-        // every frame, wherever the panels are; an ask waits while another
-        // modal is open, so it does not close that one
+        // every frame, wherever the panels are; waits while another modal is
+        // open, so it does not close that one
         void Draw(bool otherModalOpen);
 
     private:

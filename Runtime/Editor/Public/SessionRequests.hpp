@@ -42,22 +42,21 @@ namespace Crowy
     CROWY_ENUM_END()
     // clang-format on
 
-    // what the center view draws: the Scene tab the document, the Game tab
-    // the Play session or, with none, the document through its own camera
+    // the Game tab draws the Play session or, with none, the document through
+    // its own camera
     struct ShowTab {
         ViewTab tab = ViewTab::Scene;
     };
 
     using SessionRequest =
         std::variant<OpenScene, DiscardEdits, StartPlay, StopPlay, ShowTab>;
-    // why a request did not run, when a person may settle it
+    // a refusal a person may settle
     enum class Refusal : u8 { None, UnsavedEdits };
 
     // `error` empty: it ran; else why not
     using RequestDone =
         std::move_only_function<void(const Str& error, Refusal refusal)>;
 
-    // why the document's unsaved edits stop an open or a quit
     [[nodiscard]] Str unsavedEdits(const SceneDocument& document);
 
     // What points into the current session.
@@ -71,16 +70,14 @@ namespace Crowy
         virtual void Bind(WorldSession&) = 0;
         // whether the geometry freed so far has left the pool
         virtual bool FreesLanded() const = 0;
-        // the frame draws `drawn` in `tab`; a session that stops being drawn
-        // is still alive
+        // a session that stops being drawn is still alive
         virtual void Show(WorldSession& drawn, ViewTab tab) = 0;
-        // the document refuses changes while `playing` is not null, and
-        // whatever points into `playing` goes before it dies
+        // the document refuses changes while `playing` is not null; whatever
+        // points into it goes before it dies
         virtual void Lock(GameSession* playing) = 0;
     };
 
-    // The requests that change the document's session or the one drawn, run
-    // one at a time at the frame boundary. It owns the Play session.
+    // Run one at a time at the frame boundary. Owns the Play session.
     class SessionRequests {
     public:
         using PlayMaker = std::function<RAII<GameSession>()>;
@@ -110,7 +107,7 @@ namespace Crowy
 
         void Push(SessionRequest request, RequestDone done);
         // at most one, so each load has its frame's staging budget; a load
-        // waits at the head while the geometry freed before it is in flight
+        // waits while geometry freed before it is in flight
         void RunNext();
 
         GameSession* Playing() noexcept { return play.get(); }
@@ -123,7 +120,7 @@ namespace Crowy
         Str run(const StartPlay& start);
         Str run(const StopPlay&);
         Str run(const ShowTab& show);
-        // Play stops first; no file reloads what was last saved
+        // no file reloads what was last saved
         Str reload(const std::filesystem::path* file);
         void stopPlay();
         void show(ViewTab next);

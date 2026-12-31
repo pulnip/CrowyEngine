@@ -32,14 +32,10 @@ namespace Crowy
             ImGuiWindowFlags_AlwaysAutoResize;
 
         const auto& report = stats.report;
-        // nothing measured yet, or never: an uninstrumented build's report
-        // stays at frame 0
         if(report.frame == 0)
             return;
 
         if(report.frame != lastFrame) {
-            // a gap means the overlay was hidden, and an average of frames
-            // it never saw would lie
             const bool reseed = report.frame != lastFrame + 1;
             for(usize i = 0; i < NUM_FRAME_SECTION; ++i) {
                 const auto raw = report.seconds[i] * MsPerSecond;

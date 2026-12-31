@@ -37,8 +37,6 @@ namespace Crowy
         if(mode != EditorMode::Peek)
             return {};
 
-        // a real Alt in a Peek set by hand, down already or pressed, takes it
-        // over
         altHolds |= pressed || down;
         if(altHolds && !down)
             return Enter(EditorMode::Explore);

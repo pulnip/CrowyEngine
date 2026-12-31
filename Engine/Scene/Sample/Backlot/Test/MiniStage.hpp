@@ -6,25 +6,18 @@
 
 namespace Crowy
 {
-    // a unit square facing +Z, u along -X and v down: the contract's corner
-    // for (u0, v0) is its front's top-left
+    // a unit square facing +Z, u along -X and v down
     inline MeshData makeStageUnitQuad() {
         return MakePlane(unitZ(), -unitX(), Vec2{0.5f, 0.5f});
     }
 
-    // a unit quad facing +Z stretched to width x height, then yawed and moved
     inline Mat4 quadToWorld(const StageQuad& quad) {
         return translateMat(quad.position) *
                rotateYMat(static_cast<f32>(toRadian(quad.yaw))) *
                scaleMat({quad.width, quad.height, 1.0f});
     }
 
-    // the models as the loader leaves them: a slot per material and a box of
-    // the model's size standing on the ground
     inline LoadedStage miniStage() {
-        // a glowing lamp, a night-keyed box naming a channel nothing glowing
-        // uses, a glowing quad, a light off by day, cameras far, near and
-        // between
         constexpr CStr MiniScene = R"({
             "metadata": {"version": 1, "name": "Mini", "type": "scene"},
             "models": [

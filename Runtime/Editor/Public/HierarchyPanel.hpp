@@ -9,8 +9,6 @@
 
 namespace Crowy
 {
-    // The "Hierarchy" window: the actors by parent, selecting through a
-    // callback.
     class HierarchyPanel {
     public:
         using SelectActor = std::function<void(ActorId)>;
@@ -27,7 +25,7 @@ namespace Crowy
             const SelectActor& select
         );
 
-        // the World changed: what was expanded belonged to the old one
+        // call when the World is another one
         void Reset();
     };
 }

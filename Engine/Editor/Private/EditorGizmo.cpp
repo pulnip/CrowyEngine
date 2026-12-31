@@ -15,13 +15,10 @@ namespace Crowy
         Vec4 rotation,
         GizmoParts parts
     ) {
-        // an unforeshortened arrow spans this share of the viewport's half
-        // height
         constexpr auto ScreenShare = 0.15f;
-        // |view . axis| above it: the axis points at the eye and its arrow
-        // hides
+        // |view . axis| above it: the arrow points at the eye and hides
         constexpr auto EndOn = 0.99f;
-        // |view . axis| below it: a ring is seen within 10 degrees of edge-on
+        // |view . axis| below it: the ring is within 10 degrees of edge-on
         constexpr auto EdgeOn = 0.17f;
 
         if(!(viewport.x > 0.0f && viewport.y > 0.0f))
@@ -36,8 +33,6 @@ namespace Crowy
             ScreenShare * (lens.orthographic
                                ? lens.orthoHalfHeight
                                : depth * std::tan(0.5f * lens.fovY));
-        // the ring reaches nearest the eye: past the near plane, nothing needs
-        // clipping
         if(!(length > 0.0f && depth - GizmoRingRadius * length > lens.nearZ))
             return std::nullopt;
 
@@ -51,8 +46,6 @@ namespace Crowy
         layout.view =
             lens.orthographic ? ahead : normalize(pivot - camera.position);
 
-        // looking along a ring's axis its cross vanishes; the screen's left
-        // stands in
         const std::array<Vec3, 3> worldAxes{unitX(), unitY(), unitZ()};
         for(usize i = 0; i < worldAxes.size(); ++i) {
             const auto across = cross(layout.view, worldAxes[i]);

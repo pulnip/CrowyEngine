@@ -8,8 +8,6 @@
 
 namespace Crowy
 {
-    // The "Console" window: a ConsoleLog's lines at or above a minimum level,
-    // following new ones unless the reader scrolled up.
     class ConsolePanel {
     private:
         LogLevel minimum = LogLevel::Trace;

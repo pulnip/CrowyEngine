@@ -7,7 +7,6 @@
 #include "LinearAlgebra.hpp"
 #include "StageLoad.hpp"
 
-// The loaded stage as the importer reads it.
 namespace Crowy
 {
     struct StageCut;
@@ -17,15 +16,13 @@ namespace Crowy
     // Unity's preview draws every surface at smoothness 0.1
     inline constexpr f32 StageRoughness = 0.9f;
 
-    // scale, then yaw, then translation, as the contract orders them
     inline Mat4 instanceToWorld(const StageInstance& instance) {
         return translateMat(instance.position) *
                rotateYMat(static_cast<f32>(toRadian(instance.yaw))) *
                scaleMat(instance.scale);
     }
 
-    // the atlas rect a quad's material samples at `seconds`, as uvScaleOffset:
-    // the row's rect, moved by whole cells to its flipbook's frame
+    // moved by whole cells to its flipbook's frame at `seconds`
     inline Vec4 stageQuadRect(
         const StageQuad& quad,
         const StageSprites& sprites,
@@ -70,8 +67,6 @@ namespace Crowy
 
     // throws std::runtime_error naming the keys there are
     usize stageKeyIndex(const StageDocument& document, StrView name);
-    // the scene file's cameras in the engine's units and pitch sign, each
-    // with a near plane fitted to what stands closest to it
     StageCuts makeStageCuts(const LoadedStage& stage);
 
     struct StageCut {

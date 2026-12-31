@@ -101,8 +101,8 @@ namespace Crowy
                 reply.Ok(DOM::Value(status()));
             }
         );
-        // the gate runs right after this drain, so the loop stops at the
-        // frame that has just ended
+        // the gate runs right after this drain, so the loop stops at the frame
+        // that just ended
         port->RegisterVerb("hold", {}, [this](const DOM::Value&, Reply reply) {
             clock().Control().Hold();
             reply.Ok(DOM::Value(status()));
@@ -111,7 +111,6 @@ namespace Crowy
             clock().Control().RunFrames(1);
             reply.Ok(DOM::Value(status()));
         });
-        // answers once `frame` has ended; it never advances the loop itself
         port->RegisterVerb(
             "wait_frame",
             {"frame"},
@@ -135,8 +134,6 @@ namespace Crowy
                 );
             }
         );
-        // in order, at the next frame that advances; a hold keeps them until
-        // a run or a step lets one through
         port->RegisterVerb(
             "push_input",
             {"events"},
@@ -154,7 +151,6 @@ namespace Crowy
                     return;
                 }
 
-                // all or none
                 std::vector<InputEvent> events;
                 events.reserve(list->size());
                 for(usize i = 0; i < list->size(); ++i) {
@@ -183,7 +179,6 @@ namespace Crowy
                 reply.Ok(std::move(result));
             }
         );
-        // the last frame's input as the app saw it: what the UI took reads up
         port->RegisterVerb(
             "read_input",
             {},
@@ -199,7 +194,6 @@ namespace Crowy
         );
     }
 
-    // only a port verb can release the hold, so no port is no hold
     void FramePort::Hold() {
         if(port == nullptr || port->Port() == 0) {
             throw std::runtime_error(
@@ -210,7 +204,6 @@ namespace Crowy
         clock().Control().Hold();
     }
 
-    // a --port-input run hears nothing but push_input, so no port is no input
     void FramePort::CheckPortInput() const {
         if(OS::Get()->Config().portInput &&
            (port == nullptr || port->Port() == 0)) {
@@ -226,7 +219,6 @@ namespace Crowy
         port->Drain();
     }
 
-    // every control verb answers with where the loop stands afterwards
     DOM::Table FramePort::status() const {
         const auto frame = clock().Frame();
         const auto holdAt = clock().Control().HoldAt(frame);

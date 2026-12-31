@@ -7,8 +7,6 @@
 
 namespace Crowy
 {
-    // Backlot's film set as ImportBacklot wrote it: nothing here knows
-    // Backlot, and the checkout it came from need not exist
     class BacklotSceneSpike: public RenderApp {
         RAII<GameSession> session;
 
@@ -16,7 +14,6 @@ namespace Crowy
         BacklotSceneSpike()
             : RenderApp(
                   Config{
-                      // the fit spans the whole set and its 128 m grid
                       .shadowMapSize = 4096,
                       .vertexPoolCapacity = 1u << 18,
                       .indexPoolCapacity = 1u << 19

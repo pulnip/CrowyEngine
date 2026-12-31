@@ -58,7 +58,6 @@ namespace Crowy
         sceneView.Camera().SetIgnoredKeys(
             context.heldKeys.Update(heldCameraKeys(input))
         );
-        // the mouse is the camera's only while the OS holds it for a look
         if(!context.relativeMouse || context.edgesSpent) {
             sceneView.PollCameraKeys(input);
 
@@ -66,7 +65,7 @@ namespace Crowy
         }
 
         sceneView.PollCamera(input);
-        // the image's center, since a look freezes the mouse's position
+        // a look freezes the mouse's position
         if(sceneView.Image()) {
             sceneView.PollMouse(input, sceneView.Image()->size * 0.5f, false);
         }
@@ -105,8 +104,6 @@ namespace Crowy
         if(context.edgesSpent)
             return false;
 
-        // a press the UI wanted never arrives here, and one that took a
-        // handle holds the mouse until its release
         const auto image = *sceneView.Image();
         const auto point = input.GetMousePos() - image.origin;
         // the gate is last frame's: a press that moved off the image into a
@@ -115,8 +112,6 @@ namespace Crowy
                              point.x < image.size.x && point.y < image.size.y;
         if(onImage || !input.IsKeyPressed(MouseButton::LButton))
             sceneView.PollMouse(input, point, true);
-        // a look belongs to a press on the image, not to a button that is
-        // down while the cursor happens to be over it
         if(!context.imageHeld || !input.IsKeyDown(MouseButton::RButton))
             return false;
 

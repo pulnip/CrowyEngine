@@ -9,9 +9,7 @@
 
 namespace Crowy
 {
-    // The modal that asks for a path and saves the document there. A file it
-    // would replace is confirmed first; a failure stays in the modal, with its
-    // reason.
+    // A file it would replace is confirmed first; a failure stays in the modal.
     class SaveAsDialog {
     public:
         using SaveTo = std::function<
@@ -33,7 +31,6 @@ namespace Crowy
             : saveTo(std::move(saveTo)),
               wouldOverwrite(std::move(wouldOverwrite)) {}
 
-        // the field starts as `current`
         void Open(const std::filesystem::path& current);
 
         // asked for or on screen

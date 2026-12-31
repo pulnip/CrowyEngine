@@ -12,8 +12,6 @@
 
 namespace Crowy
 {
-    // what the inspector shows of the selected actor, found again at every
-    // access
     struct ActorSection {
         Str label;
         PropertyTarget target;
@@ -22,7 +20,6 @@ namespace Crowy
     // viewport points, EditorNoPick where a handle is not shown
     struct GizmoAims {
         Vec2 pivot = EditorNoPick;
-        // meters an unforeshortened arrow spans
         f32 length = 0.0f;
         GizmoAim moveX;
         GizmoAim moveY;
@@ -35,13 +32,10 @@ namespace Crowy
         GizmoAim scaleZ;
     };
 
-    // The input and the port write a field and call Sync, which applies what
-    // changed and reverts what it cannot apply.
+    // Sync applies what a write changed, and reverts what it cannot apply.
     struct WorldEditorState {
-        // an actor's display name, empty for none
         Str selected;
-        // pulses in viewport points: every write acts, then reads back as
-        // EditorNoPick
+        // viewport points; a write acts, then reads back as EditorNoPick
         Vec2 pickAt = EditorNoPick;
         Vec2 grab = EditorNoPick;
         Vec2 drag = EditorNoPick;
@@ -51,13 +45,11 @@ namespace Crowy
         Str status;
     };
 
-    // Selects a World's actors in the view an EditorCamera sees, and edits
-    // them in memory through their transform and component targets.
     class WorldEditor {
     public:
         static constexpr CStr StateTarget = "editor";
         static constexpr CStr GizmoTarget = "gizmo";
-        // the transform's; a component's is "selection.<label>"
+        // a component's is "selection.<label>"
         static constexpr CStr SelectionTarget = "selection";
         // viewport points
         static constexpr f32 MarkerRadius = 8.0f;
@@ -74,20 +66,16 @@ namespace Crowy
         const PrimitiveActors& primitives;
         CommandPort* port;
         WorldEditorState state;
-        // what was last applied, which a write is compared against
         WorldEditorState applied;
         std::optional<ActorId> selection;
-        // why the document refuses a change, empty while it takes them
+        // empty while it takes changes
         Str readOnlyReason;
-        // the view's size, while one shows
         std::optional<Vec2> viewport;
         std::vector<ActorSection> sections;
         std::optional<GizmoHold> hold;
         GizmoAims aims;
         bool selectionChanged = false;
-        // raised when anything but the panel changed what the inspector shows
         bool inspectorDirty = false;
-        // what the pick last read
         mutable std::vector<const MeshData*> meshes;
         // after everything their callbacks reach
         PortExposures exposures;
@@ -97,7 +85,7 @@ namespace Crowy
         ~WorldEditor() = default;
         CROWY_DECLARE_PINNED(WorldEditor)
 
-        // the World provides the PrimitiveActors; a null port exposes nothing
+        // the World must provide PrimitiveActors; a null port exposes nothing
         WorldEditor(
             World& world,
             const RenderScene& scene,
@@ -106,11 +94,11 @@ namespace Crowy
         );
 
         void Sync();
-        // nullopt while no view shows, which lets go of a held handle
+        // nullopt while no view shows
         void Update(std::optional<Vec2> viewSize);
         void Select(std::optional<ActorId> actor);
         void PickAt(Vec2 point);
-        // what PickAt would select at a viewport point, with no selecting
+        // what PickAt would select, without selecting it
         std::optional<ActorId> ActorAt(Vec2 point) const;
         // whether a handle took the press
         bool Grab(Vec2 point);
@@ -118,13 +106,13 @@ namespace Crowy
         void Release();
         void Cancel();
         void Report(Str status);
-        // while set, the selection's targets and the gizmo refuse to change
-        // the World, and say why; empty clears it. Selecting stays.
+        // the selection's targets and the gizmo refuse changes with it; empty
+        // lifts it, and selecting stays
         void SetReadOnly(Str reason);
 
         Str DisplayName(ActorId actor) const;
         std::optional<GizmoLayout> SelectionGizmo() const;
-        // the actors with no mesh to click, marked where they stand
+        // the actors with no mesh to click
         std::vector<ActorId> MarkedActors() const;
         bool TakeSelectionChanged() noexcept;
         bool TakeInspectorDirty() noexcept;

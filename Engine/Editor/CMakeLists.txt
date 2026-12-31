@@ -13,7 +13,6 @@ PUBLIC
 )
 
 if(CROWY_ENABLE_TEST)
-    # the gizmo and picking tests, moved here with what they cover
     crowy_declare_test(Editor
         DIRECTORY Test
         DEPENDS

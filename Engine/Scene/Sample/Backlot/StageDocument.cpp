@@ -116,7 +116,6 @@ namespace Crowy
             return srgbToLinear(parseHexColor(required<Str>(row, key, where)));
         }
 
-        // a list of names; absent is empty, anything but strings refused
         StageNames names(const DOM::Value& row, StrView key, RowRef where) {
             const auto* list = row.at(key);
             if(list == nullptr)
@@ -141,7 +140,6 @@ namespace Crowy
             return values;
         }
 
-        // a lighting-key list; written but empty would show the row in no key
         StageNames keyList(const DOM::Value& row, RowRef where) {
             auto keys = names(row, "keys", where);
             if(row.at("keys") != nullptr && keys.empty())
@@ -362,7 +360,6 @@ namespace Crowy
                 );
         }
 
-        // every key scales the channel a row glows on
         void checkChannel(
             StrView channel,
             const StageDocument& document,
@@ -386,7 +383,6 @@ namespace Crowy
         }
 
         void validate(const StageDocument& document) {
-            // an image's mips follow its sampler, so it has one
             for(usize i = 0; i < document.materials.size(); ++i) {
                 for(usize j = 0; j < i; ++j) {
                     const auto& a = document.materials[i];

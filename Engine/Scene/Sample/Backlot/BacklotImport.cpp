@@ -33,14 +33,12 @@ namespace Crowy
         constexpr CStr QuadMesh = "engine:Builtin/Quad";
         constexpr CStr MaterialFolder = "Materials";
         constexpr CStr PaletteFile = "Materials/Palette.json";
-        // where the Unity project keeps them; the engine's copy drops it
         constexpr StrView ArtFolder = "Unity/Assets/Art/";
 
         f32 radians(f32 degrees) {
             return static_cast<f32>(toRadian(degrees));
         }
 
-        // the content mount's ref of a file under the output folder
         AssetRef refOf(StrView relative) {
             return AssetRef::Parse(
                        std::format("{}/{}", BacklotFolder, relative)
@@ -85,8 +83,7 @@ namespace Crowy
             return *found;
         }
 
-        // the row's image on a material, `glow`
-        // makes the image also the emission, at that value
+        // `glow` makes the image also the emission, at that value
         MaterialDesc texturedMaterial(
             const StageMaterial& row,
             Vec4 rect,
@@ -149,7 +146,6 @@ namespace Crowy
             );
         }
 
-        // the file's own meters and degrees, as the components hold them
         Transform cameraTransform(const StageCut& cut) {
             return Transform{
                 .position = cut.position,
@@ -189,8 +185,8 @@ namespace Crowy
             return transform;
         }
 
-        // the unit quad the engine builds faces -Z with u along +X, and
-        // Stage's faces +Z with u along -X: the same quad turned half a turn
+        // the engine's unit quad faces -Z with u along +X, Stage's faces +Z
+        // with u along -X
         Transform quadTransform(const StageQuad& quad) {
             return Transform{
                 .position = quad.position,
@@ -254,7 +250,6 @@ namespace Crowy
             }
 
         private:
-            // the key's emissive value for a channel
             f32 glowOf(StrView channel) const {
                 return key.emissiveScale *
                        scaleNamed(key.emissiveChannels, channel);

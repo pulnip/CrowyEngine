@@ -13,7 +13,6 @@ namespace Crowy
         inline constexpr CStr Viewport = "Viewport";
     }
 
-    // Submits the dock space over the work area, building the default layout
-    // when none is saved. Hidden, it is only kept alive.
+    // hidden, the dock space is only kept alive
     void submitDockSpace(bool visible);
 }

@@ -40,8 +40,6 @@ namespace
         i32 hidden = 0;
     };
 
-    // a lamp on a stand, and a camera linked to the lamp; the camera meets
-    // its types in the other order than their names sort
     void buildStage(World& world) {
         const auto stand =
             world.Spawn(Transform{.position = {0.0f, 1.0f, 0.0f}});
@@ -179,7 +177,6 @@ TEST(Scene, AnEditRenumbersNoOtherActor) {
     for(const auto& actor: *saved.asTable()->find("actors")->second.asArray())
         ids.push_back(*actor.get<i64>("id"));
     EXPECT_EQ(ids, (std::vector<i64>{1, 3, 4}));
-    // the lamp left the file, so the link names no actor in it
     EXPECT_TRUE(saved.at("actors[1].components[0].target")->is_none());
 }
 

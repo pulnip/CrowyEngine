@@ -35,7 +35,6 @@ namespace Crowy
             }
         };
 
-        // inside the radius a click on the marker takes
         constexpr f32 IconHalf = WorldEditor::MarkerRadius - 1.0f;
 
         void drawCameraIcon(ImDrawList& draw, ImVec2 at) {
@@ -126,7 +125,6 @@ namespace Crowy
             const auto screen = [&](const Vec4& clip) {
                 return view.Window(clipToWindow(clip, view.size));
             };
-            // the twelve edges join corners one bit apart
             for(u32 a = 0; a < corners.size(); ++a) {
                 for(const u32 bit: {1u, 2u, 4u}) {
                     const auto b = a | bit;
@@ -229,7 +227,6 @@ namespace Crowy
                     drawn,
                     3.0f
                 );
-                // the head straddles the tip, inside the 6 points a press takes
                 if(length > 1.0f) {
                     const auto way = along / length;
                     const Vec2 across{-way.y, way.x};

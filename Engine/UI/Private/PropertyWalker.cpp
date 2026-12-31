@@ -11,8 +11,6 @@ namespace
 {
     using namespace Crowy;
 
-    // where a value is found again at every edit, from its owner as it is
-    // then; nullptr when it is gone. Widgets start on the values seen at build
     struct ValueTarget {
         PropertyTarget::Writer write;
     };
@@ -56,7 +54,6 @@ namespace
         };
     }
 
-    // seed is the owner as resolved at build, for the values widgets start on
     void appendProperties(
         std::vector<Widget>& out,
         const ValueTarget& owner,
@@ -114,7 +111,6 @@ namespace
         };
     }
 
-    // a length change through the tree; the tree shows it at its next build
     TextButton resizeButton(
         Str label,
         const ValueTarget& target,
@@ -263,8 +259,6 @@ namespace
             const auto& element = *list->elementOps();
             const auto count = list->count(member);
 
-            // each element shares the list's metadata, so a range ranges
-            // every element
             std::vector<Widget> children;
             children.reserve(count + 2);
             for(usize i = 0; i < count; ++i) {
@@ -306,7 +300,6 @@ namespace Crowy
         DirtyCallback onDirty,
         const ValueOverrides& overrides
     ) {
-        // getDesc made an empty desc: the registration was never linked
         CROWY_ASSERT(
             !target.Desc().name.empty(),
             "a type that was never registered"
@@ -331,8 +324,6 @@ namespace Crowy
             BuildContext{onDirty, overrides}
         );
 
-        // the address as of this build; a row that moves before the next
-        // build only loses its open state
         return Collapsing{
             .label = label,
             .children = std::move(children),

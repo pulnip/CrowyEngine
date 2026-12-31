@@ -12,8 +12,7 @@
 
 namespace Crowy
 {
-    // The "Project" window: the content root and the engine: mount as
-    // read-only trees, each listing kept until it closes or is refreshed.
+    // Each listing is kept until it closes or is refreshed.
     class ProjectPanel {
     public:
         using OpenFile = std::function<void(const std::filesystem::path&)>;

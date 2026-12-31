@@ -27,8 +27,6 @@ namespace Crowy
             };
         }
 
-        // the image alone: it takes no input, so the keys and the mouse stay
-        // with the UI
         SceneImage drawPlainImage(u64 sceneView, ImVec2 size) {
             const auto origin = ImGui::GetCursorScreenPos();
             ImGui::Dummy(size);
@@ -36,8 +34,8 @@ namespace Crowy
             return addImage(sceneView, origin, size);
         }
 
-        // the scene as a button the size of the image, so a drag on it turns
-        // the camera instead of moving the window
+        // a button, so a drag on it turns the camera instead of moving the
+        // window
         SceneImage drawSceneView(u64 sceneView, ImVec2 size) {
             constexpr auto Buttons = ImGuiButtonFlags_MouseButtonLeft |
                                      ImGuiButtonFlags_MouseButtonRight |
@@ -45,8 +43,6 @@ namespace Crowy
 
             const auto origin = ImGui::GetCursorScreenPos();
             ImGui::InvisibleButton("scene", size, Buttons);
-            // the scene's input is the scene's: the mouse over it, the keys
-            // too while a press on it holds the button
             if(ImGui::IsItemHovered() || ImGui::IsItemActive())
                 ImGui::SetNextFrameWantCaptureMouse(false);
             if(ImGui::IsItemActive())
@@ -78,7 +74,6 @@ namespace Crowy
     bool SceneViewEditor::PollInput(const InputProvider& input, bool viewRuns) {
         if(input.IsKeyPressed(KeyCode::Escape))
             Escape();
-        // a press ImGui wanted never arrives here; a look is not a press
         if(image)
             PollMouse(input, input.GetMousePos() - image->origin, true);
 
@@ -104,7 +99,6 @@ namespace Crowy
         if(!image)
             return;
 
-        // a press on a handle takes it, elsewhere it picks
         if(input.IsKeyPressed(MouseButton::LButton) &&
            !input.IsKeyDown(MouseButton::RButton)) {
             mouseHolds = grabs && editor.Grab(point);
@@ -112,7 +106,6 @@ namespace Crowy
                 editor.PickAt(point);
         }
         else if(mouseHolds && editor.Held() == GizmoHandle::None) {
-            // the port or Esc let go already
             mouseHolds = false;
         }
         else if(mouseHolds && input.IsKeyDown(MouseButton::LButton)) {
@@ -153,7 +146,6 @@ namespace Crowy
         image.reset();
         imageHovered = false;
         imageHeld = false;
-        // a zero side is a collapsed window
         if(sceneView == 0 || size.x <= 0.0f || size.y <= 0.0f)
             return std::nullopt;
 
@@ -178,9 +170,6 @@ namespace Crowy
             return std::nullopt;
 
         std::optional<Size2D> content;
-        // the image fills the window, so the window cannot size itself; right
-        // of where the panel opens, so a run without a saved layout has the
-        // two apart
         ImGui::SetNextWindowPos(ImVec2(376.0f, 8.0f), ImGuiCond_FirstUseEver);
         ImGui::SetNextWindowSize(
             ImVec2(640.0f, 400.0f),

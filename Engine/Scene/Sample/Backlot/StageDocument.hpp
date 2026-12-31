@@ -11,8 +11,8 @@
 #include "Primitives.hpp"
 #include "StringUtil.hpp"
 
-// Backlot's scene file (its docs/scene-format.md), read as written: meters
-// and degrees, colors decoded to linear light.
+// Backlot's scene file (its docs/scene-format.md), as written: meters and
+// degrees, colors decoded to linear light.
 namespace Crowy
 {
     struct StageCamera;
@@ -38,11 +38,10 @@ namespace Crowy
     using StageSpriteAnimations = std::vector<StageSpriteAnimation>;
     using StageNames = std::vector<Str>;
 
-    // the channel an instance's emissive faces glow on when it names none
     inline constexpr CStr DefaultEmissiveChannel = "fixtures";
     inline constexpr CStr StageScenePath = "Data/scene.json";
 
-    // "#RRGGBB", 0..1 per channel and still sRGB-encoded
+    // 0..1 per channel and still sRGB-encoded
     inline constexpr Vec3 parseHexColor(StrView text) {
         const auto malformed = [text] {
             return std::runtime_error(
@@ -113,7 +112,6 @@ namespace Crowy
     CROWY_ENUM_END()
     // clang-format on
 
-    // the scene file's spelling
     template<EnumType E>
     inline Str stageName(E value) {
         return lower(enumName(value));
@@ -130,7 +128,6 @@ namespace Crowy
         bool box = false;
     };
 
-    // the palette's surface grain; read, not drawn
     struct StageDetail {
         Str normal;
         Str mask;
@@ -182,7 +179,7 @@ namespace Crowy
         f32 yaw = 0.0f;
         f32 width = 1.0f;
         f32 height = 1.0f;
-        // the image's rect in the atlas, origin at its top-left
+        // origin at the atlas's top-left
         Vec2 uv0{0.0f, 0.0f};
         Vec2 uv1{1.0f, 1.0f};
         Vec3 fallback{};
@@ -205,7 +202,7 @@ namespace Crowy
         // before the lighting key's group scale
         f32 intensity = 0.0f;
         f32 range = 0.0f;
-        // cone half-angles, degrees
+        // half-angles, degrees
         f32 innerAngle = 0.0f;
         f32 outerAngle = 0.0f;
         // 0 casts none; higher asks first

@@ -59,7 +59,6 @@ TEST(BacklotDocument, SectionsMatchTheirTotals) {
         EXPECT_EQ(stage.lightingKeys[i].name, BacklotKeys[i].key);
 }
 
-// rows the contract documents, read back as written
 TEST(BacklotDocument, KnownRowsReadAsWritten) {
     const auto& stage = document();
 
@@ -101,7 +100,6 @@ TEST(BacklotDocument, KnownRowsReadAsWritten) {
     EXPECT_FLOAT_EQ(screen->uv1.x, 0.5f);
     EXPECT_FLOAT_EQ(screen->uv1.y, 0.25f);
 
-    // its first frame is the quad's own rect
     const auto sprite = loadStageSprite(stage, screen->flipbook->sprite);
     EXPECT_EQ(sprite.rows, 4u);
     EXPECT_EQ(sprite.columns, 2u);
@@ -125,7 +123,6 @@ TEST(BacklotDocument, KnownRowsReadAsWritten) {
     EXPECT_NEAR(day.sunDirection.y, -0.788f, 1e-4f);
 }
 
-// the final inventory's per-area and per-key counts
 TEST(BacklotDocument, AreasAndKeyedRowsMatchTheInventory) {
     const auto& stage = document();
 
@@ -158,7 +155,6 @@ TEST(BacklotDocument, AreasAndKeyedRowsMatchTheInventory) {
     }
 }
 
-// the engine's loader test reads a copy of this probe
 TEST(BacklotDocument, EngineFixtureIsBacklotsProbe) {
     const auto probe =
         backlotRoot() / "Unity/Assets/Art/Models/Probe/AxisProbe.fbx";
@@ -183,8 +179,6 @@ TEST(BacklotDocument, PaletteCarriesItsDetailBlock) {
     EXPECT_FLOAT_EQ(palette->detail->metersPerTile, 2.0f);
 }
 
-// a row's size is a card's nominal size, which a model may miss by 9 %: the
-// bar is what the conversion controls, no axis swapped and grounded
 TEST(BacklotDocument, EveryModelImportsAtItsSize) {
     const auto& stage = document();
 
@@ -201,8 +195,6 @@ TEST(BacklotDocument, EveryModelImportsAtItsSize) {
         EXPECT_TRUE(near(size.z, row.size.z))
             << row.id << " z " << size.z << " vs " << row.size.z;
 
-        // where x and z differ enough to tell apart, the import fits its
-        // row better than the same import with x and z swapped would
         if(std::abs(row.size.x - row.size.z) >
            0.2f * std::max(row.size.x, row.size.z)) {
             const auto fit =
@@ -212,14 +204,12 @@ TEST(BacklotDocument, EveryModelImportsAtItsSize) {
             EXPECT_LT(fit, swapped) << row.id;
         }
 
-        // grounded: the lowest point at y = 0
         EXPECT_NEAR(
             model.bounds.center.y - model.bounds.halfScale.y,
             0.0f,
             0.005f
         ) << row.id;
 
-        // a material the file declares but no face uses has no slot
         ASSERT_FALSE(model.slots.empty()) << row.id;
         for(const auto& slot: model.slots)
             EXPECT_TRUE(std::ranges::contains(row.materials, slot.material))

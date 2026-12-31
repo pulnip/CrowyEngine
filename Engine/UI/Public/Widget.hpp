@@ -98,14 +98,12 @@ namespace Crowy
         void submit();
     };
 
-    // onChanged carries the index into entries: an enumerator's value is
-    // neither its position nor contiguous
+    // onChanged takes the index into entries, not an enumerator's value
     struct Dropdown {
         Str label;
         std::function<void(usize)> onChanged = [](usize) {
         };
         std::vector<Str> entries;
-        // nullopt when no entry matches the current value
         std::optional<usize> current = std::nullopt;
 
         void submit();

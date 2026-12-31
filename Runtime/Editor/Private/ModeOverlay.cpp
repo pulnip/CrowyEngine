@@ -32,7 +32,6 @@ namespace Crowy
             }
             size.x += Pad * 2.0f;
             size.y += Pad * 2.0f;
-            // nothing leaves the image's far edges
             corner.x = std::min(corner.x, inside.x - size.x);
             corner.y = std::min(corner.y, inside.y - size.y);
             draw.AddRectFilled(

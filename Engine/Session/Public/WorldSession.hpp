@@ -12,10 +12,7 @@
 
 namespace Crowy
 {
-    // One World, the RenderSession it draws into and the services it asks
-    // for, destroyed together: the World first, whose rows hold asset
-    // handles, then the RenderSession. It must die before the device and
-    // the pool the RenderSession was made on.
+    // Must die before the device and the pool the RenderSession was made on.
     class WorldSession {
     private:
         RAII<RenderSession> render;
@@ -29,19 +26,16 @@ namespace Crowy
 
         WorldSession(RAII<RenderSession> render, const SystemRegistry& systems);
 
-        // Into the empty World, and one frame of zero time: the actors' rows
-        // have landed and the scene holds what the first frame draws.
+        // into the empty World, then runs one frame of zero time
         void Load(const std::filesystem::path& file);
         void Load(DOM::Value scene);
 
-        // the World advanced by real time
         virtual void Frame(f64 realSeconds) { world.Frame(realSeconds); }
 
         auto& GetWorld() noexcept { return world; }
         const auto& GetWorld() const noexcept { return world; }
         auto& Render() noexcept { return *render; }
         const auto& Render() const noexcept { return *render; }
-        // where the scene's camera component extracts to
         const auto& Camera() const noexcept { return camera; }
     };
 }

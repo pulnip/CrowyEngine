@@ -19,13 +19,10 @@ namespace Crowy
     private:
         RHIDevice& device;
         RHISwapchain& swapchain;
-        // the owner's, which a rebuild replaces
         const RAII<FrameGraph>& pipeline;
         LastFrame lastFrame;
         TargetCaptureQueue targets;
-        // this frame's, filled by the walker and then handed to the queue
         TargetReadbacks due;
-        // captures whose dump failed, since launch
         u32 failures = 0;
 
     public:
@@ -39,28 +36,24 @@ namespace Crowy
             LastFrame lastFrame
         );
 
-        // capture_frame
         void RegisterVerbs(CommandPort& port);
 
-        // the requests due this frame, one per target, resolved by name
+        // one per target
         std::span<TargetReadback> TakeDue();
         // after the walker recorded what TakeDue gave it
         void HandOff();
         void Collect();
 
-        // both routes
         usize Pending() const noexcept;
         u32 Failures() const noexcept { return failures; }
 
     private:
-        // why the running pipeline's target `name` cannot be captured; empty
-        // when it can
+        // empty when it can
         Str refuseTarget(StrView name) const;
-        // a path taken in either queue, or a frame taken in the one asked
-        // about: the swapchain's for no target, the target's otherwise
+        // a path taken in either queue, or a frame taken in the one `target`
+        // uses
         bool isQueued(u64 frame, StrView target, StrView path) const;
-        // why `frames` cannot be captured to `paths`, the back buffer for an
-        // empty target; empty when every one can
+        // empty when every one can; an empty target is the back buffer
         Str refuse(
             StrView target,
             std::span<const u64> frames,

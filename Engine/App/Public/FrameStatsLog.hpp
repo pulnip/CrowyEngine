@@ -13,8 +13,6 @@
 
 namespace Crowy
 {
-    // one finished frame: what the loop measured and what the renderer
-    // counted, taken together so every reader sees the same frame
     struct FrameStats {
         FrameReport report;
         usize primitives = 0;
@@ -23,7 +21,7 @@ namespace Crowy
         u32 draws = 0;
         usize runs = 0;
         usize pipelines = 0;
-        // in list order; draws, runs and triangles sum these
+        // in list order
         std::vector<PassStats> passes;
     };
 
@@ -38,21 +36,17 @@ namespace Crowy
         using History = FrameHistory<FrameStats, Depth>;
 
         History history;
-        // this frame's counts, summed over its passes; End adds the report
-        // and the totals
         FrameStats recorded;
 
     public:
         FrameStatsLog() = default;
         ~FrameStatsLog() = default;
-        // the port's verbs point at it
         CROWY_DECLARE_PINNED(FrameStatsLog)
 
-        // before the frame records, with what its main view let through
+        // before the frame records
         void Begin(u32 visiblePrimitives);
-        // after it recorded; the edges and a hook pass's draws come counted
+        // after it recorded
         void AddPasses(std::span<const PassStats> passes);
-        // keyed by the loop's own frame number, which every build keeps
         void End(
             u64 frame,
             const FrameReport& report,
@@ -60,12 +54,10 @@ namespace Crowy
             usize pipelines
         );
 
-        // with no selector the newest frame that ended; with one, each frame
-        // it names, from the history
         void RegisterVerbs(CommandPort& port, LastFrame lastFrame);
 
         const FrameStats& Recorded() const noexcept { return recorded; }
-        // the newest frame that ended; empty before frame 1 has
+        // empty before frame 1 has ended
         const FrameStats& Last() const noexcept;
 
     private:

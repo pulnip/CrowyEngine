@@ -34,7 +34,7 @@ namespace
                                                 ? RHIIndexFormat::UInt16
                                                 : RHIIndexFormat::UInt32;
 
-    // a render target that encodes on write needs colors handed to it linear
+    // a target that encodes on write needs linear colors
     constexpr bool encodesOnWrite(RHIPixelFormat format) noexcept {
         using enum RHIPixelFormat;
 
@@ -123,7 +123,6 @@ namespace Crowy
         );
         io.Fonts->AddFontFromFileTTF(fontPath.c_str(), 18.0f);
 
-        // dockspace with BeginDockSpace()
         io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
 
         pso = device.CreatePipelineState(
@@ -137,7 +136,7 @@ namespace Crowy
                         .path = "Engine/Shader/UI.slang",
                         .entryPoint = "fs_main"
                     },
-                // UI ignores the scene's depth but the formats must still agree
+                // the formats must still agree
                 .depthStencil = depthFormat == RHIPixelFormat::Unknown
                                     ? std::nullopt
                                     : std::optional{RHIDepthStencilState{
@@ -225,8 +224,6 @@ namespace Crowy
 
         constexpr auto vertexStride = static_cast<u32>(sizeof(ImDrawVert));
 
-        // one descriptor spans the whole transient buffer; the vertex base is
-        // what points the shader at this frame's rows inside it
         PushConstants pushConstants{
             .vertices = vertices.buffer->GetReadableID(vertexStride),
             .scale =
@@ -240,8 +237,6 @@ namespace Crowy
 
         setupRenderState(cmdList, framebuffer);
 
-        // every command in every list indexes the same slice;
-        // only the element range moves
         const RHIIndexBufferView indexView{
             .buffer = indices.buffer,
             .format = UI_INDEX_FORMAT,
@@ -250,7 +245,6 @@ namespace Crowy
 
         const u32 vertexRow = vertices.offset / vertexStride;
 
-        // the lists share one pair of buffers, so their offsets accumulate
         u32 globalVertexOffset = 0, globalIndexOffset = 0;
         for(const ImDrawList* list: drawData.CmdLists) {
             for(const auto& cmd: list->CmdBuffer) {
@@ -405,8 +399,8 @@ namespace Crowy
             );
         }
 
-        // the previous readers live in earlier submissions' UI passes;
-        // a partial rect update must keep the untouched texels, so no discard
+        // earlier submissions may still read it, and a partial update keeps the
+        // other texels
         const std::array acquires{makeCrossSubmissionBarrier(
             texture,
             RHIResourceUsage::SampledFragment,
@@ -425,8 +419,7 @@ namespace Crowy
                 .height = height
             }
         );
-        // this frame's UI pass samples the texture again - a real edge whose
-        // acquire half goes back to the caller through TextureAcquires()
+        // the caller gets the acquire half through TextureAcquires()
         const std::array releases{makeBarrier(
             texture,
             RHIResourceUsage::CopyDst,
@@ -455,8 +448,6 @@ namespace Crowy
         if(drawData.TotalVtxCount == 0)
             return;
 
-        // ImGui rebuilds its whole geometry every frame, so it never wants a
-        // buffer of its own - one slice per frame, sized to what came out
         vertices = device.AllocateTransient(
             static_cast<u32>(drawData.TotalVtxCount * sizeof(ImDrawVert)),
             static_cast<u32>(sizeof(ImDrawVert))

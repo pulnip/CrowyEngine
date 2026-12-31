@@ -1,5 +1,4 @@
-# No Crowy::World, deliberately: the host draws a RenderScene and knows no
-# World. An executable that runs a FrameHost names Crowy::App itself.
+# No Crowy::World, deliberately: the host draws a RenderScene.
 crowy_declare_module(App
 PUBLIC
     Crowy::Asset

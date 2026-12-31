@@ -23,8 +23,6 @@ namespace Crowy
     // clang-format on
 }
 
-// Nothing here draws: the point is that the section below it is built from
-// this registration alone, with no per-type UI code anywhere.
 struct GalleryKnobs {
     GalleryShape shape = GalleryShape::Square;
     Crowy::f32 scale = 1.0f;
@@ -120,8 +118,6 @@ namespace Crowy
                 .storeAction = RHIStoreAction::Store,
                 .clearColor = state.clearColor
             }};
-            // this pass samples the textures Prepare just updated, so their
-            // acquire halves ride along with the backbuffer's
             std::vector<RHITextureBarrier> acquires{
                 AcquireBackBuffer(backBuffer)
             };

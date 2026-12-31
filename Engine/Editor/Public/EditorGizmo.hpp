@@ -27,11 +27,10 @@ namespace Crowy
     inline constexpr f32 GizmoRingRadius = 1.25f;
     inline constexpr f32 GizmoScaleOffset = 0.7f;
     inline constexpr f32 GizmoAxisScaleOffset = 0.6f;
-    // half a scale square's side, window points
+    // half its side, in window points
     inline constexpr f32 GizmoSquarePoints = 5.0f;
 
-    // in the order a tie under the cursor goes to: squares, arrows, the rings;
-    // Ring turns about Y
+    // in the order a tie under the cursor goes to
     enum class GizmoHandle : u8 {
         None,
         ScaleX,
@@ -65,7 +64,7 @@ namespace Crowy
     inline constexpr usize GizmoHandleCount =
         EnumTraits<GizmoHandle>::entries.size();
 
-    // what an object's gizmo offers on its transform; Turn is the Y ring
+    // Turn is the Y ring
     enum class GizmoParts : u8 {
         None = 0,
         Move = 1 << 0,
@@ -82,7 +81,6 @@ namespace Crowy
                handle == GizmoHandle::MoveZ;
     }
 
-    // the world axis a ring turns about
     inline constexpr std::optional<usize> gizmoRingIndex(
         GizmoHandle handle
     ) noexcept {
@@ -104,7 +102,7 @@ namespace Crowy
         return gizmoRingIndex(handle).has_value();
     }
 
-    // an arrow's or a per-axis square's axis; none for Scale and the rings
+    // none for Scale and the rings
     inline constexpr std::optional<usize> gizmoAxisIndex(
         GizmoHandle handle
     ) noexcept {
@@ -130,7 +128,6 @@ namespace Crowy
                !isGizmoArrow(handle);
     }
 
-    // rotation turns the local axes the squares measure along
     std::optional<GizmoLayout> layoutGizmo(
         const EditorCamera& camera,
         Vec2 viewport,
@@ -145,7 +142,7 @@ namespace Crowy
     ) noexcept;
     inline GizmoScreen projectGizmo(const GizmoLayout& layout);
     inline GizmoHandle hoverGizmo(const GizmoScreen& screen, Vec2 pixel);
-    // reach is where a drag makes one unit: 1 m, +90 degrees, x2
+    // `reach` is where a drag makes one unit: 1 m, +90 degrees, x2
     inline constexpr std::optional<GizmoAim> aimGizmo(
         const GizmoLayout& layout,
         GizmoHandle handle
@@ -167,20 +164,19 @@ namespace Crowy
 
     struct GizmoLayout {
         Vec3 pivot{};
-        // meters an unforeshortened arrow spans; the rest are multiples of it
+        // meters an arrow spans when it is not foreshortened
         f32 length = 0.0f;
         // by GizmoHandle
         std::array<bool, GizmoHandleCount> shown{};
-        // unit: the local axes turned by the rotation
+        // unit, turned by the rotation
         std::array<Vec3, 3> axes{};
         // unit, from the eye to the pivot; the lens's forward when orthographic
         Vec3 view{};
-        // by ring, X, Y, Z: unit, in its plane and across the view; a ring is
-        // grabbed at pivot - side
+        // by ring, X, Y, Z: unit, in its plane and across the view
         std::array<Vec3, 3> ringSides{};
         // unit, up and right on screen, in the plane facing the view
         Vec3 diagonal{};
-        // by ring: it turns by the drag's length rather than its angle
+        // by ring; an edge-on one turns by the drag's length, not its angle
         std::array<bool, 3> ringEdgeOn{};
         Mat4 viewProj = unitMat();
         Vec2 viewport{1.0f, 1.0f};
@@ -197,7 +193,7 @@ namespace Crowy
         Vec2 pivot{};
         // by GizmoHandle
         std::array<GizmoMark, GizmoHandleCount> marks{};
-        // by ring, X, Y, Z: closed, while its mark is shown
+        // by ring, X, Y, Z; closed
         std::array<std::array<Vec2, GizmoRingSamples>, 3> rings{};
     };
 
@@ -210,7 +206,7 @@ namespace Crowy
     struct GizmoDrag {
         GizmoHandle handle = GizmoHandle::None;
         Vec3 pivot{};
-        // unit: the way an arrow moves or a square measures
+        // unit
         Vec3 axis{};
         // unit: the plane the cursor's rays meet
         Vec3 normal{};
@@ -218,7 +214,7 @@ namespace Crowy
         f32 radius = 0.0f;
         Vec3 side{};
         bool edgeOn = false;
-        // meters: the farthest from the pivot a hit still means anything
+        // meters from the pivot past which a hit means nothing
         f32 reach = 0.0f;
     };
 
@@ -227,7 +223,7 @@ namespace Crowy
         Vec3 offset{};
         // degrees about the ring's world axis, seen from its + end
         f32 turn = 0.0f;
-        // multiplies the grabbed scale per local axis
+        // multiplies the grabbed scale, per local axis
         Vec3 factor{1.0f, 1.0f, 1.0f};
     };
 
@@ -237,8 +233,6 @@ namespace Crowy
     ) noexcept {
         using enum GizmoHandle;
 
-        // a square sits on whichever side of its axis points away from the +
-        // arrows, so no turn lays it on a shaft
         const auto away = [](Vec3 axis) {
             return dot(axis, unitX() + unitY() + unitZ()) >= 0.0f ? -axis
                                                                   : axis;
@@ -269,7 +263,7 @@ namespace Crowy
         }
     }
 
-    // unit: the ring's circle in its plane; the Y ring runs from +Z to +X
+    // the Y ring runs from +Z to +X
     inline Vec3 gizmoRingPoint(usize ring, f32 angle) noexcept {
         const auto s = std::sin(angle);
         const auto c = std::cos(angle);
@@ -300,7 +294,6 @@ namespace Crowy
 
             const auto axis = gizmoAxis(layout, handle);
             if(isGizmoArrow(handle)) {
-                // short of the pivot, so a click there still picks
                 constexpr auto ShaftStart = 0.2f;
                 mark.from = at(layout.pivot + axis * (ShaftStart * length));
                 mark.to = at(layout.pivot + axis * length);
@@ -335,8 +328,6 @@ namespace Crowy
     inline GizmoHandle hoverGizmo(const GizmoScreen& screen, Vec2 pixel) {
         constexpr auto HoverPoints = 6.0f;
 
-        // squares and arrow tips first: overlapping arrows are told apart by
-        // their heads
         const auto nearestOf = [&](bool heads) {
             auto best = GizmoHandle::None;
             auto nearest = HoverPoints;
@@ -375,7 +366,6 @@ namespace Crowy
                 else {
                     continue;
                 }
-                // a tie keeps the earlier handle
                 if(distance <= HoverPoints &&
                    (best == GizmoHandle::None || distance < nearest)) {
                     best = handle;
@@ -415,7 +405,6 @@ namespace Crowy
         if(const auto ring = gizmoRingIndex(handle)) {
             const auto radius = GizmoRingRadius * length;
             const auto start = -layout.ringSides[*ring];
-            // the start turned +90 degrees: for the Y ring +Z goes to +X
             const auto turned = cross(axis, start);
             const auto reach =
                 layout.ringEdgeOn[*ring] ? pivot : pivot + turned * radius;
@@ -473,7 +462,6 @@ namespace Crowy
             .edgeOn = ring && layout.ringEdgeOn[*ring],
             .reach = 1000.0f * length
         };
-        // an axis's plane contains it and faces the view most
         if(ring)
             drag.normal = drag.edgeOn ? view : drag.axis;
         else if(handle == GizmoHandle::Scale)
@@ -489,7 +477,6 @@ namespace Crowy
         const auto out = *hit - layout.pivot;
         constexpr auto Least = 1e-4f;
         if(handle == GizmoHandle::Scale) {
-            // the uniform square measures along wherever it was pressed
             if(!(norm(out) > Least * length))
                 return std::nullopt;
             drag.axis = normalize(out);
@@ -541,7 +528,6 @@ namespace Crowy
                 const auto to = projectOntoPlane(*hit - drag.pivot, axis);
                 if(!(norm(to) > 1e-4f * drag.radius))
                     return std::nullopt;
-                // the Y ring seen from above: +Z to +X is +90
                 turn = degreesOf(signedAngle(from, to, axis));
             }
             edit.turn = snap ? snapTo(turn, SnapDegrees) : turn;
@@ -549,7 +535,6 @@ namespace Crowy
         else {
             const auto pressed = dot(drag.pressHit - drag.pivot, drag.axis);
             auto factor = dot(*hit - drag.pivot, drag.axis) / pressed;
-            // never through zero: a mirrored row would turn its fronts away
             factor = snap ? std::max(snapTo(factor, SnapFactor), SnapFactor)
                           : std::max(factor, 0.01f);
             if(const auto axis = gizmoAxisIndex(drag.handle)) {

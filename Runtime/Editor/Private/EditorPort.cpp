@@ -77,8 +77,8 @@ namespace Crowy
             }
         );
 
-        // a held loop runs no frame, so a queued verb answers when the
-        // loop runs again
+        // a held loop runs no frame, so a queued verb answers when the loop
+        // runs again
         commandPort.RegisterVerb(
             "open_scene",
             {"path"},
@@ -121,8 +121,6 @@ namespace Crowy
             .RegisterVerb("stop", {}, [this](const DOM::Value&, Reply reply) {
                 push(StopPlay{}, std::move(reply));
             });
-        // answers at once: it cannot fail, and a held loop queues as
-        // many as it likes
         commandPort.RegisterVerb(
             "set_tab",
             {"tab"},
@@ -141,7 +139,6 @@ namespace Crowy
                 reply.Ok(std::move(result));
             }
         );
-        // the frame's input polling does what the change asks of it
         commandPort.RegisterVerb(
             "set_mode",
             {"mode"},

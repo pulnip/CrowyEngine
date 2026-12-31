@@ -11,8 +11,8 @@
 
 namespace Crowy
 {
-    // The editor's bounded store of log lines; the Logger keeps its sink for
-    // good, so the sink shares the store.
+    // Bounded. The Logger keeps its sink for good, so the sink shares the
+    // store.
     class ConsoleLog {
     public:
         struct Line {
@@ -37,13 +37,11 @@ namespace Crowy
         std::vector<Line> incoming;
 
     public:
-        // adds the sink to the Logger, which has no lock: lines arrive on
-        // the thread that logs and wait in a guarded queue for Drain
         [[nodiscard]] static std::shared_ptr<ConsoleLog> Attach();
 
-        // any thread: the line joins the store at the next Drain
+        // any thread; the line joins the store at the next Drain
         void Push(Line line);
-        // main thread: moves the pushed lines into the store
+        // main thread
         void Drain();
         // main thread; lines pushed before it are dropped too
         void Clear();

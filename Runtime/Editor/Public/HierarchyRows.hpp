@@ -18,8 +18,7 @@ namespace Crowy
         Str label;
     };
 
-    // The actors of a World as the rows of its expanded nodes, in the World's
-    // order. Which nodes are expanded belongs to one World: Reset for another.
+    // Which nodes are expanded belongs to one World: Reset for another.
     class HierarchyRows {
     public:
         using Rows = std::vector<HierarchyRow>;
@@ -32,8 +31,7 @@ namespace Crowy
         u64 builds = 0;
 
     public:
-        // rebuilt only when the World was written to since the last call or
-        // a node was toggled
+        // rebuilt only when the World was written to or a node was toggled
         const Rows& Update(const World& world);
 
         void Toggle(ActorId actor);

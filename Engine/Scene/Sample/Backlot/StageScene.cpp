@@ -19,7 +19,6 @@ namespace Crowy
             );
         }
 
-        // the nearest any instance's box comes to `point`
         f32 nearestDistance(const LoadedStage& stage, Vec3 point) {
             auto nearest = 1e30f;
             const auto& document = stage.document;
@@ -57,8 +56,8 @@ namespace Crowy
     StageCuts makeStageCuts(const LoadedStage& stage) {
         StageCuts cuts;
         for(const auto& camera: stage.document.cameras) {
-            // half the gap to the nearest thing, within Unity's 0.3 and a
-            // 1 m that keeps 5 mm layers apart at the establishing distance
+            // within Unity's 0.3 and a 1 m that keeps 5 mm layers apart at the
+            // establishing distance
             const auto nearZ = std::clamp(
                 0.5f * nearestDistance(stage, camera.position),
                 0.3f,

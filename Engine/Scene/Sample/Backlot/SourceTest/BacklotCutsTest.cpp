@@ -22,7 +22,6 @@ TEST(BacklotCuts, CutsTakeTheEnginesSignsAndFittedNearPlanes) {
     EXPECT_NEAR(establishing.pitch, 0.2793f, 1e-4f);
     EXPECT_NEAR(establishing.fovY, 0.6981f, 1e-4f);
     EXPECT_FLOAT_EQ(establishing.nearZ, 1.0f);
-    // half the 1.42 m between the street camera and the nearest box
     EXPECT_NEAR(named("street").nearZ, 0.71f, 1e-3f);
 
     const auto& plan = named("plan");

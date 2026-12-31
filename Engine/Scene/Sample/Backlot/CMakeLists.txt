@@ -1,11 +1,8 @@
-# the film set the importer and its tests read, a sibling checkout with Git
-# LFS; tests skip when it is missing
+# a sibling checkout with Git LFS; tests skip when it is missing
 cmake_path(ABSOLUTE_PATH CMAKE_SOURCE_DIR NORMALIZE OUTPUT_VARIABLE CROWY_SOURCE_PARENT)
 cmake_path(GET CROWY_SOURCE_PARENT PARENT_PATH CROWY_SOURCE_PARENT)
 set(CROWY_BACKLOT_DIR "${CROWY_SOURCE_PARENT}/Backlot" CACHE PATH "Backlot's checkout")
 
-# Backlot's film set as scene content, read from the checkout's own scene
-# file; nothing else in Scene sees that reader
 crowy_declare_sample_library(BacklotImport
     TEST_DIRECTORY Test
     TEST_LABELS "unit"
@@ -27,7 +24,6 @@ TEST_DEPENDS
     Crowy::WorldRender
 )
 
-# computes and writes files, so it opens no window
 crowy_declare_example(ImportBacklot
     HEADLESS
 SOURCES
@@ -43,8 +39,6 @@ PROPERTIES
 )
 
 if(CROWY_ENABLE_TEST)
-    # the imported set against the copy of the source it was made from, so it
-    # needs no Backlot checkout
     crowy_declare_test(SampleBacklotContent
         DIRECTORY ContentTest
         DEPENDS
@@ -61,8 +55,7 @@ if(CROWY_ENABLE_TEST)
         CROWY_ENGINE_ROOT="${PROJECT_SOURCE_DIR}/Engine"
     )
 
-    # the real film set, read in place; without it the binary exits 77
-    # before any test runs, which ctest reports as skipped
+    # exits 77 without the film set, which ctest reports as skipped
     crowy_declare_test(SampleBacklotSource
         DIRECTORY SourceTest
         DEPENDS Crowy::SampleBacklotImport

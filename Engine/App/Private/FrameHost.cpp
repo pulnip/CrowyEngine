@@ -27,8 +27,7 @@ namespace Crowy
             if(debug.wireframe)
                 overrides.fillMode = RHIFillMode::Wireframe;
             if(debug.mode == DebugMode::Overdraw) {
-                // every fragment adds; blendEnable is spelled out because
-                // Metal blends without it and D3D12 would not
+                // spelled out: Metal blends without blendEnable, D3D12 does not
                 RHIBlendState additive{};
                 additive.renderTargets[0] = RHIRenderTargetBlendState{
                     .blendEnable = true,
@@ -44,8 +43,8 @@ namespace Crowy
             return overrides;
         }
 
-        // Overdraw tests Always, so a prepass would only cost; a wireframe
-        // one stores line depths, which Equal cannot test lines against
+        // Overdraw tests Always, and Equal cannot test lines against the line
+        // depths a wireframe prepass stores
         bool wantsDepthPrepass(
             const RenderDebug& debug,
             const MeshPassOverride& overrides
@@ -54,8 +53,6 @@ namespace Crowy
                    !overrides.depthFunc && !overrides.depthWrite;
         }
 
-        // a view whose pixels are data, which no tone map or stylized entry
-        // may distort; additive Overdraw counts read only against black
         bool showsData(DebugMode mode) {
             using enum DebugMode;
 
@@ -73,8 +70,6 @@ namespace Crowy
             return false;
         }
 
-        // the lit views take the sample's clear and post list; the data views
-        // copy through Present over a scene color cleared black
         StandardFrameConfig standardConfig(
             const FrameHost::Config& config,
             const RenderDebug& debug,
@@ -170,7 +165,6 @@ namespace Crowy
             framePort->Hold();
         framePort->CheckPortInput();
 
-        // after the port, so the scene can expose itself before the loop
         buildGeometry(*geometryPool);
         geometryPool->LogAllocationStats();
 
@@ -178,14 +172,12 @@ namespace Crowy
         extractScene(session->Scene());
     }
 
-    // CROWY_DEBUG: a JSON object applied to `debug` through its reflection,
-    // for a run that needs a debug switch and has no port (a bench build)
+    // a JSON object applied to `debug` through its reflection
     void FrameHost::applyDebugFromEnvironment() {
         const char* env = std::getenv("CROWY_DEBUG");
         if(env == nullptr || *env == '\0')
             return;
 
-        // a bench run with a misspelled switch would measure the wrong thing
         if(const auto errors = applyProperties(&debug, parseJsonString(env));
            !errors.empty()) {
             throw std::runtime_error(
@@ -222,21 +214,15 @@ namespace Crowy
         if(port == nullptr)
             return;
 
-        // every reader reads it each frame, so the callback only refuses a
-        // scene view; exposed even on an inert port, like the samples' own
         port->Expose("debug", &debug, *getDesc<RenderDebug>(), [this] {
             refuseSceneView();
         });
-        // a port that could not bind stays, inert, so a sample can show
-        // that it did not; only its verbs are skipped
         if(port->Port() == 0)
             return;
 
         framePort->RegisterVerbs();
         captures->RegisterVerbs(*port);
         stats.RegisterVerbs(*port, [this] { return FrameNumber(); });
-        // every cached pipeline, recompiled from disk; a failed compile keeps
-        // the old ones drawing and throws its diagnostic into the error reply
         port->RegisterVerb(
             "reload_shaders",
             {},
@@ -263,7 +249,6 @@ namespace Crowy
         if(framePort->Port() == nullptr)
             return;
 
-        // the completions go out on this same drain
         captures->Collect();
         framePort->Drain();
     }
@@ -277,7 +262,6 @@ namespace Crowy
     void FrameHost::update(f64 deltaTime, f64) {
         camera->Update(deltaTime);
         updateScene(deltaTime);
-        // after the scene's own Sync, so what it let go leaves this frame
         session->Collect();
     }
 
@@ -308,22 +292,18 @@ namespace Crowy
         const RHIColorAttachment& backBuffer
     ) {
         recording = true;
-        // one copy for the whole frame: PrepareUI below may write the
-        // original, and the pipelines and the clear must agree
+        // PrepareUI below may write the original, and the pipelines and the
+        // clear must agree
         const auto frameDebug = debug;
         const auto overrides = meshPassOverride(frameDebug);
         auto& scene = session->Scene();
 
-        // turning the prepass or the post list over is a new list; frames in
-        // flight keep reading the old walker's targets
         auto wanted =
             standardConfig(config, frameDebug, swapchain->GetFormat());
         if(const auto& sky = scene.Environment().sky;
            sky && !showsData(frameDebug.mode)) {
             wanted.clearColor = toVec4(*sky, 1.0f);
         }
-        // the walker clears with this every frame; the list only keeps the
-        // value its scene color was created with
         const auto sceneClear = wanted.clearColor;
         wanted.clearColor = pipelineConfig.clearColor;
         if(wanted != pipelineConfig) {
@@ -341,8 +321,6 @@ namespace Crowy
             pipeline = std::move(rebuilt);
         }
 
-        // a rebuilt list starts at the back buffer's size, so this follows
-        // every rebuild too
         if(const auto extent = pipeline->FindExtent(SceneViewName);
            extent && sceneViewSize.x != 0) {
             pipeline->ResizeExtent(*extent, sceneViewSize.x, sceneViewSize.y);
@@ -356,7 +334,6 @@ namespace Crowy
         view.shadowFilter = static_cast<u32>(frameDebug.shadowFilter);
         view.cameraPosition = toVec4(camera->Position(), 1.0f);
 
-        // every per-frame buffer settles before the first pass opens
         updateFrameData();
 
         renderer->BeginFrame(scene, pipeline->ShadowMapSize());
@@ -369,15 +346,11 @@ namespace Crowy
         frameInputs.sceneClear = sceneClear;
         frameInputs.indices =
             RHIIndexBufferView{.buffer = &geometryPool->GetIndexBuffer()};
-        // the pool is GPUOnly, so unlike the renderer's own buffers this one
-        // does not have to be re-resolved
         frameInputs.vertices = geometryPool->GetVertexBufferID();
-        // both outside any pass: the pool's copies, then the UI's
         frameInputs.geometryAcquires = geometryPool->RecordUploads(cmdList);
         frameInputs.overlayAcquires = prepareUI(cmdList);
         frameHooks = recordSimulation(cmdList);
         frameInputs.hooks = frameHooks;
-        // resolved after any rebuild above, so a request keeps its name
         frameInputs.frame = FrameNumber();
         frameInputs.captures = captures->TakeDue();
 

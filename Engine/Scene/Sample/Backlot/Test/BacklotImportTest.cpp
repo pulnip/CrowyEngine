@@ -29,7 +29,6 @@ namespace
 {
     constexpr StrView Mount = "Backlot/";
 
-    // the import loaded back into a World, as an editor would open it
     class Imported {
     public:
         BacklotImport import;
@@ -71,7 +70,6 @@ namespace
             return *component;
         }
 
-        // the material file a ref names
         MaterialDesc Material(const AssetRef& ref) const {
             auto path = ref.ToString();
             EXPECT_TRUE(path.starts_with(Mount)) << path;
@@ -130,8 +128,6 @@ TEST(BacklotImport, AQuadsFrontTopLeftTakesItsFirstUVWhereStageDrawsIt) {
         );
     }
 
-    // the contract: the front faces (sin yaw, 0, cos yaw), the right edge lies
-    // along (-cos yaw, 0, sin yaw), and (u0, v0) is the front's top-left
     const auto yaw = quad.yaw * std::numbers::pi_v<f32> / 180.0f;
     const Vec3 right{-std::cos(yaw), 0.0f, std::sin(yaw)};
     const auto topLeft =
@@ -203,7 +199,6 @@ TEST(
     const auto& light = lit.Component<LightComponent>("lamp-a-light");
     EXPECT_TRUE(light.enabled);
     EXPECT_FLOAT_EQ(light.intensity, 90.0f);
-    // the spot shines down along the actor's +Z
     expectNear(
         forward(lit.GetWorld().WorldRotation(lit.Actor("lamp-a-light"))),
         -unitY()
@@ -239,7 +234,6 @@ TEST(BacklotImport, AnEmissiveSlotNamesItsInstancesChannelMaterial) {
         palette
     );
 
-    // the day key: emissive_scale 2 times the channel's scale
     EXPECT_EQ(imported.Material(lampB[1]).data.emissive, 10.0f * ones());
     EXPECT_EQ(imported.Material(lampA[1]).data.emissive, 2.0f * ones());
     EXPECT_FALSE(imported.Material(lampB[1]).emissiveMap.texture.IsNone());
@@ -263,7 +257,6 @@ TEST(BacklotImport, AMaterialFileCarriesTheRowsTextureSamplerAndCut) {
     EXPECT_EQ(sign.albedoMap.texture.ToString(), refOf("Signs.png"));
     EXPECT_EQ(sign.albedoMap.sampler, TextureSampler::LinearClamp);
     EXPECT_EQ(sign.data.uvScaleOffset, (Vec4{0.25f, 0.25f, 0.25f, 0.5f}));
-    // the signs channel is dark by day, but the quad still has its map
     EXPECT_EQ(sign.data.emissive, zeros());
     EXPECT_EQ(sign.emissiveMap.texture.ToString(), refOf("Signs.png"));
 
@@ -362,7 +355,6 @@ TEST(BacklotImport, TheFirstCutIsTheLowestFileIdAndLooksWhereTheCutDoes) {
         EXPECT_FLOAT_EQ(camera.nearZ, cut.nearZ);
         EXPECT_FLOAT_EQ(camera.farZ, cut.farZ);
         expectNear(world.WorldPosition(actor), cut.position);
-        // pitch is down-positive in a cut
         expectNear(
             forward(world.WorldRotation(actor)),
             Vec3{
@@ -372,7 +364,6 @@ TEST(BacklotImport, TheFirstCutIsTheLowestFileIdAndLooksWhereTheCutDoes) {
             }
         );
     }
-    // the street cut looks up by four degrees
     EXPECT_GT(forward(world.WorldRotation(imported.Actor("street"))).y, 0.06f);
 }
 

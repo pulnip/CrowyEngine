@@ -15,7 +15,6 @@ namespace
 {
     using MeshPointers = std::vector<const MeshData*>;
 
-    // a camera at the origin looking along +Z, 16:9 at 1920 x 1080
     constexpr Vec2 Viewport{1920.0f, 1080.0f};
 
     EditorCamera perspectiveCamera() {
@@ -37,7 +36,6 @@ namespace
         };
     }
 
-    // primitives of one mesh each, every one drawing `mesh`
     class Scene {
     public:
         RenderScene scene;
@@ -144,8 +142,6 @@ TEST(EditorPick, TheNearestPointOnScreenWithinTheRadius) {
         points,
         8.0f
     ));
-    // the point behind the camera lands on the center when mirrored; it never
-    // counts
     EXPECT_NE(
         nearestOnScreen(viewProj, Viewport, 0.5f * Viewport, points, 8.0f),
         0u
@@ -187,8 +183,6 @@ TEST(EditorPick, TheNearerBoxWins) {
     EXPECT_NEAR(hit->distance, 4.5f, 1e-4f);
 }
 
-// a plate 0.5 wide with bounds loose to x = 2: the ray at x = 1.5 enters
-// the bounds, misses the triangles, and reaches the box behind
 TEST(EditorPick, BoundsHitTrianglesMissFallsThrough) {
     Scene s;
     const auto plate = s.scene.Primitives().Add(

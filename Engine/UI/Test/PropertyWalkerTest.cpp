@@ -40,8 +40,6 @@ CROWY_STRUCT(WalkerTurned)
 CROWY_STRUCT_END(WalkerTurned)
 // clang-format on
 
-// non-contiguous, and negative in a signed underlying type: the two things
-// an index-is-the-value dropdown would get wrong
 enum class WalkerBlend : i16 { Opaque = -1, Masked = 7, Additive = 300 };
 
 namespace Crowy
@@ -101,7 +99,6 @@ TEST(PropertyWalker, TreeShape) {
 
     ASSERT_EQ(root->children.size(), 10u);
 
-    // the inherited property comes first, then own declaration order
     auto* exposure = std::get_if<DragFloat>(&root->children[0]);
     ASSERT_TRUE(exposure != nullptr);
     EXPECT_EQ(exposure->label, "exposure");
@@ -117,7 +114,6 @@ TEST(PropertyWalker, TreeShape) {
     EXPECT_EQ(count->label, "count");
     EXPECT_EQ(count->v, 3);
 
-    // a ranged float becomes a slider carrying the range
     auto* roughness = std::get_if<Slider>(&root->children[3]);
     ASSERT_TRUE(roughness != nullptr);
     EXPECT_EQ(roughness->label, "roughness");
@@ -125,7 +121,6 @@ TEST(PropertyWalker, TreeShape) {
     EXPECT_EQ(roughness->v_min, 0.0f);
     EXPECT_EQ(roughness->v_max, 1.0f);
 
-    // a rangeless float becomes a drag
     auto* speed = std::get_if<DragFloat>(&root->children[4]);
     ASSERT_TRUE(speed != nullptr);
     EXPECT_EQ(speed->label, "speed");
@@ -141,7 +136,6 @@ TEST(PropertyWalker, TreeShape) {
     EXPECT_EQ(title->label, "title");
     EXPECT_EQ(title->str, "untitled");
 
-    // a leaf with no widget of its own shows what it holds
     auto* flags = std::get_if<Text>(&root->children[7]);
     ASSERT_TRUE(flags != nullptr);
     EXPECT_EQ(flags->data, "flags: 0");
@@ -157,8 +151,6 @@ TEST(PropertyWalker, TreeShape) {
     EXPECT_EQ(amount->label, "amount");
     EXPECT_EQ(amount->v, 0.25f);
 
-    // a registered enum lists its enumerators in declaration order, and
-    // points at the one the member currently holds
     auto* blend = std::get_if<Dropdown>(&root->children[9]);
     ASSERT_TRUE(blend != nullptr);
     EXPECT_EQ(blend->label, "blend");
@@ -183,12 +175,10 @@ TEST(PropertyWalker, DropdownWritesTheValueNotTheIndex) {
     auto& root = std::get<Collapsing>(tree);
     auto& blend = std::get<Dropdown>(root.children[9]);
 
-    // index 2 is the enumerator 300, not the value 2
     blend.onChanged(2);
     EXPECT_EQ(fixture.blend, WalkerBlend::Additive);
     EXPECT_EQ(dirty, 1);
 
-    // and index 0 is negative in a signed underlying type
     blend.onChanged(0);
     EXPECT_EQ(fixture.blend, WalkerBlend::Opaque);
     EXPECT_EQ(dirty, 2);
@@ -220,7 +210,6 @@ TEST(PropertyWalker, WritesLandAndNotify) {
     );
     auto& root = std::get<Collapsing>(tree);
 
-    // the inherited leaf writes through to the base member
     std::get<DragFloat>(root.children[0]).onChanged(4.0f);
     EXPECT_EQ(fixture.exposure, 4.0f);
     EXPECT_EQ(dirty, 1);
@@ -240,7 +229,6 @@ TEST(PropertyWalker, WritesLandAndNotify) {
     std::get<SearchBar>(root.children[6]).onChanged("renamed");
     EXPECT_EQ(fixture.title, "renamed");
 
-    // the nested write fires the same target's callback
     auto& nested = std::get<Collapsing>(root.children[8]);
     std::get<DragFloat>(nested.children[0]).onChanged(0.5f);
     EXPECT_EQ(fixture.nested.amount, 0.5f);
@@ -264,8 +252,6 @@ TEST(PropertyWalker, TwoTargetsBindIndependently) {
     auto& rootA = std::get<Collapsing>(treeA);
     auto& rootB = std::get<Collapsing>(treeB);
 
-    // distinct scope IDs are what keep two "roughness" labels
-    // from colliding on ImGui's label hash
     EXPECT_NE(rootA.scopeId, rootB.scopeId);
 
     std::get<Slider>(rootA.children[3]).onChanged(0.9f);
@@ -277,8 +263,6 @@ TEST(PropertyWalker, TwoTargetsBindIndependently) {
 
 namespace
 {
-    // a target that resolves to whichever fixture `current` names, counting
-    // the write accesses
     struct SwitchedTarget {
         WalkerFixture* current = nullptr;
         int writes = 0;
@@ -310,7 +294,6 @@ TEST(PropertyWalker, AnEditLandsOnTheObjectTheTargetNamesThen) {
     EXPECT_EQ(second.roughness, 0.75f);
     EXPECT_EQ(first.roughness, 0.5f);
 
-    // the nested member is found from its parent at the moment of the edit
     auto& nested = std::get<Collapsing>(root.children[8]);
     std::get<DragFloat>(nested.children[0]).onChanged(0.5f);
     EXPECT_EQ(second.nested.amount, 0.5f);
@@ -344,7 +327,6 @@ TEST(PropertyWalker, ATargetGoneAtBuildShowsThatItIsGone) {
     EXPECT_EQ(std::get<Text>(root.children[0]).data, "gone");
 }
 
-// a write access may record a change, so building asks only to read
 TEST(PropertyWalker, BuildingReadsAndAnEditWritesOnce) {
     WalkerFixture fixture;
     SwitchedTarget target{.current = &fixture};
@@ -398,7 +380,6 @@ TEST(PropertyWalker, AListShowsItsElementsAndALengthControl) {
     EXPECT_EQ(weights.scopeId, &list.weights);
     ASSERT_EQ(weights.children.size(), 4u);
 
-    // an element takes the list's range
     auto& second = std::get<Slider>(weights.children[1]);
     EXPECT_EQ(second.label, "[1]");
     EXPECT_EQ(second.v, 1.0f);
@@ -434,7 +415,6 @@ TEST(PropertyWalker, AListElementAndItsLengthAreWritten) {
     EXPECT_EQ(list.weights, (std::vector<f32>{0.5f, 1.5f, 0.0f}));
     EXPECT_EQ(dirty, 3);
 
-    // a shorter list drops the widget's element, and an empty one stays
     std::get<TextButton>(weights.children[3]).onPressed();
     std::get<TextButton>(weights.children[3]).onPressed();
     std::get<Slider>(weights.children[1]).onChanged(0.25f);

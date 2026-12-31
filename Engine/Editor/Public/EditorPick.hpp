@@ -15,7 +15,7 @@ namespace Crowy
     struct PickHit;
 
     using MeshList = std::span<const MeshData* const>;
-    // in model space; empty for a primitive the content keeps from picking
+    // in model space; empty for a primitive that cannot be picked
     using PickMeshes = std::function<MeshList(PrimitiveHandle)>;
 
     inline constexpr Vec2 EditorNoPick{-1.0f, -1.0f};

@@ -26,7 +26,6 @@ TEST(StageLoad, AModelDrawingWithAMaterialTheFileLacksThrows) {
     const auto stage = miniStage();
     const auto plan = planStageMaterials;
 
-    // the lamp and its glow dropped: the table still names PaletteEmissive
     auto dropped = stage;
     std::erase_if(dropped.document.materials, [](const StageMaterial& row) {
         return row.id == "PaletteEmissive";

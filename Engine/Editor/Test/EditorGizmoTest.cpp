@@ -31,8 +31,6 @@ namespace
         return degrees * Pi / 180.0f;
     }
 
-    // 30 degrees above the origin at 10 m, which lands at the center: 81
-    // points of arrow are 0.8660254 m, 93.5307 points a meter
     EditorCamera downCamera() {
         return EditorCamera{EditorCut{
             .name = "down",
@@ -42,8 +40,6 @@ namespace
         }};
     }
 
-    // the down camera swung half a radian around the origin, so no two
-    // world axes line up on screen
     EditorCamera cornerCamera() {
         return EditorCamera{EditorCut{
             .name = "corner",
@@ -69,7 +65,6 @@ namespace
         }};
     }
 
-    // a street-level cut: 4 degrees up, yaw 45, a 50 degree lens, near 0.71
     EditorCamera streetCamera() {
         return EditorCamera{EditorCut{
             .name = "street",
@@ -104,7 +99,6 @@ namespace
         return rayThroughPixel(camera, pixel, Viewport).value();
     }
 
-    // pressed at the handle's grab aim and dragged to `pixel`
     std::optional<GizmoEdit> dragTo(
         const EditorCamera& camera,
         const GizmoLayout& layout,
@@ -131,7 +125,6 @@ TEST(GizmoLayout, ArrowsKeepTheirLengthOnScreen) {
     EXPECT_NEAR(screen.marks[at(GizmoHandle::MoveX)].to.x, 1041.0f, 0.05f);
     EXPECT_NEAR(screen.marks[at(GizmoHandle::MoveX)].to.y, 540.0f, 0.05f);
 
-    // deeper and off the axis, the same 81 points
     const auto far = projectGizmo(layoutOf(down, {2.0f, 0.0f, 10.0f}));
     EXPECT_NEAR(
         norm(far.marks[at(GizmoHandle::MoveX)].to - far.pivot),
@@ -156,7 +149,6 @@ TEST(GizmoLayout, AnArrowSeenEndOnIsHidden) {
     EXPECT_TRUE(ahead.shown[at(GizmoHandle::MoveX)]);
     EXPECT_TRUE(ahead.shown[at(GizmoHandle::MoveY)]);
 
-    // 5 degrees off the line of sight is still end-on, 9 is not
     EXPECT_FALSE(layoutOf(level, {0.8715574f, 0.0f, 9.9619470f})
                      .shown[at(GizmoHandle::MoveZ)]);
     EXPECT_TRUE(layoutOf(level, {1.5643447f, 0.0f, 9.8768834f})
@@ -167,8 +159,6 @@ TEST(GizmoLayout, AnArrowSeenEndOnIsHidden) {
     EXPECT_TRUE(plan.shown[at(GizmoHandle::MoveZ)]);
 }
 
-// the ring reaches 1.25 arrows toward the eye: 0.33 m away it crosses the
-// 0.3 m near plane, 0.34 m away it does not
 TEST(GizmoLayout, NoneBehindTheEyeOrAtTheNearPlane) {
     const auto level = levelCamera();
     EXPECT_FALSE(
@@ -196,7 +186,6 @@ TEST(GizmoLayout, NoneBehindTheEyeOrAtTheNearPlane) {
     ));
 }
 
-// the squares measure along the rotation's own axes, not only a yaw's
 TEST(GizmoLayout, AxesFollowAnArbitraryRotation) {
     const auto q =
         normalize(quat(rotateY(0.7f), quat(rotateX(-0.4f), rotateZ(1.1f))));
@@ -214,14 +203,12 @@ TEST(GizmoHover, TheNearestHandleWithinSixPoints) {
     EXPECT_EQ(hoverGizmo(screen, {1000.0f, 540.0f}), GizmoHandle::MoveX);
     EXPECT_EQ(hoverGizmo(screen, {1000.0f, 545.9f}), GizmoHandle::MoveX);
     EXPECT_EQ(hoverGizmo(screen, {1000.0f, 546.1f}), GizmoHandle::None);
-    // the ring's +X end, 20 points past the arrow's tip
     EXPECT_EQ(hoverGizmo(screen, {1061.25f, 540.0f}), GizmoHandle::Ring);
     const auto square = aimGizmo(layout, GizmoHandle::Scale).value().grab;
     EXPECT_EQ(
         hoverGizmo(screen, square + Vec2{4.0f, -4.0f}),
         GizmoHandle::Scale
     );
-    // the arrows start a fifth of the way out, so the pivot itself picks
     EXPECT_EQ(hoverGizmo(screen, {960.0f, 540.0f}), GizmoHandle::None);
 }
 
@@ -254,7 +241,6 @@ TEST(GizmoDrag, AnAxisDragMovesByTheAnalyticDistance) {
     EXPECT_EQ(raw.offset.y, 0.0f);
     EXPECT_EQ(raw.offset.z, 0.0f);
 
-    // Ctrl snaps the change: 0.9 rounds to 1.0 and 0.8 to 0.75
     EXPECT_FLOAT_EQ(
         dragTo(
             down,
@@ -279,7 +265,6 @@ TEST(GizmoDrag, AnAxisDragMovesByTheAnalyticDistance) {
             .offset.x,
         0.75f
     );
-    // the cursor off the axis moves along it all the same
     EXPECT_NEAR(
         dragTo(
             down,
@@ -299,7 +284,6 @@ TEST(GizmoDrag, AQuarterOfTheRingIsNinetyDegrees) {
     const auto layout = layoutOf(down, {0.0f, 0.0f, 0.0f});
     ASSERT_FALSE(layout.ringEdgeOn[1]);
     const auto radius = GizmoRingRadius * layout.length;
-    // grabbed at +X: the front (-Z) is a quarter turn clockwise seen from above
     const auto ring = [&](f32 degrees) {
         return pixelOf(
             layout,
@@ -331,7 +315,6 @@ TEST(GizmoDrag, AQuarterOfTheRingIsNinetyDegrees) {
     );
 }
 
-// grabbed at +Y, a quarter turn about +X carries it to +Z
 TEST(GizmoDrag, AQuarterOfTheXRingIsNinetyDegrees) {
     const auto corner = cornerCamera();
     const auto layout = layoutOf(corner, {}, 0.0f, GizmoParts::Turns);
@@ -358,7 +341,6 @@ TEST(GizmoDrag, AQuarterOfTheXRingIsNinetyDegrees) {
     EXPECT_NEAR(turn(unitZ(), -unitY()), 90.0f, 0.01f);
 }
 
-// grabbed at +X, a quarter turn about +Z carries it to +Y
 TEST(GizmoDrag, AQuarterOfTheZRingIsNinetyDegrees) {
     const auto corner = cornerCamera();
     const auto layout = layoutOf(corner, {}, 0.0f, GizmoParts::Turns);
@@ -385,7 +367,6 @@ TEST(GizmoDrag, AQuarterOfTheZRingIsNinetyDegrees) {
     EXPECT_NEAR(turn(unitY(), -unitX()), 90.0f, 0.01f);
 }
 
-// seen within 10 degrees of its plane the ring turns 90 degrees per radius
 TEST(GizmoDrag, AnEdgeOnRingTurnsByTheDragsLength) {
     const auto level = levelCamera();
     const Vec3 pivot{0.0f, 0.0f, 10.0f};
@@ -425,7 +406,6 @@ TEST(GizmoDrag, AnEdgeOnRingTurnsByTheDragsLength) {
         0.01f
     );
 
-    // lamp-ne from the street cut sits 3.3 degrees below the eye
     EXPECT_TRUE(
         layoutOf(streetCamera(), {10.5f, 0.15f, 7.0f}, 180.0f).ringEdgeOn[1]
     );
@@ -457,7 +437,6 @@ TEST(GizmoDrag, ScaleFloorsInsteadOfCrossingZero) {
         0.01f
     );
 
-    // the unit box scales one local axis, turned with its yaw
     const auto box = layoutOf(down, {3.0f, 0.15f, 1.0f}, 30.0f, BoxParts);
     EXPECT_FALSE(box.shown[at(GizmoHandle::Scale)]);
     const auto alongX = dragTo(
@@ -498,7 +477,6 @@ TEST(GizmoDrag, AParallelBackwardOrFarRayIsIgnored) {
         Ray3D{.origin = eye, .direction = {0.0f, 0.0f, -1.0f}},
         false
     ));
-    // it meets the plane a million meters out
     EXPECT_FALSE(dragGizmo(
         drag,
         Ray3D{.origin = eye, .direction = normalize(Vec3{1.0f, 0.0f, 1e-5f})},
@@ -511,8 +489,6 @@ TEST(GizmoDrag, AParallelBackwardOrFarRayIsIgnored) {
     ));
 }
 
-// a script presses at a handle's grab aim and lets go at its reach aim;
-// that is one unit under every lens and pose, the street cut's included
 TEST(GizmoDrag, EveryAimMakesOneUnit) {
     struct Case {
         MakeCamera camera;
@@ -578,21 +554,17 @@ TEST(GizmoDrag, EveryAimMakesOneUnit) {
         EXPECT_GT(shown, 0u) << "case " << c;
     }
 
-    // a light moves only
     const auto light =
         layoutOf(downCamera(), {0.0f, 0.0f, 0.0f}, 0.0f, GizmoParts::Move);
     EXPECT_FALSE(aimGizmo(light, GizmoHandle::Ring));
     EXPECT_FALSE(aimGizmo(light, GizmoHandle::Scale));
 }
 
-// the Y and X rings cross at +Z: beside the crossing the ring that runs on
-// there wins, and on it the earlier handle
 TEST(GizmoHover, TheNearestRingWinsWhereRingsCross) {
     const auto layout = layoutOf(cornerCamera(), {}, 0.0f, GizmoParts::Turns);
     const auto screen = projectGizmo(layout);
     const auto atZ = unitZ() * (GizmoRingRadius * layout.length);
     const auto crossing = pixelOf(layout, atZ);
-    // the Y ring leaves +Z along X, the X ring along Y
     const auto alongYRing =
         normalize(pixelOf(layout, atZ + unitX() * 0.01f) - crossing);
     const auto alongXRing =
@@ -609,7 +581,6 @@ TEST(GizmoHover, TheNearestRingWinsWhereRingsCross) {
     );
 }
 
-// the X and Z rings lay a box's axes along the + arrows
 TEST(GizmoHover, ATiltedBoxsSquaresLeaveTheShaftsFree) {
     for(const auto q: {rotateZ(radians(90.0f)), rotateX(radians(-90.0f))}) {
         const auto layout =

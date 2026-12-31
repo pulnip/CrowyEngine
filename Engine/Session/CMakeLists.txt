@@ -1,5 +1,3 @@
-# A World with the render side it draws into, built and destroyed as one.
-# Knows no App and no Editor: the host draws a session's scene.
 crowy_declare_module(Session
 PUBLIC
     Crowy::Core
@@ -20,7 +18,6 @@ if(CROWY_ENABLE_TEST)
             Crowy::RHITestSupport
         LABELS "unit"
     )
-    # the engine: mount the built-in materials resolve against
     target_compile_definitions(CrowySessionTest
     PRIVATE
         CROWY_ENGINE_ROOT="${PROJECT_SOURCE_DIR}/Engine"

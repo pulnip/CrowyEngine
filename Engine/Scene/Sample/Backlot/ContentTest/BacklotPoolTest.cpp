@@ -31,8 +31,7 @@ namespace
         Str text;
     };
 
-    // a sink cannot be removed, so one lives for the process and keeps only
-    // what is written between Begin and End
+    // a sink cannot be removed, so one lives for the process
     struct Capture {
         bool on = false;
         std::vector<CapturedLine> lines;
@@ -52,7 +51,6 @@ namespace
         }
     };
 
-    // a FakeDevice whose staging holds a whole Backlot upload
     class StagingDevice final: public RHIDevice {
     public:
         FakeDevice inner;
@@ -159,8 +157,8 @@ namespace
         };
         const std::filesystem::path backlot =
             toPath(CROWY_CONTENT_ROOT) / "Backlot/Backlot.json";
-        // after the pool and the device it frees into, before the sessions
-        // that borrow it
+        // after the pool and the device it frees into, before the sessions that
+        // borrow it
         RenderAssets assets{device, pool, roots};
 
         BacklotPoolTest(u32 vertexCapacity, u32 indexCapacity)
@@ -211,7 +209,6 @@ namespace
             return std::make_unique<GameSession>(makeRender());
         }
 
-        // a mesh the pool refused is told as an error and drawn as Missing
         usize refusedSince(usize firstLine) const {
             usize refused = 0;
             const auto& lines = capture().lines;
@@ -233,7 +230,6 @@ namespace
             };
         }
 
-        // one frame's RecordUploads
         Upload recordFrame() {
             FakeCommandList list;
             pool.RecordUploads(list);
@@ -267,7 +263,7 @@ namespace
     };
 }
 
-// the counts came from a run; the case that made the sessions share
+// the counts came from a run
 TEST_F(
     EditorPoolTest,
     SessionsWithTheirOwnAssetsDoNotFitBesideEachOtherAtEditorCapacity

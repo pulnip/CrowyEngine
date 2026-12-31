@@ -10,8 +10,6 @@ namespace Crowy
         if(!status.everConnected && status.server != BindFailed)
             return;
 
-        // a verb stays lit this many drains after it landed, long enough
-        // for a human to see a synchronous one at all
         constexpr u64 HoldFrames = 30;
         constexpr f32 Pad = 10.0f;
         constexpr f32 DotRadius = 4.0f;
@@ -40,8 +38,7 @@ namespace Crowy
                            : status.lastVerb.empty() ? "no message"
                                                      : status.lastVerb.c_str();
 
-        // sized here rather than auto-resized, which lags a frame: a
-        // capture taken on the frame the verb landed must not clip it
+        // auto-resize lags a frame, and would clip a capture
         const auto& style = ImGui::GetStyle();
         const auto lineHeight = ImGui::GetTextLineHeight();
         const ImVec2 size{

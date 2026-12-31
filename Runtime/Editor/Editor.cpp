@@ -43,8 +43,6 @@
 
 namespace Crowy
 {
-    // The scene file named on the command line, edited in memory through a
-    // Scene View. The World runs no gameplay system.
     class Editor: public FrameHost, public EditorControl {
     public:
         static constexpr bool OpensScene = true;
@@ -54,8 +52,6 @@ namespace Crowy
         static constexpr CStr PlayLock =
             "Play is running: stop it before changing the scene";
 
-        // what points into the document's session, taken down and put up
-        // around a swap
         class Bindings final: public SessionBindings {
         private:
             Editor& editor;
@@ -99,28 +95,20 @@ namespace Crowy
         std::shared_ptr<ConsoleLog> console;
         Bindings bindings{*this};
         AssetRoots roots;
-        // the meshes and textures every session of the document borrows
         RAII<RenderAssets> assets;
         std::optional<SceneDocument> document;
         std::optional<SessionRequests> requests;
-        // what the host draws, which is the document's session or the Play
-        // session
         WorldSession* drawn = nullptr;
         ViewTab tab = ViewTab::Scene;
         // before the panel, whose rotation fields point into it
         std::optional<SceneViewEditor> sceneView;
         RAII<UIRenderer> uiRenderer;
-        // a value changed behind the panel's widgets, which seed only when
-        // they are built
         bool panelDirty = false;
         Widget panel = Column({});
-        // what the panel's debug section was built from
         RenderDebug shownDebug;
         StatsOverlay statsOverlay;
-        // what the window title was last made from
         std::filesystem::path titledPath;
         bool titledDirty = false;
-        // where the viewport's image was drawn this frame
         std::optional<SceneImage> viewport;
         HierarchyPanel hierarchyPanel;
         ProjectPanel projectPanel;
@@ -131,7 +119,6 @@ namespace Crowy
         EditorModes modes;
         HeldKeyMask heldKeys;
         ModeOverlay modeOverlay;
-        // what the modes changed since the input was last polled
         Transition pending;
         SaveAsDialog saveAsDialog{
             [this](const std::filesystem::path& file, bool overwrite) {
@@ -146,15 +133,14 @@ namespace Crowy
              .open = [this](OpenScene open) { pushOpen(std::move(open)); },
              .quit = [] { OS::Get()->Clock().RequestQuit(); }}
         };
-        // after everything the targets' callbacks reach, and before the
-        // queue's Play session in destruction
+        // after everything the targets' callbacks reach, and before the queue's
+        // Play session in destruction
         EditorPort editorPort{*this};
 
     public:
         Editor()
             : FrameHost(
                   Config{
-                      // the fit spans a whole set and its 128 m grid
                       .shadowMapSize = 4096,
                       .vertexPoolCapacity = 1u << 18,
                       .indexPoolCapacity = 1u << 19,
@@ -188,7 +174,6 @@ namespace Crowy
 
         void SetMode(EditorMode mode) override { note(modes.Enter(mode)); }
 
-        // Esc, from the key and from the verb alike
         EscapeAction Escape() override {
             auto& editor = sceneView->Editor();
             const auto result = modes.Escape(
@@ -260,7 +245,6 @@ namespace Crowy
             // drained and before the frame reads or draws it
             requests->RunNext();
 
-            // a modal needs the UI's mouse and keys, whatever mode it came in
             if(ModalUp()) {
                 note(modes.Enter(EditorMode::Panel));
                 sceneView->ReleaseHold();
@@ -279,7 +263,6 @@ namespace Crowy
             note(modes.PollAlt(keys.altPressed, keys.altDown));
             if(keys.save) {
                 Save();
-                // the S of Ctrl+S is not a step back
                 armHeldKeys(input, heldKeys);
             }
             if(!modes.Wants().uiHasKeyboard && statsTogglePressed(input))
@@ -311,8 +294,8 @@ namespace Crowy
                     break;
                 }
             }
-            // The first Explore frame takes no click: SDL's relative mode
-            // lands after `update`, so that frame's mouse is still the UI's.
+            // SDL's relative mode lands after `update`, so the first Explore
+            // frame's mouse is still the UI's
             if(modes.Wants().relativeMouse)
                 RequestRelativeMouse();
         }
@@ -327,9 +310,7 @@ namespace Crowy
             if(runs && modes.Mode() == EditorMode::Explore)
                 modeOverlay.Probe(seconds, *sceneView);
             if(auto* playing = requests->Playing()) {
-                // the document is frozen: no frame, no tracking
                 playing->Frame(seconds);
-                // the host collects the one it draws
                 (drawn == playing ? session() : *playing).Render().Collect();
             }
             else {
@@ -346,7 +327,6 @@ namespace Crowy
                 formats.color,
                 formats.depth
             );
-            // a scripted or captured run sees the default layout
             const auto& runtime = Runtime();
             ImGui::GetIO().IniFilename =
                 runtime.portInput || !runtime.captures.empty() ? nullptr
@@ -382,7 +362,6 @@ namespace Crowy
                 viewport = viewportPanel.DrawFull(hasImage, viewportHooks());
             }
 
-            // their own windows
             if(auto* port = Port())
                 drawPortStatusChip(port->Status());
             if(Debug().showStats)
@@ -403,14 +382,13 @@ namespace Crowy
                 );
             }
 
-            // the port, the keys or the panel itself may have moved it
             const auto& debug = Debug();
             if(debug != shownDebug) {
                 shownDebug = debug;
                 panelDirty = true;
             }
-            // here, before the draw: a callback runs inside the tree's submit
-            // and may only raise the flag
+            // before the draw: a callback runs inside the tree's submit and may
+            // only raise the flag
             if(std::exchange(panelDirty, false))
                 panel = buildPanel();
 
@@ -421,8 +399,6 @@ namespace Crowy
             saveAsDialog.Draw();
             unsavedPrompt.Draw(saveAsDialog.IsOpen());
 
-            // the UI's wish for the frame after: the mode decides who holds
-            // the mouse and the keys
             const auto capture = captureOf(
                 modes.Wants(),
                 imageHot(),
@@ -442,13 +418,10 @@ namespace Crowy
 
         WorldSession& session() { return document->Session(); }
 
-        // the image shows the document, so the mode's handlers have a view to
-        // act on; the Game tab shows the Play session
         bool runsHandlers() const {
             return SceneViewID() != 0 && tab == ViewTab::Scene;
         }
 
-        // a modal holds the mouse even where a press on the image is held
         bool imageHot() const { return sceneView->ImageHot() && !ModalUp(); }
 
         void note(const Transition& transition) {
@@ -457,8 +430,6 @@ namespace Crowy
             pending.consumeEdge |= transition.consumeEdge;
         }
 
-        // what a change of mode asks of the frame; whether the frame's edges
-        // are spent
         bool applyPending(const InputProvider& input) {
             const auto transition = std::exchange(pending, Transition{});
             if(transition.releaseHold)
@@ -486,7 +457,6 @@ namespace Crowy
             return {
                 .drawImage =
                     [this](std::optional<Vec2> size) {
-                        // the Game tab shows the image with no input
                         return size ? sceneView->DrawImage(
                                           SceneViewID(),
                                           *size,
@@ -544,8 +514,6 @@ namespace Crowy
             };
         }
 
-        // a refused open asks what to do with the edits; any other failure is
-        // already in the Console
         void pushOpen(OpenScene open) {
             const auto file = open.path;
             requests->Push(
@@ -594,7 +562,6 @@ namespace Crowy
         }
 
         Widget buildPanel() {
-            // record reads debug every frame; no dirty consumer
             std::vector<Widget> sections{buildPropertyTree(
                 "debug",
                 &Debug(),

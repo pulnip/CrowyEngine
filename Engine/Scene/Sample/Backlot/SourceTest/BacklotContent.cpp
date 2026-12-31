@@ -14,8 +14,8 @@ namespace Crowy
 {
     namespace
     {
-        // a missing or LFS-less checkout skips the whole binary at once, so a
-        // partial skip can never hide a failure beside it
+        // skips the whole binary at once, so a partial skip can never hide a
+        // failure beside it
         class BacklotContent final: public testing::Environment {
         public:
             void SetUp() override {

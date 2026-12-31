@@ -42,16 +42,12 @@ namespace Crowy
     struct RenderDebug {
         DebugMode mode = DebugMode::Lit;
         bool wireframe = false;
-        // off, the opaque round tests Less and writes depth itself; a view
-        // that overrides fill mode or depth draws without a prepass anyway
         bool depthPrepass = true;
-        // Hard is the exact 0 or 1 every golden is recorded with
+        // Hard is what every golden is recorded with
         ShadowFilter shadowFilter = ShadowFilter::Hard;
-        // read by a sample that hosts the stats overlay or a panel
         bool showStats = false;
         bool showPanel = false;
-        // the scene drawn into a target the sample's UI shows, sized by
-        // SetSceneViewSize; refused where Config::showsSceneView is off
+        // sized by SetSceneViewSize; needs Config::showsSceneView
         bool sceneView = false;
 
         friend bool operator==(const RenderDebug&, const RenderDebug&) =
@@ -62,27 +58,24 @@ namespace Crowy
     public:
         struct Config {
             RHIPixelFormat depthFormat = RHIPixelFormat::D32_FLOAT;
-            // what the color passes write; RGBA8_UNORM for a scene already
-            // in display values
+            // RGBA8_UNORM for a scene already in display values
             RHIPixelFormat sceneColorFormat = RHIPixelFormat::RGBA16_FLOAT;
-            // the lit views' scene color; the data views clear black
+            // the lit views' only; the data views clear black
             Color clearColor = Colors::Black;
-            // the lit views' post list; the data views copy through Present
+            // the lit views' only
             std::vector<PostPassDesc> post{tonemapPass()};
 
-            // reserves: the scratch grows, and the transient ring is the limit
+            // reserved, not a limit
             u32 drawCapacity = 4096;
             u32 materialCapacity = 256;
-            // the standard pipeline's shadow map; 0 for a sample with no
-            // lights, which keeps one view row and no Shadow pass
+            // 0 for no lights: no Shadow pass
             u32 shadowMapSize = 2048;
 
             // element counts, as GeometryPool takes them
             u32 vertexPoolCapacity = 1024;
             u32 indexPoolCapacity = 4096;
 
-            // the UI draws SceneViewID(); without it the window would only
-            // get the UI pass over black
+            // the UI draws SceneViewID()
             bool showsSceneView = false;
         };
 
@@ -93,39 +86,30 @@ namespace Crowy
 
         RHIDevice* device = nullptr;
         RHISwapchain* swapchain = nullptr;
-        // the scene's, from its color target
         f32 aspect = 1.0f;
-        // the scene view's, applied at the next frame; 0 keeps the back
-        // buffer's
+        // 0 keeps the back buffer's size
         Size2D sceneViewSize;
 
         GeometryPoolRAII geometryPool;
-        // the subclass's, drawn from init on and repointed between frames by
-        // DrawSession; it must die before the pool
+        // drawn from init on; must die before the pool
         RenderSession* session = nullptr;
         SceneRendererRAII renderer;
-        // what DescribePipeline was last asked for, from config and the debug
-        // view; a change rebuilds it
         StandardFrameConfig pipelineConfig;
         FrameGraphRAII pipeline;
-        // bindMeshPass and recordOverlay are set once; the rest, hooks
-        // included, is refilled every frame
         FrameInputs frameInputs;
         CameraRAII camera;
-        // declared before the port, which points at it, so it outlives it
+        // before the port, which points at it
         RenderDebug debug;
 
         FrameStatsLog stats;
         FrameCapturesRAII captures;
-        // its port opens in debug builds only; last, so its verbs go first
+        // last, so its verbs go first
         FramePortRAII framePort;
-        // recordSimulation's, alive until the walker has recorded
+        // alive until the walker has recorded
         std::vector<PassHook> frameHooks;
 
-        // this frame's, asked by a look while it turns
         bool relativeMouse = false;
         bool reportedCullStats = false;
-        // set for the length of record, where the session may not change
         bool recording = false;
 
     public:
@@ -136,22 +120,17 @@ namespace Crowy
 
     protected:
         const RuntimeConfig& Runtime() const { return OS::Get()->Config(); }
-        // the pacer's: the one being recorded, or between frames the last
-        // that ended
+        // the frame being recorded, or between frames the last one that ended
         u64 FrameNumber() const { return OS::Get()->Clock().Frame(); }
 
-        // the scene view's size from the next frame on; a zero side is
-        // ignored, as a collapsed window's
+        // from the next frame; a zero side is ignored
         void SetSceneViewSize(u32 width, u32 height) noexcept;
-        // the scene view target for the UI to sample this frame; 0 without
-        // debug.sceneView
+        // 0 without debug.sceneView
         u64 SceneViewID() const;
-        // the cursor hidden for this frame, as a look turning the camera
-        // asks; asked again every frame it holds
+        // for this frame only
         void RequestRelativeMouse() noexcept { relativeMouse = true; }
 
-        // the session the next frame draws, which the subclass owns; never
-        // inside record
+        // the subclass owns it; never inside record
         void DrawSession(RenderSession& next) noexcept;
 
         auto& Device() noexcept { return *device; }
@@ -165,22 +144,21 @@ namespace Crowy
         auto& Camera() noexcept { return *camera; }
         RenderDebug& Debug() noexcept { return debug; }
         f32 Aspect() const noexcept { return aspect; }
-        // for a sample that registers verbs of its own
+        // null without one
         CommandPort* Port() noexcept {
             return framePort != nullptr ? framePort->Port() : nullptr;
         }
-        // the newest frame that ended; empty before frame 1 has
+        // empty before frame 1 has ended
         const FrameStats& LastFrameStats() const noexcept {
             return stats.Last();
         }
-        // the formats of the running list's pass naming `hook`; empty when
-        // the list has none, as a data view's
+        // empty when no pass of the running list names `hook`
         std::optional<HookPassFormats> FindHook(StrView hook) const noexcept {
             return pipeline->FindHook(hook);
         }
 
-        // Override to push a struct starting with the same members
-        // when a shader wants more root constants. Runs in every mesh pass.
+        // Override to push a struct that starts with the same members. Runs in
+        // every mesh pass.
         virtual void bindPass(RHICommandList& cmdList, const ScenePush& push) {
             cmdList.SetPushGraphicsConstants(push);
         }
@@ -198,20 +176,18 @@ namespace Crowy
         void endFrame(const FrameReport& report) override final;
         void resize(u32 width, u32 height) override final;
 
-        // once, from init, with the pool made and before buildGeometry: the
-        // session the host draws, which the subclass owns
+        // once, before buildGeometry; the subclass owns the session
         virtual RenderSession& openSession(
             RHIDevice& device,
             GeometryPool& pool,
             const AssetRoots& roots
         ) = 0;
 
-        // once, from init; the pool queues the copies and the first frame
-        // records them
+        // once; the first frame records the copies the pool queues
         virtual void buildGeometry(GeometryPool& pool) = 0;
 
-        // The only sample code allowed to see both where a thing is in the
-        // world and what the renderer stores about it.
+        // The only sample code that sees both the world and what the renderer
+        // stores about it.
         virtual void extractScene(RenderScene& scene) = 0;
 
         // called again on every config change; an own desc clears scene color
@@ -222,18 +198,15 @@ namespace Crowy
             return describeStandardFrame(frameConfig);
         }
 
-        // The sample's own per-frame buffers, written here
-        // because the pass has not opened yet.
+        // before any pass opens
         virtual void updateFrameData() {}
 
-        // input a sample reads beyond the camera's
         virtual void pollInput(const InputProvider&) {}
 
-        // after the camera: the frame's time, or the fixed 1/60 step in a
-        // counted run and a frame capture's run
+        // a counted run and a capture's run pass a fixed 1/60
         virtual void updateScene(f64) {}
 
-        // the formats of the pass the UI rides, frozen for the app's life
+        // the formats of the pass the UI rides, which never change
         virtual void initUI(RHIDevice&, const OverlayFormats&) {}
 
         // runs before the first pass; the acquires ride the overlay pass
@@ -241,15 +214,14 @@ namespace Crowy
             return {};
         }
 
-        // runs inside the overlay pass, after its draws
+        // inside the overlay pass, after its draws
         virtual void recordUI(RHICommandList&) {}
 
-        // after the reload_shaders verb rebuilt the renderer's pipelines: the
-        // sample's own programs; returns how many it rebuilt
+        // rebuilds the subclass's own programs; returns how many
         virtual usize reloadShaders() { return 0; }
 
-        // runs before the first pass, after prepareUI: the sample's own
-        // GPU work, and one binding per hook pass of the running list
+        // before the first pass, after prepareUI; one binding per hook pass of
+        // the running list
         virtual std::vector<PassHook> recordSimulation(RHICommandList&) {
             return {};
         }
@@ -257,7 +229,6 @@ namespace Crowy
         FrameGraphRAII buildPipeline();
         void openCommandPort();
         void applyDebugFromEnvironment();
-        // a port write of debug.sceneView where nothing draws the view
         void refuseSceneView();
         void reportCullStatsOnce();
     };

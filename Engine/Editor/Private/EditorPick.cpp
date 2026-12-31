@@ -13,7 +13,6 @@ namespace Crowy
     {
         using Candidate = std::pair<f32, usize>;
 
-        // the ray in the primitive's model space; t keeps its world meaning
         Ray3D intoModel(const Ray3D& ray, const Mat4& localToWorld) {
             const auto toModel = inverseAffine(localToWorld);
 
@@ -23,7 +22,6 @@ namespace Crowy
             };
         }
 
-        // a material that culls nothing shows its back faces, so they pick
         bool pickFrontOnly(
             const RenderScene& scene,
             const MeshResource& mesh,
@@ -66,7 +64,6 @@ namespace Crowy
         Vec2 pixel,
         Vec2 viewport
     ) {
-        // a minimized window reports no area
         if(!(viewport.x > 0.0f && viewport.y > 0.0f))
             return std::nullopt;
 

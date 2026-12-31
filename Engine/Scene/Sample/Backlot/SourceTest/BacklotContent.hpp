@@ -14,7 +14,6 @@ namespace Crowy
 
     inline constexpr usize BacklotInstances = 1489;
     inline constexpr usize BacklotQuads = 179;
-    // every key shows the same quads
     inline constexpr usize BacklotKeyedQuads = 161;
     inline constexpr std::array BacklotKeys{
         BacklotKeyInventory{.key = "day", .instances = 1329},
@@ -23,6 +22,5 @@ namespace Crowy
         BacklotKeyInventory{.key = "night", .instances = BacklotInstances},
     };
 
-    // the checkout the suite reads
     std::filesystem::path backlotRoot();
 }

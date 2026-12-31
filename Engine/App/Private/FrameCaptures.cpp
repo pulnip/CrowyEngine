@@ -21,7 +21,6 @@ namespace Crowy
     {
         constexpr StrView FramePlaceholder = "{frame}";
 
-        // "captures/f-{frame}.bmp" names frame 60 "captures/f-60.bmp"
         Str withFrame(StrView path, u64 frame) {
             return replaceAll(path, FramePlaceholder, std::to_string(frame));
         }
@@ -40,8 +39,6 @@ namespace Crowy
           targets(device) {}
 
     void FrameCaptures::RegisterVerbs(CommandPort& port) {
-        // answers at once with what it queued; ping's capturesPending says
-        // when the files are on disk, and captureFailures whether one failed
         port.RegisterVerb(
             "capture_frame",
             withSelectorKeys({"path", "target"}),
@@ -52,8 +49,6 @@ namespace Crowy
 
                     return;
                 }
-                // a target of the running pipeline by name; none is the back
-                // buffer
                 Str target;
                 if(args.at("target") != nullptr) {
                     const auto named = args.get<Str>("target");
@@ -90,7 +85,6 @@ namespace Crowy
                 paths.reserve(frames.size());
                 for(const auto frame: frames)
                     paths.push_back(withFrame(*path, frame));
-                // all or none
                 if(auto refusal = refuse(target, frames, paths);
                    !refusal.empty()) {
                     reply.Error(std::move(refusal));
@@ -208,8 +202,6 @@ namespace Crowy
         StrView target,
         StrView path
     ) const {
-        // no request is for frame 0, so that asks the swapchain about the
-        // path alone
         if(target.empty()) {
             return swapchain.IsFrameDumpQueued(frame, path) ||
                    targets.IsQueued(frame, {}, path);
@@ -219,8 +211,6 @@ namespace Crowy
                swapchain.IsFrameDumpQueued(0, path);
     }
 
-    // a request whose target the list lost in a rebuild fails; a second one
-    // for a target already taken this frame waits for the next
     std::span<TargetReadback> FrameCaptures::TakeDue() {
         due.clear();
         for(auto& request: targets.TakeDue(lastFrame())) {
@@ -252,8 +242,6 @@ namespace Crowy
         return due;
     }
 
-    // a capture's reply went out when it was queued, so a failure reaches
-    // the client through ping and the log
     void FrameCaptures::Collect() {
         for(const auto& outcome: swapchain.TakeFrameDumpOutcomes()) {
             if(outcome.written)
@@ -269,8 +257,6 @@ namespace Crowy
             );
         }
 
-        // the fence is read live, so a held loop still collects; the queue
-        // logs each failure with its target
         targets.Collect(device.GetCompletedFrame());
         for(const auto& outcome: targets.TakeOutcomes()) {
             if(!outcome.written)

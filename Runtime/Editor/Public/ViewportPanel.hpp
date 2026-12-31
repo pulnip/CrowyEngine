@@ -10,15 +10,13 @@
 
 namespace Crowy
 {
-    // The window that holds the Scene View's image: the whole window, or the
-    // dock's central window under the tool strip.
     class ViewportPanel {
     public:
         struct Hooks {
             // a size draws the image that big; none lets go of the last one
             std::function<std::optional<SceneImage>(std::optional<Vec2>)>
                 drawImage;
-            // the image's size in whole pixels
+            // in whole pixels
             std::function<void(u32 width, u32 height)> resize;
         };
 
@@ -26,7 +24,7 @@ namespace Crowy
         ToolStrip toolStrip;
 
     public:
-        // `hasImage`: there is an image to draw. Returns where it was drawn.
+        // `hasImage`: there is an image to draw; returns where it was drawn
         std::optional<SceneImage> DrawFull(bool hasImage, const Hooks& hooks);
         std::optional<SceneImage> DrawDocked(
             bool hasImage,

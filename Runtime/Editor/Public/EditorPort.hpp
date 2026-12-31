@@ -24,8 +24,8 @@ namespace Crowy
         bool dirty = false;
     };
 
-    // the `console` target: lines held per level and the panel's minimum
-    // level; a write of clear empties the store and reads back false
+    // the `console` target: a write of clear empties the store and reads back
+    // false
     struct ConsoleReport {
         u32 trace = 0;
         u32 debug = 0;
@@ -38,8 +38,7 @@ namespace Crowy
         bool clear = false;
     };
 
-    // the `view` target: the center view's tab, the mode and where its image
-    // is, in window points
+    // the `view` target, in window points
     struct ViewReport {
         ViewTab tab = ViewTab::Scene;
         EditorMode mode = EditorMode::Panel;
@@ -51,16 +50,15 @@ namespace Crowy
         bool visible = false;
     };
 
-    // the `game` target, while a Play session runs: the clock's scale and
-    // pause, and the World's ticks, which a write leaves as they were
+    // the `game` target, while a Play session runs; a write leaves the ticks as
+    // they were
     struct GameReport {
         f64 timeScale = 1.0;
         bool paused = false;
         u64 ticks = 0;
     };
 
-    // What the port's targets and verbs reach of the editor. Everything here
-    // survives a swap of the document's session.
+    // Everything here survives a swap of the document's session.
     class EditorControl {
     public:
         CROWY_DECLARE_INTERFACE(EditorControl)
@@ -84,8 +82,6 @@ namespace Crowy
         ) = 0;
     };
 
-    // The editor's targets and verbs, registered once on the command port.
-    // They reach the current session only through the EditorControl.
     class EditorPort {
     private:
         EditorControl& control;
@@ -103,7 +99,6 @@ namespace Crowy
             : control(control) {}
 
         void Expose(CommandPort& commandPort);
-        // the `game` target for the Play session, or none
         void SetGame(GameSession* playing);
 
     private:

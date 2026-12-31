@@ -14,7 +14,6 @@ namespace Crowy
 {
     namespace
     {
-        // [x, y], window points
         std::optional<Vec2> pointOf(const DOM::Value* node) {
             const auto* list = node != nullptr ? node->asArray() : nullptr;
             if(list == nullptr || list->size() != 2)
@@ -51,7 +50,6 @@ namespace Crowy
         }
     }
 
-    // the error reads after the event's place in the list
     std::expected<InputEvent, Str> parseInputEvent(const DOM::Value& node) {
         constexpr std::array<StrView, 5>
             Kinds{"key", "button", "move", "moveTo", "wheel"};

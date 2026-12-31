@@ -11,8 +11,6 @@ using namespace Crowy;
 
 namespace
 {
-    // the contract's shape at its smallest: two models (one the box), three
-    // materials, two instances, a quad, a light, a camera, two keys
     std::string miniScene(
         std::string_view instanceExtra = "",
         std::string_view totalsInstances = "2",
@@ -58,7 +56,6 @@ namespace
         return loadJson<StageDocument>(json);
     }
 
-    // the mini scene with its first `from` replaced by `to`
     std::string edited(StrView from, StrView to) {
         auto json = miniScene();
         const auto at = json.find(from);
@@ -68,7 +65,6 @@ namespace
         return json;
     }
 
-    // the parse throws, and its message names `reason`
     void expectRefusal(const std::string& json, StrView reason) {
         EXPECT_THAT(
             [&] { parse(json); },
@@ -103,7 +99,6 @@ TEST(StageDocument, ReadsTheFileAsWritten) {
     EXPECT_TRUE(lamp.keys.empty());
     EXPECT_EQ(stage.instances[1].keys, std::vector<Str>{"night"});
 
-    // #808080 decoded to linear
     EXPECT_NEAR(stage.materials[0].fallback.x, 0.2158605f, 1e-6f);
     EXPECT_EQ(stage.materials[2].kind, StageMaterialKind::Masked);
     EXPECT_EQ(stage.materials[2].sampler, StageSampler::Linear);
@@ -142,7 +137,6 @@ TEST(StageDocument, OtherTypeThrows) {
 }
 
 TEST(StageDocument, PerAxisScaleOnlyOnTheBox) {
-    // the later sy wins over the row's own
     expectRefusal(miniScene(R"(, "sy": 2)"), "per axis");
 }
 
@@ -261,7 +255,6 @@ TEST(StageDocument, BadKindOrSamplerThrows) {
     );
 }
 
-// a key that is present must read; only an absent one takes the default
 TEST(StageDocument, OptionalKeyOfTheWrongTypeThrows) {
     expectRefusal(edited(R"("shadow": 1})", R"("shadow": 1.5})"), "'shadow'");
     expectRefusal(

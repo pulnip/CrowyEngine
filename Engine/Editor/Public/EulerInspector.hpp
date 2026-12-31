@@ -8,9 +8,8 @@
 
 namespace Crowy
 {
-    // Shows every Quat of a property tree as Euler degrees: x pitch, y yaw,
-    // z roll. What was typed stays on show while the rotation is still the one
-    // it produced; any other rotation decomposes afresh.
+    // What was typed stays on show while the rotation is still the one it
+    // produced.
     class EulerInspector {
     private:
         struct TypedEuler {
@@ -18,7 +17,6 @@ namespace Crowy
             Quat rotation{};
         };
 
-        // one entry per rotation; written only when someone types
         std::vector<TypedEuler> typed;
 
     public:

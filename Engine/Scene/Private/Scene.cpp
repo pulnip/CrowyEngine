@@ -29,7 +29,6 @@ namespace Crowy
 
         constexpr i64 SceneVersion = 1;
         constexpr CStr SceneType = "scene";
-        // shares a component's table with its properties
         constexpr CStr TypeKey = "type";
 
         [[noreturn]] void throwErrors(StrView what, const Errors& errors) {
@@ -111,7 +110,6 @@ namespace Crowy
                 }
             );
 
-            // the World meets types in an order its file would not keep
             std::ranges::sort(saved, {}, [](const Saved& entry) {
                 return StrView(entry.desc->name);
             });
@@ -123,7 +121,6 @@ namespace Crowy
             return components;
         }
 
-        // spawned from the file; its components load once every id is bound
         struct LoadedActor {
             ActorId actor;
             i64 id = 0;
@@ -233,7 +230,6 @@ namespace Crowy
             actors.emplace_back(actor, parent);
         });
 
-        // a reference writes the id of the actor it names
         ActorRefScope scope;
         for(const auto& [actor, parent]: actors)
             scope.Bind(world.FileId(actor), actor);
@@ -398,7 +394,6 @@ namespace Crowy
             loadComponents(world, actor, errors);
 
         if(!errors.empty()) {
-            // the components added die with their actors at the next Sync
             for(const auto actor: roots)
                 world.Destroy(actor);
 

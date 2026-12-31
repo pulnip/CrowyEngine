@@ -21,7 +21,6 @@ namespace
     const auto contentRoot = toPath(CROWY_CONTENT_ROOT);
     const auto importRoot = contentRoot / "Backlot";
 
-    // what the source's rows say the scene file holds
     struct SourceRows {
         Names instances;
         Names quads;
@@ -31,7 +30,6 @@ namespace
         usize hidden = 0;
     };
 
-    // what the scene file holds, by the component that makes an actor one
     struct SceneRows {
         Names instances;
         Names quads;
@@ -139,7 +137,6 @@ namespace
         return rows;
     }
 
-    // a content ref, which every ref but a built-in is
     std::filesystem::path fileOf(const Str& ref) {
         return contentRoot / toPath(ref);
     }

@@ -23,8 +23,6 @@ namespace
     constexpr f32 Pi = std::numbers::pi_v<f32>;
     constexpr Vec2 View{1920.0f, 1080.0f};
 
-    // 30 degrees above the origin at 10 m: the X arrow's aims there are a
-    // meter apart
     EditorCut downCut() {
         return EditorCut{
             .name = "down",
@@ -41,8 +39,6 @@ namespace
         return asset;
     }
 
-    // a box at the origin, a sun and an unnamed empty beside it, landed by a
-    // Frame; the stores outlive the World
     class WorldEditorTest: public testing::Test {
     protected:
         MeshStore meshes{&loadBox};
@@ -103,7 +99,6 @@ namespace
                 .value();
         }
 
-        // the handle pressed at its grab aim and let go at its reach
         void dragOnce(GizmoAim GizmoAims::* handle) {
             const auto aim = editor->Gizmo().*handle;
             ASSERT_NE(aim.grab, EditorNoPick);
@@ -176,8 +171,6 @@ TEST_F(WorldEditorTest, AnUnnamedActorGoesByItsFileId) {
     );
 }
 
-// a name is shown, not an identity: the port is told, and the actor itself
-// still selects
 TEST_F(WorldEditorTest, ARepeatedNameIsRefusedButItsActorsSelect) {
     const auto first = spawn("twin", Transform{});
     const auto second = spawn("twin", Transform{});
@@ -194,7 +187,6 @@ TEST_F(WorldEditorTest, ARepeatedNameIsRefusedButItsActorsSelect) {
     EXPECT_EQ(editor->Selection(), first);
 }
 
-// a component with no properties, as MeshRowComponent, shows nothing
 TEST_F(WorldEditorTest, TheTransformLeadsThenEachComponent) {
     editor->Select(sun);
     const auto& sections = editor->Sections();
@@ -227,8 +219,6 @@ TEST_F(WorldEditorTest, AnArrowMoveLandsInThePrimitiveRowAtTheNextFrame) {
     EXPECT_NEAR(scene.Primitives().GetRef(row).localToWorld[3].x, 1.0f, 1e-4f);
 }
 
-// a parent turned 90 degrees about Y and scaled 2: a meter along world X is
-// half a meter along the parent's local Z
 TEST_F(WorldEditorTest, AChildsWorldDragBecomesAParentLocalOffset) {
     const auto parent = world.Spawn(
         Transform{.rotation = rotateY(Pi / 2), .scale = {2.0f, 2.0f, 2.0f}}
@@ -244,7 +234,6 @@ TEST_F(WorldEditorTest, AChildsWorldDragBecomesAParentLocalOffset) {
     expectNear(world.WorldPosition(box), {1.0f, 0.0f, 0.0f}, 1e-4f);
 }
 
-// the sun's light swings a quarter turn about world Y, from +Z toward +X
 TEST_F(WorldEditorTest, TheRingTurnsAboutWorldY) {
     const auto row = world.Get<LightComponent>(sun)->row;
     const auto direction = scene.Lights().GetRef(row).direction;
@@ -259,8 +248,6 @@ TEST_F(WorldEditorTest, TheRingTurnsAboutWorldY) {
     );
 }
 
-// a parent turned 90 degrees about X: world Y is its local -Z, and the ring
-// turns the child about world Y all the same
 TEST_F(WorldEditorTest, TheRingInAParentTurnsAboutWorldY) {
     const auto turned = rotateX(Pi / 2);
     const auto parent = world.Spawn(Transform{.rotation = turned});
@@ -277,7 +264,6 @@ TEST_F(WorldEditorTest, TheRingInAParentTurnsAboutWorldY) {
     );
 }
 
-// an actor is a transform node, and an empty one carries its children
 TEST_F(WorldEditorTest, AnEmptyActorTakesEveryHandle) {
     editor->Select(empty);
 
@@ -285,7 +271,6 @@ TEST_F(WorldEditorTest, AnEmptyActorTakesEveryHandle) {
     EXPECT_NE(editor->Gizmo().scaleX.grab, EditorNoPick);
 }
 
-// only the field the handle edits is the gizmo's
 TEST_F(WorldEditorTest, AWriteToAnotherFieldSurvivesTheDrag) {
     editor->Select(box);
     const auto aim = editor->Gizmo().moveX;

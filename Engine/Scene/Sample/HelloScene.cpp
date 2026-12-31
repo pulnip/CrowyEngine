@@ -8,8 +8,6 @@
 
 namespace Crowy
 {
-    // a scene file of built-in meshes and materials, drawn from its camera
-    // actor and lit by its environment actor; nothing in it is made by code
     class HelloScene: public RenderApp {
         World world;
 

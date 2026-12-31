@@ -9,7 +9,6 @@ namespace Crowy
 {
     namespace
     {
-        // a button drawn pressed while its state holds
         bool toggleButton(CStr label, bool on) {
             if(on) {
                 ImGui::PushStyleColor(

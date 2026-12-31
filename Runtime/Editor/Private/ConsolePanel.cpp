@@ -24,7 +24,6 @@ namespace Crowy
             LevelColors.size() == EnumTraits<LogLevel>::entries.size()
         );
 
-        // a row is one line high, so a multi-line message shows joined
         Str oneLine(const ConsoleLog::Line& line) {
             Str text = "[" + line.category + "] " + line.text;
             std::ranges::replace(text, '\n', ' ');
@@ -63,7 +62,6 @@ namespace Crowy
                ImGuiChildFlags_None,
                ImGuiWindowFlags_HorizontalScrollbar
            )) {
-            // a window scrolled to its end is the one that follows
             follows = ImGui::GetScrollY() >= ImGui::GetScrollMaxY() - 1.0f;
 
             ImGuiListClipper clipper;

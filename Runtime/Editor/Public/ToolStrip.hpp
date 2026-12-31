@@ -6,8 +6,6 @@
 
 namespace Crowy
 {
-    // The strip over the viewport: the Scene and Game tabs and the Play,
-    // Pause and Stop buttons.
     class ToolStrip {
     public:
         struct State {
