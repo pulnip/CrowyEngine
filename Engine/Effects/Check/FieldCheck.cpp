@@ -94,8 +94,8 @@ namespace
             auto cleared = wordField(device, Count, "FieldCheck.cleared");
             auto filled = wordField(device, Count, "FieldCheck.filled");
             FieldBuffer* const fields[] = {&cleared, &filled};
-            FieldBuffer* const onlyCleared[] = {&cleared};
-            FieldBuffer* const onlyFilled[] = {&filled};
+            const FieldIndex onlyCleared[] = {FieldIndex{0}};
+            const FieldIndex onlyFilled[] = {FieldIndex{1}};
             auto clearedBack = readbackOf(Count);
             auto filledBack = readbackOf(Count);
             RHIBuffer* const readbacks[] = {
@@ -118,7 +118,7 @@ namespace
                 {Count, 1, 1},
                 onlyFilled
             );
-            pass.Clear(cleared);
+            pass.Clear(FieldIndex{0});
             recordReadback(*cmdList, pass.End(), fields, readbacks);
             cmdList->Close();
             submitAndWait(device, *cmdList);
@@ -141,6 +141,7 @@ namespace
             constexpr u32 Slots = 1000;
             auto field = wordField(device, Slots, "FieldCheck.accumulated");
             FieldBuffer* const fields[] = {&field};
+            const FieldIndex touches[] = {FieldIndex{0}};
             auto back = readbackOf(Slots);
             RHIBuffer* const readbacks[] = {back.get()};
 
@@ -149,9 +150,9 @@ namespace
                 FieldPass pass(*cmdList, kernels);
                 pass.Begin(fields);
                 if(frame == 0)
-                    pass.Clear(field);
-                pass.Dispatch(add, push(field, 1), {Slots, 1, 1}, fields);
-                pass.Dispatch(add, push(field, 1), {Slots, 1, 1}, fields);
+                    pass.Clear(FieldIndex{0});
+                pass.Dispatch(add, push(field, 1), {Slots, 1, 1}, touches);
+                pass.Dispatch(add, push(field, 1), {Slots, 1, 1}, touches);
                 const auto releases = pass.End();
                 if(frame + 1 == Frames)
                     recordReadback(*cmdList, releases, fields, readbacks);
@@ -175,13 +176,14 @@ namespace
             constexpr u32 Seed = 1;
             auto field = wordField(device, Count, "FieldCheck.hashed");
             FieldBuffer* const fields[] = {&field};
+            const FieldIndex touches[] = {FieldIndex{0}};
             auto back = readbackOf(Count);
             RHIBuffer* const readbacks[] = {back.get()};
 
             cmdList->Begin();
             FieldPass pass(*cmdList, kernels);
             pass.Begin(fields);
-            pass.Dispatch(hash, push(field, Seed), {Count, 1, 1}, fields);
+            pass.Dispatch(hash, push(field, Seed), {Count, 1, 1}, touches);
             recordReadback(*cmdList, pass.End(), fields, readbacks);
             cmdList->Close();
             submitAndWait(device, *cmdList);

@@ -134,13 +134,14 @@ TEST(FieldPass, AFreshFieldIsClearedThenSteppedThenReleased) {
     Fixture f;
     FieldBuffer field(f.device, 512, 32, "embers");
     FieldBuffer* const fields[] = {&field};
+    const FieldIndex touches[] = {FieldIndex{0}};
     FieldPass pass(f.cmdList, f.kernels);
 
     f.cmdList.Begin();
     pass.Begin(fields);
-    pass.Clear(field);
+    pass.Clear(FieldIndex{0});
     const StepPush push{.field = field.Writable(), .count = 512, .step = 3};
-    pass.Dispatch(f.step, push, Size3D{512, 1, 1}, fields);
+    pass.Dispatch(f.step, push, Size3D{512, 1, 1}, touches);
     const auto releases = pass.End();
     readInRenderPass(f.cmdList, f.color, releases);
     f.cmdList.Close();
@@ -195,14 +196,15 @@ TEST(FieldPass, BarriersFollowWhatEachDispatchTouches) {
     Fixture f;
     FieldBuffer a(f.device, 64, 16, "a");
     FieldBuffer b(f.device, 64, 16, "b");
-    FieldBuffer* const both[] = {&a, &b};
-    FieldBuffer* const onlyA[] = {&a};
-    FieldBuffer* const onlyB[] = {&b};
+    FieldBuffer* const fields[] = {&a, &b};
+    const FieldIndex onlyA[] = {FieldIndex{0}};
+    const FieldIndex onlyB[] = {FieldIndex{1}};
+    const FieldIndex both[] = {FieldIndex{0}, FieldIndex{1}};
     FieldPass pass(f.cmdList, f.kernels);
     const StepPush push{};
 
     f.cmdList.Begin();
-    pass.Begin(both);
+    pass.Begin(fields);
     pass.Dispatch(f.step, push, Size3D{64, 1, 1}, onlyA);
     pass.Dispatch(f.step, push, Size3D{64, 1, 1}, onlyB);
     pass.Dispatch(f.step, push, Size3D{64, 1, 1}, onlyA);
@@ -225,6 +227,7 @@ TEST(FieldPass, TheSecondFrameAcquiresAcrossSubmissions) {
     Fixture f;
     FieldBuffer field(f.device, 64, 16, "field");
     FieldBuffer* const fields[] = {&field};
+    const FieldIndex touches[] = {FieldIndex{0}};
     FieldPass pass(f.cmdList, f.kernels);
     const StepPush push{};
 
@@ -232,8 +235,8 @@ TEST(FieldPass, TheSecondFrameAcquiresAcrossSubmissions) {
         f.cmdList.Begin();
         pass.Begin(fields);
         if(frame == 0)
-            pass.Clear(field);
-        pass.Dispatch(f.step, push, Size3D{64, 1, 1}, fields);
+            pass.Clear(FieldIndex{0});
+        pass.Dispatch(f.step, push, Size3D{64, 1, 1}, touches);
         readInRenderPass(f.cmdList, f.color, pass.End());
         f.cmdList.Close();
     }
@@ -265,7 +268,7 @@ TEST(FieldPass, AClearStaysInsideTheDispatchLimit) {
 
     f.cmdList.Begin();
     pass.Begin(fields);
-    pass.Clear(field);
+    pass.Clear(FieldIndex{0});
     readInRenderPass(f.cmdList, f.color, pass.End());
     f.cmdList.Close();
 

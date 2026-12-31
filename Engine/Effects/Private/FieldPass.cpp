@@ -1,6 +1,7 @@
 #include "FieldPass.hpp"
 
 #include <algorithm>
+#include <utility>
 
 #include "Assert.hpp"
 #include "RHIBuffer.hpp"
@@ -48,14 +49,15 @@ namespace Crowy
         open = true;
     }
 
-    void FieldPass::Clear(FieldBuffer& field) {
-        const auto words = field.Bytes() / 4;
+    void FieldPass::Clear(FieldIndex field) {
+        auto& cleared = at(field);
+        const auto words = cleared.Bytes() / 4;
         const ClearPush push{
-            .words = field.Buffer().GetWritableID(4u),
+            .words = cleared.Buffer().GetWritableID(4u),
             .count = words,
             .stride = std::min(words, MaxDispatchThreads)
         };
-        FieldBuffer* const touches[] = {&field};
+        const FieldIndex touches[] = {field};
         dispatch(
             kernels.Clear(),
             &push,
@@ -82,7 +84,7 @@ namespace Crowy
         const void* push,
         u32 size,
         Size3D threads,
-        FieldBuffers touches
+        FieldIndices touches
     ) {
         CROWY_ASSERT(open, "a dispatch runs inside its field pass");
 
@@ -93,9 +95,10 @@ namespace Crowy
                     touches.first(t).end(),
                 "a dispatch names each field it touches once"
             );
-            if(pending[indexOf(*touches[t])]) {
+            auto& field = at(touches[t]);
+            if(pending[std::to_underlying(touches[t])]) {
                 scratch.push_back(makeBarrier(
-                    touches[t]->Buffer(),
+                    field.Buffer(),
                     RHIResourceUsage::StorageCompute,
                     RHIResourceUsage::StorageCompute
                 ));
@@ -103,21 +106,21 @@ namespace Crowy
         }
         if(!scratch.empty())
             cmdList.DispatchBarrier({}, scratch);
-        for(const auto* field: touches)
-            pending[indexOf(*field)] = true;
+        for(const auto field: touches)
+            pending[std::to_underlying(field)] = true;
 
         cmdList.SetPipelineState(kernel.Pipeline());
         cmdList.SetPushComputeConstants(push, size);
         cmdList.Dispatch(threads);
     }
 
-    usize FieldPass::indexOf(const FieldBuffer& field) const {
-        const auto found = std::ranges::find(fields, &field);
+    FieldBuffer& FieldPass::at(FieldIndex field) const {
+        const auto index = std::to_underlying(field);
         CROWY_ASSERT(
-            found != fields.end(),
+            index < fields.size(),
             "a dispatch touches its pass's fields"
         );
 
-        return static_cast<usize>(found - fields.begin());
+        return *fields[index];
     }
 }

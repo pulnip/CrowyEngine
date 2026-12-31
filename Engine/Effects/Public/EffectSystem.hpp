@@ -47,6 +47,7 @@ namespace Crowy
         FieldKernels kernels;
         RHIResourceUsage reader = RHIResourceUsage::SampledVertex;
         Effects effects;
+        // fields[i] is effects[i]'s particles
         Fields fields;
         EffectView view;
         u32 worldStep = 0;
@@ -71,7 +72,7 @@ namespace Crowy
             const EffectView& view,
             u32 worldStep,
             u32 steps
-        ) CUBIC_IN(effects, steps, fields);
+        ) QUADRATIC_IN(effects, steps);
         // in the order added; returns how many draws
         u32 Draw(
             RHICommandList& cmdList,

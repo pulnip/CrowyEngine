@@ -15,6 +15,9 @@
 namespace Crowy
 {
     using FieldBuffers = std::span<FieldBuffer* const>;
+    // where a field sits in the list its pass began with
+    enum class FieldIndex : u32 {};
+    using FieldIndices = std::span<const FieldIndex>;
 
     // D3D12 dispatches at most 65535 groups in one dimension
     inline constexpr u32 MaxDispatchThreads = 65535u * CROWY_EFFECT_GROUP_WIDTH;
@@ -55,15 +58,15 @@ namespace Crowy
 
         // every field is written in the pass
         void Begin(FieldBuffers fields) LINEAR;
-        void Clear(FieldBuffer& field) LINEAR_IN(fields);
+        void Clear(FieldIndex field);
         // `touches`: the fields of this pass the kernel reads or writes
         template<typename Push>
         void Dispatch(
             ComputeKernel& kernel,
             const Push& push,
             Size3D threads,
-            FieldBuffers touches
-        ) QUADRATIC_IN(touches, fields) {
+            FieldIndices touches
+        ) LINEAR_IN(touches) {
             dispatch(kernel, &push, sizeof(Push), threads, touches);
         }
         // what the readers acquire
@@ -75,8 +78,8 @@ namespace Crowy
             const void* push,
             u32 size,
             Size3D threads,
-            FieldBuffers touches
-        ) QUADRATIC_IN(touches, fields);
-        usize indexOf(const FieldBuffer& field) const LINEAR_IN(fields);
+            FieldIndices touches
+        ) LINEAR_IN(touches);
+        FieldBuffer& at(FieldIndex field) const;
     };
 }

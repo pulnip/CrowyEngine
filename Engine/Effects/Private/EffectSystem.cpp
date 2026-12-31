@@ -149,9 +149,10 @@ namespace Crowy
 
         FieldPass pass(cmdList, kernels);
         pass.Begin(fields);
-        for(auto& effect: effects) {
+        for(u32 i = 0; i < effects.size(); ++i) {
+            auto& effect = effects[i];
             const auto& desc = effect->desc;
-            FieldBuffer* const touches[] = {&effect->particles};
+            const FieldIndex touches[] = {FieldIndex{i}};
             // the first frame shows the steady state the prewarm reaches, even
             // while paused
             auto count = taken;
