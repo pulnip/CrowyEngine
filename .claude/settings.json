@@ -3,5 +3,11 @@
     "humanize-korean@im-not-ai": true,
     "kind-ko@kind-ko": true
   },
-  "outputStyle": "kind-ko:coding"
+  "outputStyle": "kind-ko:coding",
+  "permissions": {
+    "deny": [
+      "Bash(git push *)",
+      "PowerShell(git push *)"
+    ]
+  }
 }

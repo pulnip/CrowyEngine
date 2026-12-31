@@ -153,8 +153,6 @@ or for a merge.
 
 ## Git
 
-- Commit only when the owner asks; never push, amend, rebase or reset.
 - Commit message: the subject alone, one short imperative clause,
   lowercase. A body only when the diff would look wrong without it, two
-  lines at most. No test counts, no file lists. End with the session's
-  Co-Authored-By line.
+  lines at most. No test counts, no file lists.
