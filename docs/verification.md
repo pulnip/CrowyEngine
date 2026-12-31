@@ -9,8 +9,6 @@
 - 그 밑에 깔린 리플렉션
 - 코드 리뷰
 
-세부 규칙 원문은 [testing.md](testing.md)에 있다.
-
 ## 테스트 종류
 
 ctest 라벨로 그 테스트에 필요한 것을 정한다.
@@ -49,7 +47,7 @@ instance id의 기준값, 깊이 prepass와 Equal 테스트 사이의 위치 불
 이후에는 기계가 매번 같은 그림이 나오는지 비교해서 그 판정을 유지한다.
 
 참고로, 캡처할 때는 고정 스텝을 사용하므로, 주사율이나 프레임 시간과 상관없이 같은 그림이 나온다.
-비교 기준과 새 그림을 받아들이는 방법은 [testing.md](testing.md)에 있다.
+비교 기준과 새 그림을 받아들이는 방법은 [Tools/smoke_run.ps1](../Tools/smoke_run.ps1)의 머리말에 있다.
 
 ## 명령 포트: 실행 중인 앱을 AI가 스스로 확인하는 방법
 
@@ -131,12 +129,12 @@ CROWY_STRUCT_END(RenderDebug)
 
 설계안 감사는 설계 세션이 같은 기준으로 처리한다.
 
-외부 감사 에이전트(Codex)는 `CLAUDE.md`와 이 지침을 뺀 트리를 읽는다.
+외부 감사 에이전트(Codex)는 `CLAUDE.md`, 규칙 점검표, 이 지침을 뺀 트리를 읽는다.
 보고서 원문은 `Temp/codex-review/`에 두고, 보고서 한국어 번역본은 HTML로 옆에 둔다.
 
 ```bash
 GIT_LFS_SKIP_SMUDGE=1 git archive <tree> | tar -x -C <dir>
-rm -r <dir>/CLAUDE.md <dir>/.claude <dir>/docs/audit
+rm -r <dir>/CLAUDE.md <dir>/.claude <dir>/docs/audit <dir>/docs/rules.md
 git diff -M <base> <tree> > <dir>/AUDIT.diff
 codex exec --sandbox read-only --skip-git-repo-check -C <dir> -o report.md - < prompt.md
 ```

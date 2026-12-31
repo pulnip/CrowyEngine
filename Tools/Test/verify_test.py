@@ -73,7 +73,7 @@ class Rows(unittest.TestCase):
             "Tools/gen.py": {"hand:run Tools/gen.py"},
             "Engine/Core/Public/HandleMap.hpp": set(),
             "Engine/RHI/Test/FrameTimelineTest.cpp": set(),
-            "docs/testing.md": set(),
+            "docs/rules.md": set(),
         }
         for path, checks in rows.items():
             with self.subTest(path):
@@ -121,7 +121,7 @@ class Criteria(unittest.TestCase):
             Change("M", "Engine/Core/Private/Math.cpp", ["return a;"], ["b"]),
             Change("M", self.TEST,
                    ["TEST(Math, Adds) {", "EXPECT_EQ(add(1, 2), 3);"], []),
-            Change("M", "docs/testing.md", ["-Wno-switch, tolerance"], []),
+            Change("M", "docs/rules.md", ["-Wno-switch, tolerance"], []),
             Change("M", "Tools/Test/verify_test.py", ["-Wno-switch"], []),
         ), [])
 

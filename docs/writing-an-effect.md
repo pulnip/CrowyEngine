@@ -188,7 +188,7 @@ build/bin/Debug/Island.exe
 - 그림이 마음에 들면 smoke로 프레임 60을 `captures/Island.png`에 찍는다.
   `Engine/Effects/Sample/Golden/Island.<dx12|metal>.png`는 골든이 아니라 기준선이라서
   smoke와 ctest는 비교하지 않는다. 그림이 그대로인지는 `ImageCompareCheck`로 손수
-  비교하고, 기준선은 오너가 새 모습을 받아들일 때만 다시 찍는다(`docs/testing.md`).
+  비교하고, 기준선은 오너가 새 모습을 받아들일 때만 다시 찍는다.
 
 ```bash
 CROWY_SMOKE_CAPTURE_DIR=captures powershell -NoProfile -File Tools/smoke_run.ps1 build/bin/Debug/Island.exe
