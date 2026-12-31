@@ -1,8 +1,5 @@
 #pragma once
 
-// no `view`: SceneData.slang's push also sits at b0, so the two never meet in
-// one file
-
 struct FullscreenPush{
     // the pass's reads in order; a depth target reads as .r
     DescriptorHandle<Texture2D> source;
@@ -19,8 +16,7 @@ struct FullscreenVertexOut{
     float4 position : SV_Position;
 };
 
-// one triangle over the whole viewport, so no diagonal splits the quads
-// derivatives are taken over
+// one triangle, so no diagonal splits the quads derivatives are taken over
 [shader("vertex")]
 FullscreenVertexOut vs_main(uint vertexID : SV_VertexID){
     static const float2 corners[3] = {
@@ -35,7 +31,6 @@ FullscreenVertexOut vs_main(uint vertexID : SV_VertexID){
     return output;
 }
 
-// the texel under the pixel, one to one: no sampler, no flip
 float4 loadTexel(Texture2D texture, float4 position){
     return texture.Load(int3(int2(position.xy), 0));
 }

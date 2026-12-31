@@ -14,22 +14,19 @@
 #include "Terrain.hpp"
 #include "TerrainDensity.hpp"
 
-// Two density fields that both return zero agree perfectly, hence
-// CheckFieldIsAlive.
+// Two fields that both return zero agree perfectly, hence CheckFieldIsAlive.
 
 namespace
 {
     using namespace Crowy;
 
-    // lattice offsets keep samples inside noise cells and away from floor()
-    // ties, where the two sides could disagree for irrelevant reasons
+    // off the cells' edges and floor()'s ties, where the two sides may disagree
     constexpr u32 LATTICE_X = 17;
     constexpr u32 LATTICE_Y = 9;
     constexpr u32 LATTICE_Z = 17;
     constexpr u32 POINT_COUNT = LATTICE_X * LATTICE_Y * LATTICE_Z;
 
-    // absolute floor + relative term for the compilers' float reassociation;
-    // actual drift is far larger than this
+    // for the compilers' float reassociation
     constexpr f32 Tolerance(f32 reference) noexcept {
         return 1e-3f + 1e-4f * std::abs(reference);
     }
@@ -41,7 +38,7 @@ namespace
         u64 points;
         u64 results;
     };
-    // Mirrors ResourceData in TerrainDensityCheck.slang.
+    // mirrors ResourceData in TerrainDensityCheck.slang
     static_assert(sizeof(PushConstants) == 56);
     static_assert(offsetof(PushConstants, pointCount) == 32);
     static_assert(offsetof(PushConstants, points) == 40);

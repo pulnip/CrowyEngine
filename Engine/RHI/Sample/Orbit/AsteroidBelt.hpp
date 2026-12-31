@@ -7,8 +7,7 @@
 
 namespace Crowy
 {
-    // Made-up elements, not catalogued ones: the belt only has to fill the gap
-    // between Mars and Jupiter with orbits that move correctly.
+    // made-up elements, not catalogued ones
     inline constexpr u32 ASTEROID_COUNT = 2400;
 
     inline constexpr f64 BELT_INNER_AU = 2.06;

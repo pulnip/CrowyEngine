@@ -2,7 +2,7 @@
 #include "Vertex.slang"
 
 cbuffer uniform : register(b1) {
-    // rigid rotation, so it transforms normals and tangents unchanged
+    // a rigid rotation, so it turns normals and tangents too
     float4x4 model;
     float4x4 viewProj;
     float4 cameraPos_parallaxScale;
@@ -58,24 +58,19 @@ float4 fs_main(VertexOut input) : SV_Target {
     float3 toLight = toLight_specularPower.xyz;
     float specularPower = toLight_specularPower.w;
 
-    // interpolation leaves the frame slightly non-orthogonal, so re-orthogonalize.
-    // bitangent runs along +v, which points down in texture space
     float3 N = normalize(input.normal);
     float3 T = normalize(input.tangent.xyz - N * dot(N, input.tangent.xyz));
     float3 B = input.tangent.w * cross(N, T);
-    // mul(tbn, v): world -> tangent; mul(v, tbn): tangent -> world
     float3x3 tbn = float3x3(T, B, N);
 
     float3 viewDirW = normalize(cameraPos - input.posWorld);
 
-    // parallax with offset limiting
     float3 viewDirT = mul(tbn, viewDirW);
     float height = bumpTex.Sample(linearWrap, input.texCoord).r;
     float2 shift = parallaxScale * (height - 0.5) * viewDirT.xy / max(viewDirT.z, 0.1);
     float2 uv = input.texCoord + shift;
 
-    // green is stored as -dH/dv, the v-down convention,
-    // which is the frame bitangent already runs along.
+    // green is stored as -dH/dv, the v-down convention
     float2 nxy = normalTex.Sample(linearWrap, uv).rg * 2.0 - 1.0;
     float nz = sqrt(saturate(1.0 - dot(nxy, nxy)));
     float3 n = normalize(mul(float3(nxy, nz), tbn));

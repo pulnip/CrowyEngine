@@ -62,8 +62,6 @@ int main(void) {
 
         cmdList->Begin();
 
-        // the compute pass releases `out`, the copy pass acquires it -
-        // one edge, same value on both ends
         const auto outEdge = makeBarrier(
             *out,
             RHIResourceUsage::StorageCompute,
@@ -71,14 +69,11 @@ int main(void) {
         );
 
         {
-            const std::array acquires{
-                // first GPU use of `out`: self-contained acquire
-                makeBarrier(
-                    *out,
-                    RHIResourceUsage::Undefined,
-                    RHIResourceUsage::StorageCompute
-                )
-            };
+            const std::array acquires{makeBarrier(
+                *out,
+                RHIResourceUsage::Undefined,
+                RHIResourceUsage::StorageCompute
+            )};
             cmdList->BeginComputePass({}, acquires);
 
             const PushConstants pushConstants{
@@ -91,8 +86,6 @@ int main(void) {
             cmdList->SetPushComputeConstants(pushConstants);
             cmdList->Dispatch({N, 1, 1});
 
-            // the second dispatch reads what the first just wrote —
-            // a UAV → UAV hazard inside one pass, DispatchBarrier territory
             const std::array hazards{makeBarrier(
                 *out,
                 RHIResourceUsage::StorageCompute,
@@ -109,13 +102,10 @@ int main(void) {
         }
 
         {
-            // the readback buffer needs no acquire: readback-heap resources
-            // never transition, and this copy is its first GPU use
+            // readback-heap resources never transition
             const std::array acquires{outEdge};
             cmdList->BeginBlitPass({}, acquires);
             cmdList->Copy(*out, *readback, 0, 0, sizeof(float) * N);
-            // the CPU readback after the fence needs no release -
-            // that ordering is the fence's job
             cmdList->EndBlitPass();
         }
 
@@ -127,7 +117,6 @@ int main(void) {
         std::vector<float> result(N, 0.0f);
         readback->Download(result.data(), sizeof(float) * result.size());
 
-        // (1 + 1) doubled by the chained dispatch
         usize i = 0;
         for(; i < N; ++i) {
             if(std::abs(result[i] - 4.0f) > 1e-3) {

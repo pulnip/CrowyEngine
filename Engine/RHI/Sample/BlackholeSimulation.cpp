@@ -34,8 +34,6 @@ namespace Crowy
         }
     }
 
-    // Each level blurs the mip above it with a one-texel kernel, so the radius
-    // widens one mip per level and no pass reads the mip it is writing.
     class BloomPass {
         RHIGraphicsPipelineStateRAII blur = nullptr;
         RHIGraphicsPipelineStateRAII upsampleAccum = nullptr;
@@ -80,7 +78,6 @@ namespace Crowy
             upsampleAccum = device.CreatePipelineState(desc, "bloomUpsample");
         }
 
-        // sized after the source, so called again whenever it is recreated
         void CreateTargets(
             RHIDevice& device,
             RHITexture& source,
@@ -101,7 +98,6 @@ namespace Crowy
                 "bloomAccum"
             );
 
-            // level 0 already runs at half the source
             const auto width = halve(source.GetWidth());
             const auto height = halve(source.GetHeight());
             levelCount = std::min(levels, MipLevelCount(width, height));
@@ -117,8 +113,8 @@ namespace Crowy
             blurred = device.CreateTexture(chainDesc, "bloomBlurred");
         }
 
-        // the caller releases source RenderTarget → SampledFragment (whole
-        // range) and acquires that same edge on the result where it samples it
+        // the caller releases source RenderTarget -> SampledFragment, whole,
+        // and acquires that edge on the result
         RHITexture& Execute(RHITexture& source, RHICommandList& cmdList) {
             using enum RHIResourceUsage;
 
@@ -128,8 +124,6 @@ namespace Crowy
                 const auto inputRange =
                     i == 0 ? RHISubresourceRange{} : MipRange(inputMip);
 
-                // i == 0 closes the caller's source edge; i > 0 is a second
-                // consumer of blurred mip i-1, so the barrier is sync-only
                 const auto inputAcquire = makeBarrier(
                     input,
                     RenderTarget,
@@ -137,13 +131,9 @@ namespace Crowy
                     inputRange
                 );
 
-                // the kernel steps in input texels, so a step of 2 is one texel
-                // of the halved target mip
                 {
                     const std::array acquires{
                         inputAcquire,
-                        // last frame's vertical blur read this mip (WAR);
-                        // it is fully overwritten, so drop the contents
                         makeCrossSubmissionBarrier(
                             *temp,
                             SampledFragment,
@@ -210,7 +200,6 @@ namespace Crowy
                     );
                 }
 
-                // a zero step collapses the kernel to a resample
                 {
                     const std::array acquires{
                         makeBarrier(
@@ -219,8 +208,6 @@ namespace Crowy
                             SampledFragment,
                             MipRange(i)
                         ),
-                        // level 0 recycles accum from last frame's composite
-                        // read; later levels chain WAW on their own blend work
                         i == 0 ? makeCrossSubmissionBarrier(
                                      *accum,
                                      SampledFragment,
@@ -230,8 +217,6 @@ namespace Crowy
                                : makeBarrier(*accum, RenderTarget, RenderTarget)
                     };
                     const std::array releases{
-                        // the last level hands accum to whoever samples the
-                        // result; earlier levels feed the next blend
                         i + 1 == levelCount
                             ? makeBarrier(*accum, RenderTarget, SampledFragment)
                             : makeBarrier(*accum, RenderTarget, RenderTarget)
@@ -286,17 +271,16 @@ namespace Crowy
 
             cmdList.SetPipelineState(pso);
             cmdList.SetPushGraphicsConstants(
-                BloomParam{// a single-mip view, so Sample and GetDimensions in
-                           // the shader see that mip and nothing else
-                           .texture = src.GetReadableID(
-                               RHITextureViewDesc{
-                                   .format = src.GetFormat(),
-                                   .mostDetailedMip = srcMip,
-                                   .mipCount = 1
-                               }
-                           ),
-                           .texelDir = texelDir,
-                           .intensity = intensity
+                BloomParam{
+                    .texture = src.GetReadableID(
+                        RHITextureViewDesc{
+                            .format = src.GetFormat(),
+                            .mostDetailedMip = srcMip,
+                            .mipCount = 1
+                        }
+                    ),
+                    .texelDir = texelDir,
+                    .intensity = intensity
                 }
             );
             cmdList.Draw(4);
@@ -306,13 +290,11 @@ namespace Crowy
     };
 
     class BlackholeSimulation: public MainLoop {
-        // the g^3 doppler boost drives the disk well past 1, which UNORM clips
         static constexpr auto HDR_FORMAT = RHIPixelFormat::RGBA16_FLOAT;
         static constexpr auto DISK_FORMAT = RHIPixelFormat::RGBA8_UNORM;
 
         RHIGraphicsPipelineStateRAII diskGenerator = nullptr;
         RHITextureRAII disk = nullptr;
-        // procedural and never resized, so drawn once, by the first frame
         bool diskRecorded = false;
         struct GenerationParam {
             f32 rs;
@@ -360,7 +342,7 @@ namespace Crowy
             u64 scene;
             u64 bloom;
             // brightMask carries the whole disk color, not the excess over the
-            // threshold, so adding it at full strength would double the disk
+            // threshold
             f32 bloomStrength = 0.2f;
         };
 
@@ -442,14 +424,11 @@ namespace Crowy
                 .loadAction = RHILoadAction::DontCare,
                 .storeAction = RHIStoreAction::Store
             }};
-            const std::array acquires{
-                // first use of the freshly created texture
-                makeBarrier(
-                    *disk,
-                    RHIResourceUsage::Undefined,
-                    RHIResourceUsage::RenderTarget
-                )
-            };
+            const std::array acquires{makeBarrier(
+                *disk,
+                RHIResourceUsage::Undefined,
+                RHIResourceUsage::RenderTarget
+            )};
             cmdList.BeginRenderPass(
                 RHIRenderPassDesc{
                     .colorAttachments = colorAttachments,
@@ -484,7 +463,6 @@ namespace Crowy
         ) override {
             simParamBuffer = OS::Get()->Device().UploadTransient(simParam);
 
-            // the simulation pass below is the disk's first reader
             const auto diskEdge = makeBarrier(
                 *disk,
                 RHIResourceUsage::RenderTarget,
@@ -496,14 +474,12 @@ namespace Crowy
                 diskRecorded = true;
             }
 
-            // released by the simulation pass, acquired only by the composite:
-            // the non-adjacent dependency this barrier model exists for
+            // released by the simulation pass, acquired only by the composite
             const auto sceneEdge = makeBarrier(
                 *scene,
                 RHIResourceUsage::RenderTarget,
                 RHIResourceUsage::SampledFragment
             );
-            // brightMask goes to the bloom's first blur instead (adjacent)
             const auto brightMaskEdge = makeBarrier(
                 *brightMask,
                 RHIResourceUsage::RenderTarget,
@@ -524,8 +500,6 @@ namespace Crowy
                     }
                 };
                 const std::array acquires{
-                    // both were sampled by last frame's passes (WAR) and are
-                    // fully rewritten, so the contents can go
                     makeCrossSubmissionBarrier(
                         *scene,
                         RHIResourceUsage::SampledFragment,
@@ -538,7 +512,6 @@ namespace Crowy
                         RHIResourceUsage::RenderTarget,
                         /*discardContents=*/true
                     ),
-                    // last, so the frames that did not draw the disk drop it
                     diskEdge
                 };
                 cmdList.BeginRenderPass(
@@ -564,13 +537,11 @@ namespace Crowy
             {
                 std::array colorAttachments = {RHIColorAttachment{
                     .texture = backBuffer.texture,
-                    // a full screen quad covers every pixel
                     .loadAction = RHILoadAction::DontCare,
                     .storeAction = backBuffer.storeAction
                 }};
                 const std::array acquires{
                     sceneEdge,
-                    // the edge Execute's last upsample released
                     makeBarrier(
                         bloom,
                         RHIResourceUsage::RenderTarget,
@@ -600,18 +571,13 @@ namespace Crowy
         }
 
         void resize(u32 width, u32 height) override {
-            // a minimized window reports zero, which the swapchain also skips
             if(width == 0 || height == 0)
                 return;
 
-            // the OS waited for the GPU to go idle before calling this,
-            // so the old targets can go right away
             createTargets(OS::Get()->Device(), width, height);
         }
 
     private:
-        // everything sized after the back buffer; the disk is not, since it
-        // is sampled by its own coordinates and drawn only once
         void createTargets(RHIDevice& device, u32 width, u32 height) {
             const RHITextureCreateDesc desc{
                 .width = width,

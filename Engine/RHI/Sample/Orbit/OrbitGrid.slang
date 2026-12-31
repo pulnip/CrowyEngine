@@ -1,11 +1,11 @@
 #include "InstanceIndex.slang"
 #include "OrbitCommon.slang"
 
-// Not frame-interpolated: alpha subtracts Earth's position, which lies in the
-// ecliptic, so the rings' plane never moves.
+// alpha subtracts Earth's position, which lies in the ecliptic, so the rings'
+// plane never moves
 
 // Rings a step s apart sit s * pxPerWarpUnit / (1 + R) pixels apart at R AU, so
-// the steps form a ladder s * 5^k, each level fading out where its gap shrinks.
+// the steps form a ladder s * 5^k.
 static const uint LEVEL_COUNT = 8;
 static const uint RINGS_PER_LEVEL = 16;
 static const uint RING_SEGMENTS = 192;
@@ -15,28 +15,26 @@ static const uint DRAW_RINGS = 0;
 static const uint DRAW_SPOKES = 1;
 static const uint DRAW_REFERENCE = 2;
 
-// drawn apart from the ladder, which would style 1 AU by whatever level it
-// lands on at the current zoom
 static const float REFERENCE_RING_AU = 1.0;
 
 struct GridPush{
-    float viewportX;        //  0
-    float viewportY;        //  4
-    float thinThicknessPx;  //  8
-    float thickThicknessPx; // 12
-    float colorR;           // 16
-    float colorG;           // 20
-    float colorB;           // 24
-    float thinAlpha;        // 28
-    float thickAlpha;       // 32
+    float viewportX;
+    float viewportY;
+    float thinThicknessPx;
+    float thickThicknessPx;
+    float colorR;
+    float colorG;
+    float colorB;
+    float thinAlpha;
+    float thickAlpha;
     // step of the finest level, always a power of 5 AU
-    float baseStepAU;       // 36
-    float pxPerWarpUnit;    // 40
-    float spokeRadiusAU;    // 44
-    float minGapPx;         // 48
-    float fadeGapPx;        // 52
-    float referenceAlpha;   // 56
-    float _pad0;            // 60
+    float baseStepAU;
+    float pxPerWarpUnit;
+    float spokeRadiusAU;
+    float minGapPx;
+    float fadeGapPx;
+    float referenceAlpha;
+    float _pad0;
 };
 
 [[vk::push_constant]]
@@ -57,7 +55,7 @@ float3 circlePoint(float radiusAU, uint step, uint stepCount){
     return float3(radiusAU * cos(theta), radiusAU * sin(theta), 0.0);
 }
 
-// 1-4, 6-9, 11-14, 16-19: the multiples of 5 belong to the level above
+// the multiples of 5 belong to the level above
 uint ringMultiplier(uint slot){
     return slot + 1 + slot / 4;
 }
@@ -74,7 +72,6 @@ VertexOut vs_main(
     float alpha = push.thinAlpha;
 
     if(drawID == DRAW_SPOKES){
-        // a radial warp keeps a spoke straight, so one segment draws it
         p0 = float3(0.0, 0.0, 0.0);
         p1 = circlePoint(push.spokeRadiusAU, segIdx, SPOKE_COUNT);
     }
@@ -104,8 +101,8 @@ VertexOut vs_main(
             return culled;
         }
 
-        // Thick goes to levels above the finest one still drawn at this radius,
-        // not above level 0, or the far field ends up uniformly heavy.
+        // above the finest level still drawn here, not above level 0, or the
+        // far field ends up heavy
         const float finestLevel = max(0.0, ceil(
             log(push.minGapPx * (1.0 + radiusAU) /
                 (push.pxPerWarpUnit * push.baseStepAU)) / log(5.0)

@@ -14,14 +14,11 @@
 
 namespace Crowy
 {
-    // One allocation, borrowed. MetalAllocator owns the resource until Free,
-    // so this stays a plain value that can be copied around freely.
+    // Borrowed: MetalAllocator owns the resource until Free.
     struct MetalAllocation {
         MTL::Resource* resource = nullptr;
     };
 
-    // The single place that turns a description into memory. Picking the
-    // heap pool is what the memory type means on this backend.
     class MetalAllocator {
     private:
         MetalHeapPool& privateHeap;

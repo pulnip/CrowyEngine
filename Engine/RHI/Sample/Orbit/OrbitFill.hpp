@@ -44,10 +44,10 @@ namespace Crowy
 
         u32 Count() const noexcept { return static_cast<u32>(elements.size()); }
 
-        // CPU-side only; the upload rides the next Record.
+        // CPU-side only; the upload rides the next Record
         void SetEpoch(f64 day, f64 dayPerSample);
 
-        // Both record inside the caller's compute pass; `output` is a UAV.
+        // both record inside the caller's compute pass; `output` is a UAV
         void RecordRing(
             RHICommandList&,
             RHIBuffer& output,

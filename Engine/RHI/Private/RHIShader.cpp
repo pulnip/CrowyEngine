@@ -85,8 +85,7 @@ namespace
         }                                                                      \
     } while(false)
 
-// the result decides success; the diagnostics only explain it, kept on
-// failure and logged on success
+// the result decides success; the diagnostics only explain it
 #define CHECK_SRESULT_DIAG(expr, diagnostics, msg)                             \
     do {                                                                       \
         if(const auto hr = (expr); SLANG_FAILED(hr)) [[unlikely]] {            \
@@ -106,7 +105,6 @@ namespace Crowy
 {
     namespace
     {
-        // Engine/Shader first, then each module's own Shader folder by name
         const std::vector<std::string>& libraryRoots() {
             static const auto roots = [] {
                 std::vector<std::string> found{
@@ -156,9 +154,9 @@ namespace Crowy
 
                 switch(category) {
                 case Mixed: {
-                    // Metal legalizes DescriptorHandle<T> members into texture
-                    // slots in the argument buffer, so the CB takes a
-                    // ConstantBuffer and a ShaderResource
+                    // Metal puts DescriptorHandle<T> members in the argument
+                    // buffer, so the CB takes a ConstantBuffer and a
+                    // ShaderResource
                     bool hasConstantBuffer = false;
                     const auto subCount = param->getCategoryCount();
                     for(unsigned j = 0; j < subCount; ++j) {
@@ -168,7 +166,7 @@ namespace Crowy
                             break;
                         case ShaderResource:
                             [[fallthrough]];
-                        case DescriptorTableSlot: // for Metal
+                        case DescriptorTableSlot:
                             break;
                         default:
                             throw std::runtime_error(
@@ -186,10 +184,8 @@ namespace Crowy
                 case ConstantBuffer:
                     break;
                 case SamplerState:
-                    // use static sampler(index fixed), so skip
                     break;
                 default:
-                    // SRV, UAV -> use only Descriptor Heap Indexing
                     throw std::runtime_error("Unexpected param category");
                 }
             }
@@ -217,7 +213,7 @@ namespace Crowy
             return refl;
         }
 
-        // in StaticSamplers order; must match Engine/Shader/Sampler.slang
+        // must match Engine/Shader/Sampler.slang
         constexpr std::array staticSamplerNames{
             "linearWrap",
             "linearClamp",
@@ -320,8 +316,6 @@ namespace Crowy
         const auto modulePath = toUTF8String(absPath);
 
         const auto searchDir = toUTF8String(absPath.parent_path());
-        // a shader includes its neighbors, then the libraries every shader
-        // in the tree may use
         std::vector<const char*> searchPaths{searchDir.c_str()};
         for(const auto& root: libraryRoots())
             searchPaths.push_back(root.c_str());
@@ -351,7 +345,7 @@ namespace Crowy
             ComPtr<ISlangBlob> diagnostics = nullptr;
             mod =
                 session->loadModule(modulePath.c_str(), diagnostics.writeRef());
-            // loadModule reports failure by returning null, not by a result
+            // loadModule returns null on failure
             if(mod == nullptr) [[unlikely]] {
                 throw std::runtime_error(
                     std::format(
@@ -364,13 +358,12 @@ namespace Crowy
             ::logSlangDiagnostics(diagnostics.get());
         }
 
-        // the session owns every module it loads, as it owns the file's
         std::vector<IModule*> modules;
         std::vector<std::filesystem::path> linkedPaths;
         Str linkedNames;
         for(const auto& linked: linkedModules) {
             const auto linkedPath = resolveProjectPath(linked);
-            // composing one module twice is an error Slang reports vaguely
+            // Slang reports a module composed twice only vaguely
             if(std::ranges::contains(linkedPaths, linkedPath)) [[unlikely]] {
                 throw std::runtime_error(
                     std::format(
@@ -397,8 +390,8 @@ namespace Crowy
             }
             ::logSlangDiagnostics(diagnostics.get());
 
-            // one that included SceneData.slang would declare `pass` and
-            // `view` a second time
+            // one that included SceneData.slang would declare `pass` and `view`
+            // again
             const auto parameterCount =
                 linkedModule->getLayout(0)->getParameterCount();
             if(parameterCount > 0) [[unlikely]] {
@@ -448,8 +441,7 @@ namespace Crowy
             entryPoints.push_back(std::move(entryPoint));
         }
 
-        // the file, its modules, then every entry point, which resolves the
-        // file's extern types against the modules' exports
+        // every entry point's extern types resolve against the modules' exports
         std::vector<IComponentType*> components;
         components.reserve(1 + modules.size() + entryPoints.size());
         components.push_back(mod);

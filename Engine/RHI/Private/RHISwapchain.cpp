@@ -12,8 +12,7 @@ namespace Crowy
 {
     namespace
     {
-        // far past any image write; a handler that never runs must not hang
-        // the exit
+        // far past any image write
         constexpr auto DumpJoinLimit = std::chrono::seconds(5);
     }
 
@@ -21,8 +20,6 @@ namespace Crowy
         : format(format) {}
 
     RHISwapchain::~RHISwapchain() {
-        // a Metal handler runs once its GPU work is done, which the loop's
-        // last WaitForIdle has already waited for, so this is short
         const auto deadline = std::chrono::steady_clock::now() + DumpJoinLimit;
         for(const auto& dump: dumpsInFlight) {
             while(dump.state->load(std::memory_order_acquire) ==
@@ -125,7 +122,7 @@ namespace Crowy
     std::optional<RHISwapchain::FrameDumpJob> RHISwapchain::TakeFrameDump(
         u64 frame
     ) {
-        // at or after, not equal: a frame without a drawable presents nothing
+        // at or after: a frame without a drawable presents nothing
         if(dumpRequests.empty() || dumpRequests.front().frame > frame)
             return std::nullopt;
 

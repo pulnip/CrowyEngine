@@ -12,14 +12,11 @@ namespace Crowy
     class DX12Texture: public RHITexture {
     private:
         Texture* texture = nullptr;
-        // holds the reference for a swapchain back buffer; null for an
-        // allocated texture, whose ownership lives in DX12Allocator::live
+        // a swapchain back buffer's; null for an allocated texture
         RefPtr<Texture> backBufferOwner = nullptr;
-        // null for a swapchain back buffer: that memory belongs to the
-        // swapchain, so nothing here allocated it and nothing frees it
+        // null for a swapchain back buffer, which the swapchain frees
         DX12Allocator* allocator = nullptr;
         DX12Allocation allocation{};
-        // descriptor heap index
         std::unordered_map<RHITextureViewDesc, UINT> srvs;
         std::unordered_map<RHITextureViewDesc, UINT> uavs;
         std::unordered_map<RHITextureViewDesc, UINT> rtvs;
@@ -53,7 +50,7 @@ namespace Crowy
         u32 GetWidth() const noexcept override;
         u32 GetHeight() const noexcept override;
         u32 GetDepth() const noexcept override;
-        // the overrides above would otherwise hide the per-mip overloads
+        // the overrides above hide the per-mip overloads
         using RHITexture::GetDepth;
         using RHITexture::GetHeight;
         using RHITexture::GetWidth;
@@ -65,7 +62,6 @@ namespace Crowy
         UINT GetOrCreateRTV(const RHITextureViewDesc&);
         UINT GetOrCreateDSV(const RHITextureViewDesc&);
 
-        // render and depth targets always bind exactly one mip
         UINT GetOrCreateRTV(u32 mipLevel) {
             return GetOrCreateRTV(
                 RHITextureViewDesc{

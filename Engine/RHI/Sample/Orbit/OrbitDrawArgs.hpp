@@ -9,8 +9,7 @@
 
 namespace Crowy
 {
-    // Mirrors BodyDraw in OrbitCommon.slang. Never written after creation, so
-    // the per-frame segment counts live in a buffer of their own.
+    // mirrors BodyDraw in OrbitCommon.slang
     struct OrbitBodyDraw {
         f32 colorR = 0.0f, colorG = 0.0f, colorB = 0.0f;
         f32 trailPeriodDays = 0.0f;
@@ -47,13 +46,12 @@ namespace Crowy
         RHIResourceUsage argsNextUse;
 
     public:
-        // Release halves; the consumer must acquire with these same values.
+        // the consumer must acquire with these same values
         struct Edges {
             RHIBufferBarrier segCounts;
             RHIBufferBarrier args;
         };
 
-        // argsNextUse is fixed: the release half names its consumer
         OrbitTrailArgs(
             RHIDevice&,
             std::span<const OrbitBodyDraw> table,
@@ -62,7 +60,7 @@ namespace Crowy
         ~OrbitTrailArgs();
         CROWY_DECLARE_PINNED(OrbitTrailArgs)
 
-        // Opens and closes its own compute pass; call outside any other.
+        // opens and closes its own compute pass
         Edges Record(
             RHICommandList&,
             u32 filled,

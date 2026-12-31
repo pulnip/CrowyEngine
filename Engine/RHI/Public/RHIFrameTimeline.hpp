@@ -8,8 +8,8 @@
 
 namespace Crowy
 {
-    // frame N is submitted only once frame N - FramesInFlight has completed,
-    // so a frame older than the ring is complete by that contract alone
+    // frame N is submitted only once frame N - FramesInFlight has completed, so
+    // anything older than the ring is complete
     class RHIFrameTimeline {
     private:
         struct Entry {
@@ -21,15 +21,12 @@ namespace Crowy
         u64 lastFrame = 0;
 
     public:
-        // asserts the contract: frames arrive contiguously from 1, and the
-        // frame whose entry this overwrites has completed
         void OnSubmit(u64 frame, u64 serial, u64 completedSerial);
 
-        // the serial to wait on for `frame`; none when the frame is already
-        // complete by the contract (frame 0, or older than the ring)
+        // none when the frame is already complete by the contract
         std::optional<u64> SerialOf(u64 frame) const;
 
-        // the newest submitted frame whose serial has completed; 0 before any
+        // 0 before any
         u64 CompletedFrame(u64 completedSerial) const;
     };
 }

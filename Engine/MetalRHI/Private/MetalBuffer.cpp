@@ -43,8 +43,7 @@ namespace Crowy
     }
 
     u64 MetalBuffer::getResourceID(const RHIBufferViewDesc& view) {
-        // a Metal resource ID is the address itself, so a sub-range view is
-        // just that address moved forward
+        // a Metal resource ID is the address itself
         return buffer->gpuAddress() + view.offset;
     }
 }

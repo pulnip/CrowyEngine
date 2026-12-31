@@ -27,7 +27,6 @@ namespace Crowy
 
         alloc.buffer.Upload(sub.data, sub.rowPitch, alloc.offset);
 
-        // brand-new resource: first use is a self-contained acquire
         const std::array acquires{makeBarrier(
             buffer,
             RHIResourceUsage::Undefined,
@@ -37,9 +36,8 @@ namespace Crowy
 
         cmdList.Copy(alloc.buffer, buffer, alloc.offset, 0, sub.rowPitch);
 
-        // later submissions consume a creation-time upload, so this release
-        // stays unmatched until Close, wide open because the readers are
-        // unknown
+        // unmatched until Close: later submissions read it, in a stage unknown
+        // here
         const std::array releases{RHIBufferBarrier{
             .buffer = &buffer,
             .syncBefore = RHIBarrierSync::Copy,
@@ -78,7 +76,6 @@ namespace Crowy
 
         const auto mipLevels = texture.GetMipLevels();
 
-        // brand-new resource: first use is a self-contained acquire
         const std::array acquires{makeBarrier(
             texture,
             RHIResourceUsage::Undefined,
@@ -97,9 +94,8 @@ namespace Crowy
             );
         }
 
-        // later submissions consume a creation-time upload, so this release
-        // stays unmatched until Close, any-shader because the readers are
-        // unknown
+        // unmatched until Close: later submissions read it, in a stage unknown
+        // here
         const std::array releases{RHITextureBarrier{
             .texture = &texture,
             .syncBefore = RHIBarrierSync::Copy,
@@ -163,15 +159,13 @@ namespace Crowy
                 continue;
             }
 
-            // a drained ring holds nothing, the end it just skipped included
             if(tail == head) {
                 tail = newHead;
                 break;
             }
 
-            // nothing is in flight and the ring is full: copies in a command
-            // list nobody submitted hold the space, and no serial will ever
-            // free it
+            // copies in a command list nobody submitted hold the space, and no
+            // serial will free it
             const bool canFlush = tail != head && flush != nullptr;
             CROWY_ASSERT(
                 canFlush,
@@ -204,8 +198,6 @@ namespace Crowy
     }
 
     void UploadRing::OnSubmit(u64 tag) {
-        // an untouched ring, and a batch that allocated nothing, both would
-        // otherwise push an entry per submit and grow without bound
         if(capacity == 0 || head == tail)
             return;
         if(!inFlight.empty() && inFlight.back().head == head)
@@ -241,8 +233,6 @@ namespace Crowy
             return bytes;
         }();
 
-        // `from`/`to` are unwrapped, so stepping the physical cursor modulo
-        // the capacity splits the range at the seam on its own
         u64 physical = from % capacity;
         u64 remaining = to - from;
         while(remaining > 0) {

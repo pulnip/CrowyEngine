@@ -31,8 +31,7 @@ namespace Crowy
         u64 droppedTicks = 0;
     };
 
-    // Sample-major ring (slot s, body b at s * ORBIT_BODY_COUNT + b), so a
-    // frame's new samples are one copy, two where the write wraps.
+    // Sample-major ring: slot s, body b at s * ORBIT_BODY_COUNT + b.
     class OrbitTrail {
     private:
         u32 capacity;
@@ -52,7 +51,6 @@ namespace Crowy
         u32 pendingSamples = 0;
         u32 pendingFirstSlot = 0;
         RHIBufferSlice pendingStaging;
-        // the mode can be flipped between stage and Record
         bool pendingGpu = false;
 
         std::vector<Vec3> scratch;
@@ -63,7 +61,6 @@ namespace Crowy
         OrbitTrailStats stats;
 
     public:
-        // nextUse is fixed: a frame that pushes no samples records no barrier
         OrbitTrail(
             RHIDevice&,
             f64 dayPerSample = 1.0,
@@ -75,8 +72,8 @@ namespace Crowy
 
         void Prefill(f64 endDay);
 
-        // Pushes nothing while an earlier write waits for its Record; the
-        // elapsed time is kept, so those ticks land one frame later.
+        // pushes nothing while an earlier write waits for its Record, but keeps
+        // the time
         u32 Advance(f64 deltaSeconds, f64 daysPerSecond);
 
         void SetDayPerSample(f64);
@@ -84,8 +81,7 @@ namespace Crowy
         void SetFillMode(OrbitFillMode mode) noexcept { fillMode = mode; }
         OrbitFillMode FillMode() const noexcept { return fillMode; }
 
-        // Call outside any pass. Empty when no samples were pushed, and then
-        // the reader needs no acquire either.
+        // outside any pass; empty when no samples were pushed
         std::optional<RHIBufferBarrier> Record(RHICommandList&);
 
         RHIBuffer& Buffer() const noexcept { return *trail; }
@@ -97,7 +93,6 @@ namespace Crowy
         f64 NewestDay() const noexcept { return newestDay; }
         const OrbitTrailStats& Stats() const noexcept { return stats; }
 
-        // newest-first, shared with the vertex shader
         u32 SlotForAge(u32 age) const noexcept {
             CROWY_ASSERT(age < filled);
 

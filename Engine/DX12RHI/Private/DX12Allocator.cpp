@@ -16,12 +16,11 @@ namespace
         switch(memory) {
         case GPUOnly:
             [[fallthrough]];
-        // D3D12 has no tile memory to keep it in
+        // D3D12 has no tile memory
         case Transient:
             return D3D12_HEAP_TYPE_DEFAULT;
         case CPUWrite:
-            // ReBAR turns the upload heap into device-local memory the CPU
-            // can still write, which is strictly better where it exists
+            // ReBAR makes the upload heap device-local
             return capabilities.gpuUploadHeap ? D3D12_HEAP_TYPE_GPU_UPLOAD
                                               : D3D12_HEAP_TYPE_UPLOAD;
         case CPURead:
@@ -63,7 +62,6 @@ namespace Crowy
                 &heapProp,
                 D3D12_HEAP_FLAG_NONE,
                 &desc,
-                // nothing has been written yet, whichever kind this is
                 D3D12_BARRIER_LAYOUT_UNDEFINED,
                 clearValue,
                 // Hardware DRM

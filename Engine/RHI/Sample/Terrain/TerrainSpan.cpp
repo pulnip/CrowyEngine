@@ -11,7 +11,6 @@ namespace
 
     constexpr f32 GRID_TOP = TERRAIN_CELLS_Y * TERRAIN_CELL_SIZE;
 
-    // only called across a sign change, so the denominator cannot vanish
     constexpr f32 CrossingHeight(
         u32 lowerIndex,
         f32 lower,
@@ -49,7 +48,7 @@ namespace
         }
     };
 
-    // `neighbor` must be sorted and disjoint.
+    // `neighbor` must be sorted and disjoint
     template<typename Emit>
     void SubtractSpans(
         TerrainSpan span,

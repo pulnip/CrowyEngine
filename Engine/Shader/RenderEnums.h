@@ -1,9 +1,7 @@
 #pragma once
 
-// Render's enums for C++ and Slang, each as X(shader prefix, name, value): C++
-// builds its enum classes from them, a shader reads <prefix><name>.
+// each as X(shader prefix, name, value); a shader reads <prefix><name>
 
-// Shadow is the lights' shadow term: 1 white, 0 black
 #define CROWY_DEBUG_MODES(X)                                                   \
     X(DebugMode, Lit, 0)                                                       \
     X(DebugMode, Unshaded, 1)                                                  \
@@ -17,7 +15,6 @@
     X(LightKind, Point, 1)                                                     \
     X(LightKind, Spot, 2)
 
-// no shadow-map slot: the shader skips its lookup
 #define CROWY_NO_SHADOW 0xFFFFFFFFu
 
 // Hard is one texel and one compare, exactly 0 or 1; Pcf2x2 weighs four
@@ -26,8 +23,6 @@
     X(ShadowFilter, Hard, 0)                                                   \
     X(ShadowFilter, Pcf2x2, 1)
 
-// NoShadowReceive: lights reach the surface unshadowed, as on a painted
-// backdrop
 #define CROWY_MATERIAL_FLAGS(X)                                                \
     X(MaterialFlag, None, 0u)                                                  \
     X(MaterialFlag, NoShadowReceive, 1u << 0)

@@ -49,8 +49,7 @@ namespace
     static_assert(offsetof(PushConstants, indices) == 112);
     static_assert(offsetof(PushConstants, argsIndexed) == 120);
 
-    // one slot per grid edge: three axes at every corner, including the
-    // corners whose edge along an axis runs off the grid
+    // three axes at every corner, including the edges that run off the grid
     constexpr u32 EDGE_SLOT_COUNT =
         TERRAIN_CORNERS_X * TERRAIN_CORNERS_Y * TERRAIN_CORNERS_Z * 3;
 
@@ -65,8 +64,6 @@ namespace
         );
     }
 
-    // The first Record has nothing to pair with; later ones wind the resource
-    // back from wherever the previous submission left it.
     RHIBufferBarrier AcquireForWrite(
         RHIBuffer& buffer,
         RHIResourceUsage resting
@@ -88,7 +85,6 @@ namespace
         RHITexture& texture,
         RHIResourceUsage resting
     ) {
-        // every texel is rewritten, so the old contents can go
         return resting == RHIResourceUsage::Undefined
                    ? makeBarrier(
                          texture,
@@ -293,8 +289,6 @@ namespace Crowy
             cmdList.SetPushComputeConstants(pushConstants);
             cmdList.Dispatch({1, 1, 1});
 
-            // whatever runs next accumulates into the counter the clear just
-            // zeroed: a UAV -> UAV hazard inside one pass
             const std::array counterHazard{makeBarrier(
                 *counterBuffer,
                 RHIResourceUsage::StorageCompute,
@@ -309,8 +303,6 @@ namespace Crowy
                     {TERRAIN_CORNERS_X, TERRAIN_CORNERS_Y, TERRAIN_CORNERS_Z}
                 );
 
-                // the index pass reads the slots the vertex pass just filled,
-                // and the counter it advanced
                 const std::array weldHazard{
                     counterHazard[0],
                     makeBarrier(
@@ -331,7 +323,6 @@ namespace Crowy
                 {TERRAIN_CELLS_X, TERRAIN_CELLS_Y, TERRAIN_CELLS_Z}
             );
 
-            // the argument pass reads the count that just accumulated
             cmdList.DispatchBarrier({}, counterHazard);
 
             cmdList.SetPipelineState(welded ? *argsIndexedPSO : *argsPSO);

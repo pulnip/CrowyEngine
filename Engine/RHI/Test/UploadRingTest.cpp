@@ -24,7 +24,6 @@ namespace
     };
 }
 
-// a drained ring still has to skip its end, and nothing holds what it skips
 TEST(UploadRing, ADrainedRingFitsWhatOnlyFitsPastItsEnd) {
     CompletedFence fence;
     UploadRing ring(fence, std::make_unique<FakeBuffer>(RingBytes));

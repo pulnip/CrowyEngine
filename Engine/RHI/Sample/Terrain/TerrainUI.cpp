@@ -9,8 +9,6 @@ namespace
 {
     using namespace Crowy;
 
-    // every parameter control funnels through these, so none can forget
-    // paramsDirty
     Widget ParamSlider(
         Str label,
         f32 TerrainParams::* field,
@@ -70,8 +68,7 @@ namespace
                 .label = "Randomize",
                 .onPressed =
                     [&state]() {
-                        // xorshift32 on the live seed; 0 is a fixed point,
-                        // hence the nudge
+                        // 0 is a fixed point of xorshift
                         u32 s = state.params.seed != 0 ? state.params.seed : 1u;
                         s ^= s << 13;
                         s ^= s >> 17;
@@ -88,8 +85,6 @@ namespace
                     [&state](int v) {
                         const int clamped =
                             std::clamp(static_cast<u32>(v), 1u, MAX_OCTAVES);
-                        // the field shows the typed value until the tree is
-                        // rebuilt
                         if(clamped != v)
                             state.panelDirty = true;
 
@@ -99,7 +94,6 @@ namespace
                 .v = static_cast<i32>(state.params.octaves)
             },
             ParamSlider("freq", &TerrainParams::freq, state, 0.002f, 0.08f),
-            // height caps keep the surface inside the grid
             ParamSlider(
                 "heightBase",
                 &TerrainParams::heightBase,
@@ -130,7 +124,6 @@ namespace
                 0.0f,
                 1.0f
             ),
-            // the useful range starts around 60 - see TerrainParams for why
             ParamSlider(
                 "caveStrength",
                 &TerrainParams::caveStrength,

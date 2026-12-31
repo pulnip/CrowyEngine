@@ -1,5 +1,5 @@
-// glTF metallic-roughness: GGX, height-correlated Smith and Schlick's
-// Fresnel over a Lambert diffuse. A material's default shading model.
+// glTF metallic-roughness: GGX, height-correlated Smith, Schlick's Fresnel,
+// Lambert
 #include "BRDF.slang"
 import Shading;
 
@@ -16,7 +16,6 @@ struct PBRShading : IShadingModel {
         float NoH = saturate(dot(N, H));
         float VoH = saturate(dot(V, H));
 
-        // every roughness under 0.032 renders alike
         float a = max(s.roughness * s.roughness, 1e-3);
         float3 f0 = lerp(float3(0.04, 0.04, 0.04), s.albedo, s.metallic);
         float3 F = fresnelSchlick(f0, VoH);
@@ -24,8 +23,7 @@ struct PBRShading : IShadingModel {
         float3 specular = F * distributionGGX(NoH, a) * visibilitySmith(NoV, NoL, a);
         float3 diffuse = (1.0 - F) * (1.0 - s.metallic) * s.albedo / PI;
 
-        // one sum, not split into diffuse and specular: the terms keep the
-        // order the pictures were recorded with
+        // the goldens depend on the order of these terms
         sum.diffuse += (diffuse + specular) * light.radiance * NoL * light.attenuation;
     }
 

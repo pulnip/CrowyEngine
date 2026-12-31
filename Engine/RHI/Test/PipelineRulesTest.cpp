@@ -10,7 +10,6 @@ using namespace Crowy;
 
 namespace
 {
-    // one render target and a fragment stage, as every color pass has
     RHIGraphicsPipelineStateDesc colorDesc() {
         return RHIGraphicsPipelineStateDesc{
             .vertexShader =
@@ -51,7 +50,6 @@ TEST(PipelineRules, ADepthOnlyDescIsValid) {
     EXPECT_NO_THROW(validateGraphicsPipelineDesc(desc));
 }
 
-// a masked depth pass will want one
 TEST(PipelineRules, AFragmentStageWithoutRenderTargetsIsValid) {
     auto desc = colorDesc();
     desc.renderTargetCount = 0;

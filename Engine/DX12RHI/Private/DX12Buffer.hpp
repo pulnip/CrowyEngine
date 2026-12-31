@@ -12,7 +12,7 @@ namespace Crowy
     class DX12Buffer: public RHIBuffer {
     private:
         DX12Allocation allocation{};
-        // what the caller asked for, before any alignment padding
+        // before alignment
         u32 size = 0;
         void* mapped = nullptr;
 
@@ -20,7 +20,6 @@ namespace Crowy
         std::unordered_map<RHIBufferViewDesc, UINT> uavs;
 
         DX12Allocator& allocator;
-        // CBV, SRV, UAV
         DX12DescriptorHeapAllocator& heap;
 
     public:

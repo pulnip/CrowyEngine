@@ -43,8 +43,6 @@ float4 fs_main(VertexOut input) : SV_Target {
     float3 toLight = toLight_ambient.xyz;
     float ambient = toLight_ambient.w;
 
-    // the grid is the whole point of this scene, so it is sampled straight
-    // with no parallax or normal mapping in the way
     float3 albedo = albedoTex.Sample(linearWrap, input.texCoord).rgb;
 
     float3 N = normalize(input.normal);

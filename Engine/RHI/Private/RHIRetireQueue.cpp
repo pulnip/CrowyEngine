@@ -18,8 +18,6 @@ namespace Crowy
     }
 
     void RHIRetireQueue::Collect(u64 completed) {
-        // OnSubmit() appends strictly increasing values, so popping the front
-        // until it outruns `completed` is enough
         while(!tagged.empty() && tagged.front().tag <= completed) {
             tagged.front().reclaim();
             tagged.pop_front();
@@ -27,8 +25,8 @@ namespace Crowy
     }
 
     void RHIRetireQueue::CollectAll() {
-        // destroying a reclaim may Defer another (D3D12 frees a descriptor
-        // that way), so each round takes the queues out until none arrives
+        // destroying a reclaim may Defer another, as a D3D12 texture frees its
+        // descriptor
         while(!tagged.empty() || !pending.empty()) {
             auto entries = std::exchange(tagged, {});
             for(auto& entry: entries) {

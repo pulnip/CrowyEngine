@@ -16,7 +16,6 @@ struct VertexOut{
 
 [shader("vertex")]
 VertexOut vs_main(uint vertexID: SV_VertexID) {
-    // TriangleStrip, Clockwise to Front-Face
     static const float2 ndc[4] = {
         float2(-1.0,  1.0), float2(1.0,  1.0),
         float2(-1.0, -1.0), float2(1.0, -1.0)
@@ -66,8 +65,6 @@ float4 fs_main(VertexOut input) : SV_Target {
 
     float4 center = texture.Sample(s, input.uv);
 
-    // a zero step would make all 9 taps land on the same texel. used by the
-    // upsample pass, which only wants the bilinear resample.
     if (all(param.texelDir == 0.0)) {
         return float4(param.intensity * center.rgb, center.a);
     }

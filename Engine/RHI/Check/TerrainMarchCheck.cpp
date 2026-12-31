@@ -12,24 +12,21 @@
 #include "TerrainDensity.hpp"
 #include "TerrainMarch.hpp"
 
-// A marching cubes vertex sits on a cell edge, so the edge is recovered from
-// the position and the CPU density must read zero there: no CPU mesher needed.
+// A marching cubes vertex sits on a cell edge, where the CPU density must read
+// zero.
 
 namespace
 {
     using namespace Crowy;
 
     constexpr u32 TRIANGLE_CAPACITY = 1'500'000;
-    // atomics hand out slots in no fixed order, so a prefix is a fair sample;
-    // welded vertices number about half the triangles, well under the prefix
+    // atomics hand out slots in no fixed order, so a prefix is a fair sample
     constexpr u32 PREFIX_VERTICES = 300'000;
     constexpr u32 PREFIX_INDICES = 300'000;
 
-    // CPU and GPU densities agree to about this (see TerrainDensityCheck);
-    // the interpolated residual inherits that error without amplifying it
+    // how closely the CPU and GPU densities agree (TerrainDensityCheck)
     constexpr f32 DENSITY_TOLERANCE = 1e-2f;
     constexpr f32 LATTICE_TOLERANCE = 1e-3f;
-    // below this a triangle is too thin for its winding to mean anything
     constexpr f32 MIN_TRIANGLE_AREA =
         0.01f * TERRAIN_CELL_SIZE * TERRAIN_CELL_SIZE;
 
@@ -50,20 +47,17 @@ namespace
         }
     };
 
-    // Slivers' face normals are mostly rounding error, but a reversed winding
-    // flips the whole mesh: judge the area-weighted total, report the rate.
+    // a sliver's face normal is mostly rounding error, so the total is weighted
+    // by area
     struct Winding {
         u32 tested = 0;
         u32 disagreed = 0;
-        // sum of cross(...) . normal, so each triangle counts for its area
         f64 weighted = 0.0;
         f32 worstCosine = 1.0f;
         f32 worstArea = 0.0f;
         Vec3 worstAt{};
     };
 
-    // every submit here is a frame of its own, drained before the next; the
-    // device counts frames across the whole program, so the count lives here
     void SubmitAndWait(RHIDevice& device, std::span<RHICommandList*> lists) {
         static u64 frame = 0;
         device.Submit(lists, ++frame);
@@ -79,8 +73,7 @@ namespace
                p.z <= GRID_MAX_Z + LATTICE_TOLERANCE;
     }
 
-    // the axis the vertex was interpolated along; 3 if it sits on a corner,
-    // 4 if two axes are off the lattice, which no edge vertex can be
+    // 3 on a corner, 4 when two axes are off the lattice
     u32 InterpolatedAxis(Vec3 p) noexcept {
         u32 found = 3, count = 0;
 
@@ -95,8 +88,6 @@ namespace
         return count > 1 ? 4 : found;
     }
 
-    // The residual of the shader's interpolation under CPU densities: it asks
-    // whether the point reads zero, not where exactly zero was.
     bool OnSurface(
         Vec3 p,
         u32 axis,
@@ -148,7 +139,6 @@ namespace
                 ++failures.offLattice;
                 continue;
             }
-            // landed on a corner: there is no edge to reconstruct
             if(axis == 3)
                 continue;
 
@@ -158,8 +148,7 @@ namespace
         return failures;
     }
 
-    // the engine's front face is the right-hand normal, so the winding has to
-    // agree with the gradient normals the shader stored
+    // the engine's front face is the right-hand normal
     Winding CheckWinding(std::span<const TerrainVertex> vertices) {
         Winding winding;
 
@@ -259,8 +248,6 @@ namespace
     ) {
         const u32 expected = counter.DrawableTriangles() * 3;
 
-        // the two layouts agree on the first three fields and differ after,
-        // so only the tail needs telling apart
         RHIDrawArgs args{};
         u32 baseVertex = 0;
         if(mode == TerrainMarchMode::Welded) {
@@ -318,8 +305,6 @@ namespace
         return true;
     }
 
-    // a reversed winding turns the weighted total negative and sends the rate
-    // towards everything, so this sits orders of magnitude away from both
     constexpr f32 MAX_DISAGREEMENT_RATE = 0.005f;
 
     bool WindingIsRight(const Winding& winding) {
@@ -461,8 +446,6 @@ namespace
             "TerrainMarchArgsReadback"
         );
 
-        // the warm-up leaves buffers as a drawn frame does, so the next run's
-        // write-after-read crosses a submission; the debug layer judges it
         {
             warmupList->Begin();
             marcher.Record(*warmupList, params, mode);
@@ -551,7 +534,6 @@ namespace
             indicesAreRight = BuildWeldedSoup(indices, stored, counter, soup);
         }
         else {
-            // whole triangles only, and never past what was actually written
             const auto emitted =
                 std::min(counter.DrawableTriangles() * 3, PREFIX_VERTICES);
             stored.resize(emitted - emitted % 3);
@@ -578,7 +560,6 @@ int main(void) {
 
         std::println("TerrainMarchCheck");
 
-        // both run even if the first fails, so one report covers both
         bool ok = CheckMode(*device, params, TerrainMarchMode::Soup);
         ok = CheckMode(*device, params, TerrainMarchMode::Welded) && ok;
 

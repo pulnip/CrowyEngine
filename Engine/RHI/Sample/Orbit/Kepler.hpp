@@ -8,8 +8,8 @@
 
 namespace Crowy
 {
-    // J2000 ecliptic frame (XY ecliptic, +Z north), AU, days since J2000;
-    // degrees at the interface because element tables are published in them.
+    // J2000 ecliptic frame (XY ecliptic, +Z north), AU, days since J2000,
+    // degrees
 
     inline constexpr u32 ORBIT_BODY_COUNT = 9;
     inline constexpr u32 ORBIT_SUN_INDEX = 0;
@@ -52,8 +52,7 @@ namespace Crowy
         OrbitalElements elements;
     };
 
-    // J2000 mean elements; a = 0 marks the Sun. Mean motion comes from Kepler's
-    // third law so each orbit closes on its own period.
+    // J2000 mean elements; a = 0 marks the Sun
     inline constexpr std::array<OrbitBody, ORBIT_BODY_COUNT> ORBIT_BODIES{
         OrbitBody{"Sun", {0.0, 0.0, 0.0, 0.0, 0.0, 0.0}},
         OrbitBody{
@@ -76,7 +75,7 @@ namespace Crowy
             "Jupiter",
             {5.20288700, 0.04838624, 1.30440, 14.72848, 100.47391, 34.39644}
         },
-        // varpi == Omega is the published value, not a transcription slip
+        // varpi == Omega is the published value
         OrbitBody{
             "Saturn",
             {9.53667594, 0.05386179, 2.48599, 113.66242, 113.66242, 49.95424}
@@ -118,7 +117,7 @@ namespace Crowy
 
     f64 MeanMotionDegPerDay(const OrbitalElements&) noexcept;
     f64 PeriodDays(const OrbitalElements&) noexcept;
-    // the Sun borrows Earth's period: geocentrically it traces Earth's orbit
+    // the Sun takes Earth's: geocentrically it traces Earth's orbit
     f64 TrailPeriodDays(u32 bodyIdx) noexcept;
 
     f64 MeanAnomalyDeg(const OrbitalElements&, f64 day) noexcept;
@@ -130,8 +129,8 @@ namespace Crowy
 
     void SampleOrbits(f64 day, std::span<Vec3d, ORBIT_BODY_COUNT> out) noexcept;
 
-    // The CPU keeps the clock: at 60,000 days a float mean anomaly has no
-    // precision left, so the GPU gets fixed-point turns (one turn is 2^32).
+    // at 60,000 days a float mean anomaly has no precision left, so the GPU
+    // gets fixed-point turns (one is 2^32)
     inline constexpr u32 ORBIT_PHASE_BLOCK_SHIFT = 8;
     inline constexpr u32 ORBIT_PHASE_BLOCK = 1u << ORBIT_PHASE_BLOCK_SHIFT;
     inline constexpr u32 ORBIT_PHASE_MAX_STEPS =
@@ -147,8 +146,8 @@ namespace Crowy
     };
     static_assert(sizeof(OrbitElementsGPU) == 32);
 
-    // Mirrors OrbitPhase in OrbitKepler.slang. The block split keeps perStep's
-    // rounding from piling up: 0.003 degrees over 65,536 samples unsplit.
+    // mirrors OrbitPhase in OrbitKepler.slang; the block split keeps perStep's
+    // rounding from piling up
     struct OrbitPhaseGPU {
         u32 phase0;
         u32 perStep;

@@ -19,8 +19,6 @@ using namespace Crowy;
 
 namespace
 {
-    // records what the pacer asks of the device and creates nothing, so the
-    // pacer's own arithmetic is all that runs
     class PacerDevice final: public RHIDevice {
     public:
         std::vector<u64> waits;
@@ -85,7 +83,6 @@ namespace
         }
     };
 
-    // a batch the device never records into
     void endFrame(FramePacer& pacer, FakeSwapchain& swapchain) {
         FakeCommandList cmdList;
         std::array<RHICommandList*, 1> cmdLists{&cmdList};

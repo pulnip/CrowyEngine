@@ -17,10 +17,9 @@ namespace Crowy
 
     enum class FrameDumpState : u8 { Pending, Written, Failed };
 
-    // what became of one frame dump request
     struct FrameDumpOutcome {
-        // the frame asked for, and the one whose image was written: a later
-        // one when the frame asked for presented nothing
+        // the frame written is a later one when the frame asked for presented
+        // nothing
         u64 requested = 0;
         u64 presented = 0;
         Str path;
@@ -29,8 +28,7 @@ namespace Crowy
 
     class RHISwapchain {
     protected:
-        // the backend's half of one request: write the presented image to
-        // path, then report through completion, from any thread
+        // completion may be called from any thread
         struct FrameDumpJob {
             Str path;
             std::function<void(bool written)> completion;
@@ -46,22 +44,18 @@ namespace Crowy
 
         struct FrameDumpInFlight {
             FrameDumpOutcome outcome;
-            // completion may arrive from another thread (Metal)
             FrameDumpSignal state;
         };
 
-        // Requested format; Could be differ from Actual format
+        // as requested; the actual format may differ
         RHIPixelFormat format;
 
-        // in frame order, one per frame
         std::vector<FrameDumpRequest> dumpRequests;
-        // taken by the backend, until TakeFrameDumpOutcomes hands them over
         std::vector<FrameDumpInFlight> dumpsInFlight;
 
     public:
         RHISwapchain(RHIPixelFormat format);
-        // joins the dumps still being written; logs every request that
-        // never ran
+        // joins the dumps still being written
         virtual ~RHISwapchain();
         CROWY_DECLARE_PINNED(RHISwapchain)
 
@@ -75,22 +69,17 @@ namespace Crowy
 
         virtual RHITexture& GetCurrentTexture() = 0;
 
-        // whether that frame or that path already has a dump queued or
-        // being written
         bool IsFrameDumpQueued(u64 frame, StrView path) const noexcept;
-        // dump `frame` to path once it presents; the caller checks
-        // IsFrameDumpQueued and the MaxFrameDumps cap first
+        // the caller checks IsFrameDumpQueued and MaxFrameDumps first
         void RequestFrameDump(Str path, u64 frame);
-        // queued, plus finished but not yet taken: 0 only once every
-        // outcome is in hand
+        // queued, or finished but not yet taken
         u32 PendingFrameDumps() const noexcept;
-        // the dumps that finished since the last call, oldest first
+        // since the last call, oldest first
         std::vector<FrameDumpOutcome> TakeFrameDumpOutcomes();
 
     protected:
-        // every request due at or before `frame`; a frame without a drawable
-        // presents nothing, so its request rides on the next and the outcome
-        // says
+        // every request due at or before `frame`: one without a drawable
+        // presents nothing
         std::optional<FrameDumpJob> TakeFrameDump(u64 frame);
     };
 }

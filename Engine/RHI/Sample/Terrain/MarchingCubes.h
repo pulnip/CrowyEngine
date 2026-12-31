@@ -1,7 +1,6 @@
 #pragma once
 
-// The cube for C++ and Slang: corner i's offset, edge i's two corners, and the
-// most indices one case's triangles take.
+// corner i's offset, edge i's two corners, and the most indices one case takes
 #define MC_CORNER_OFFSETS                                                      \
     {0, 0, 0, 1, 0, 0, 1, 0, 1, 0, 0, 1, 0, 1, 0, 1, 1, 0, 1, 1, 1, 0, 1, 1}
 #define MC_EDGE_ENDS                                                           \

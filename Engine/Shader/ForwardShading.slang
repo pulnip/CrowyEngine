@@ -1,8 +1,5 @@
 #pragma once
 
-// The engine's forward loop: include it, write a fragment entry, and link a
-// shading model that exports MaterialShading.
-
 #include "SceneData.slang"
 #include "DebugView.slang"
 #include "Lighting.slang"
@@ -17,12 +14,11 @@ struct VertexOut {
     float3 posWorld : POSITION;
     float3 normal : NORMAL;
     float2 texCoord : TEXCOORD;
-    // flat, because one draw is one material
     nointerpolation uint materialIndex : MATERIALINDEX;
 };
 
-// the one position function every color and depth program shares, which
-// Equal behind the prepass rests on
+// Equal behind the prepass needs every color and depth program to share this
+// function
 [shader("vertex")]
 VertexOut vs_main(
     uint vertexID : SV_VertexID,
@@ -36,8 +32,8 @@ VertexOut vs_main(
     VertexOut output;
     output.posProj = mul(viewProj, posWorld);
     output.posWorld = posWorld.xyz;
-    // every scale in the map is uniform or stretches a box along its face
-    // normals, so the scaled normal keeps its direction and the FS normalizes
+    // a scale is uniform or stretches a box along its face normals, so the
+    // normal keeps its direction
     output.normal = mul((float3x3)d.world, input.normal);
     output.texCoord = input.texCoord;
     output.materialIndex = d.materialIndex;
@@ -45,8 +41,6 @@ VertexOut vs_main(
     return output;
 }
 
-// a map's texel with the sampler its table row names; the row is one
-// material's, so the branch is uniform across the draw
 float4 sampleMap(uint mapID, float2 uv) {
     TextureData row = loadTexture(mapID);
     Texture2D map = row.texture;
@@ -63,7 +57,6 @@ float4 sampleMap(uint mapID, float2 uv) {
     }
 }
 
-// the material row under this fragment, its maps sampled, facing the viewer
 Surface makeSurface(VertexOut v, bool frontFace) {
     MaterialData m = loadMaterial(v.materialIndex);
 
@@ -84,8 +77,6 @@ Surface makeSurface(VertexOut v, bool frontFace) {
         s.emissive *= sampleMap(m.emissiveMapID, uv).rgb;
 
     s.normal = normalize(v.normal);
-    // a double-sided material lights its back as a front; a single-sided
-    // one culls its back, so this never fires for it
     if(!frontFace)
         s.normal = -s.normal;
     s.custom0 = m.custom0;
@@ -94,19 +85,16 @@ Surface makeSurface(VertexOut v, bool frontFace) {
     return s;
 }
 
-// a Masked surface keeps a texel whose opacity reaches the row's cutoff
 void cutMasked(Surface s, uint materialIndex) {
     if(s.opacity < loadMaterial(materialIndex).alphaCutoff)
         discard;
 }
 
-// the lights through the linked model, then its ambient and its
-// composition; a surface that receives no shadow sees every light unshadowed
 float3 shadeSurface(Surface s, float3 posWorld, bool receivesShadow) {
     float3 V = normalize(cameraPosition.xyz - posWorld);
 
     LightSum sum = {};
-    // never early-outs: a model may tint what the shadow darkens
+    // no early-out: a model may tint what the shadow darkens
     for(uint i = 0; i < lightCount(); ++i) {
         LightSample light = receivesShadow
             ? sampleLight(i, posWorld, s.normal)
@@ -121,13 +109,10 @@ float3 shadeSurface(Surface s, float3 posWorld, bool receivesShadow) {
     );
 }
 
-// the fragment's scene radiance, or the debug view the frame asks for; the
-// post list takes both to the screen
 float3 sceneColor(Surface s, VertexOut v) {
     bool receivesShadow =
         (loadMaterial(v.materialIndex).flags & MaterialFlagNoShadowReceive) == 0;
 
-    // the view is uniform, so only the Shadow view walks the lights twice
     float shadow = 1.0;
     if(debugMode == DebugModeShadow && receivesShadow)
         shadow = shadowTerm(v.posWorld, s.normal);

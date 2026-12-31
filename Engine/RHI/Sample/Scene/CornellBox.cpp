@@ -7,8 +7,7 @@ namespace Crowy
 {
     namespace
     {
-        // the canonical Cornell albedos, which are deliberately dim so that
-        // color bleeding between the walls stays visible
+        // the canonical Cornell albedos
         constexpr Vec3 WHITE{0.73f, 0.73f, 0.73f};
         constexpr Vec3 RED{0.65f, 0.05f, 0.05f};
         constexpr Vec3 GREEN{0.12f, 0.45f, 0.15f};
@@ -46,8 +45,6 @@ namespace Crowy
         std::vector<SceneObject> objects;
         objects.reserve(9);
 
-        // each wall faces into the room, so its normal points away from the
-        // side it sits on
         objects.push_back(Wall(
             {0.0f, 1.0f, 0.0f},
             {1.0f, 0.0f, 0.0f},
@@ -116,7 +113,6 @@ namespace Crowy
         ));
 
         const AreaLight light{
-            // just below the ceiling, so it does not z-fight with it
             .center = {0.0f, 0.985f * h, 0.06f * h},
             .tangent = {1.0f, 0.0f, 0.0f},
             .bitangent = {0.0f, 0.0f, 1.0f},
@@ -125,8 +121,6 @@ namespace Crowy
             .radiance = {18.0f, 15.4f, 11.6f}
         };
 
-        // the light is drawn as well, so a sample that only rasterizes albedo
-        // still shows where it hangs
         objects.push_back(
             SceneObject{
                 .mesh =

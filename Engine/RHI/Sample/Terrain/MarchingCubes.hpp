@@ -7,8 +7,8 @@
 
 namespace Crowy
 {
-    // The Lorensen / Bourke table; case bit i is set when corner i is solid,
-    // so its winding puts the right-hand normal (the front face) toward air.
+    // The Lorensen / Bourke table; case bit i is set when corner i is solid, so
+    // the front faces air.
 
     inline constexpr u32 MC_CASE_COUNT = 256;
     inline constexpr u32 MC_EDGE_CORNERS[12][2] = MC_EDGE_ENDS;

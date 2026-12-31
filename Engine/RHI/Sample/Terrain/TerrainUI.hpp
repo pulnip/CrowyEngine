@@ -26,8 +26,7 @@ namespace Crowy
         bool autoRebuild = false;
         bool paramsDirty = false;
         bool rebuildRequested = false;
-        // a parameter changed outside its widget (Randomize, clamp) - the
-        // panel must be rebuilt for the controls to show it
+        // a parameter changed outside its widget
         bool panelDirty = false;
 
         bool ShouldRebuild() const noexcept {
@@ -39,18 +38,15 @@ namespace Crowy
         }
     };
 
-    // a single Column, since UIRenderer::Prepare renders the whole widget tree
-    // into one window
     class TerrainPanel {
     private:
         TerrainState& state;
-        // kept for the rebuild
         std::vector<Widget> sampleStats;
         Widget widget;
 
     public:
-        // the callbacks and getters capture the state this panel is driven
-        // with, so it must outlive the panel
+        // the callbacks and getters capture the state, which must outlive the
+        // panel
         TerrainPanel(TerrainState&, std::vector<Widget>&& sampleStats = {});
 
         Widget& Get();

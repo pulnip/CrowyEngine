@@ -49,21 +49,15 @@ namespace Crowy
         OrbitControls() { bodyEnabled.fill(true); }
     };
 
-    // The origin slides between Earth and the Sun in the shader, not the
-    // camera, so at 0 the heliocentric ellipses come apart into Ptolemy's
-    // epicycles.
     class OrbitFrame: public MainLoop {
         static constexpr f64 DAY_PER_SAMPLE = 1.0;
         static constexpr f64 START_DAY = 0.0;
 
         static constexpr Color BACKGROUND{0.02f, 0.02f, 0.05f, 1.0f};
 
-        // zoomed out Neptune fills two thirds of the view, zoomed in Mercury
-        // fills it
         static constexpr f32 ZOOM_LOG_MIN = -1.2f;
         static constexpr f32 ZOOM_LOG_MAX = 1.7f;
 
-        // Venus's rose closes after 13 Venus years (8 Earth years)
         static constexpr f32 TURNS_MIN = 0.05f, TURNS_MAX = 15.0f;
 
         static constexpr f32 TIME_SCALE_MIN = 1.0f, TIME_SCALE_MAX = 2000.0f;
@@ -151,17 +145,16 @@ namespace Crowy
 
         static_assert(sizeof(Vec3) == 12);
 
-        // the Sun is not yellow: at alpha 0 it takes over Earth's ring
         static constexpr std::array<Vec3, ORBIT_BODY_COUNT> BODY_COLORS{
-            Vec3{1.00f, 0.95f, 0.70f}, // Sun
-            Vec3{0.78f, 0.72f, 0.66f}, // Mercury
-            Vec3{0.95f, 0.72f, 0.40f}, // Venus
-            Vec3{0.40f, 0.72f, 1.00f}, // Earth
-            Vec3{0.94f, 0.42f, 0.32f}, // Mars
-            Vec3{0.90f, 0.76f, 0.55f}, // Jupiter
-            Vec3{0.85f, 0.80f, 0.55f}, // Saturn
-            Vec3{0.60f, 0.88f, 0.90f}, // Uranus
-            Vec3{0.42f, 0.55f, 0.95f}  // Neptune
+            Vec3{1.00f, 0.95f, 0.70f},
+            Vec3{0.78f, 0.72f, 0.66f},
+            Vec3{0.95f, 0.72f, 0.40f},
+            Vec3{0.40f, 0.72f, 1.00f},
+            Vec3{0.94f, 0.42f, 0.32f},
+            Vec3{0.90f, 0.76f, 0.55f},
+            Vec3{0.85f, 0.80f, 0.55f},
+            Vec3{0.60f, 0.88f, 0.90f},
+            Vec3{0.42f, 0.55f, 0.95f}
         };
 
         RHIDevice* device = nullptr;
@@ -173,7 +166,6 @@ namespace Crowy
         RHIBufferSlice frameCB;
         RAII<OrbitTrailArgs> trailArgs;
         RHIBufferSlice beltSlice;
-        // the compute path cannot write a CPU-write buffer
         RHIBufferRAII beltGpuBuffer;
         RAII<OrbitKeplerFill> beltFill;
         RHIResourceUsage beltResting = RHIResourceUsage::Undefined;
@@ -190,8 +182,7 @@ namespace Crowy
         static constexpr f32 ZOOM_SPEED = 1.2f;
         static constexpr f32 TURNS_SPEED = 1.5f;
 
-        // unculled: an expanded quad's winding follows the direction it was
-        // expanded along
+        // unculled: an expanded quad's winding follows its direction
         static RHIGraphicsPipelineStateDesc LineExpansionDesc(
             CStr path,
             CStr vertexEntry,
@@ -299,8 +290,8 @@ namespace Crowy
                 std::make_unique<UIRenderer>(device, swapchain.GetFormat());
         }
 
-        // Raw ImGui: Widget's Slider and Checkbox take their value once at
-        // build time, and the keys move these controls from outside.
+        // raw ImGui: a Widget takes its value once, and the keys move these
+        // controls too
         void DrawPanel() {
             ImGui::SetNextWindowPos(
                 ImVec2(12.0f, 6.0f),
@@ -311,8 +302,6 @@ namespace Crowy
                 ImGuiCond_FirstUseEver
             );
             ImGui::Begin("OrbitFrame");
-            // ImGui draws the label right of the control and clips it at the
-            // window edge
             ImGui::PushItemWidth(-132.0f);
 
             ImGui::SliderFloat("heliocentricity", &context.alpha, 0.0f, 1.0f);
@@ -391,7 +380,6 @@ namespace Crowy
             ImGui::TextDisabled("keys  up/dn zoom  l/r turns  space  R");
 
             ImGui::SeparatorText("Grid");
-            // UIRenderer hands out no draw list, so the rings carry no labels
             ImGui::TextUnformatted("thin 1 step, thick 5, plus 1 AU");
             ImGui::Text("step        %.3g AU", context.gridStepAU);
             ImGui::Text("half-height %.3f", context.halfHeight);
@@ -429,8 +417,7 @@ namespace Crowy
         }
 
         void update(f64 deltaTime, f64) override {
-            // OrbitTrail wants exactly one Advance per Record, so Record
-            // takes the step
+            // OrbitTrail wants exactly one Advance per Record
             pendingSeconds += deltaTime;
 
             const auto dt = static_cast<f32>(deltaTime);
@@ -468,8 +455,8 @@ namespace Crowy
             return proj * view;
         }
 
-        // Unwrapped here in double: the shader sees a wrapped atan2 and a sim
-        // day a float cannot hold once the run is a few hours old.
+        // unwrapped here in double: a float cannot hold the day after a few
+        // hours
         f32 FrameLockBase() const {
             if(context.frameLock <= 0.0f)
                 return 0.0f;
@@ -561,8 +548,8 @@ namespace Crowy
                 return;
             }
 
-            // Uploaded even when hidden: every trail draw carries the
-            // descriptor, and handing out an unwritten CPUWrite slot asserts.
+            // uploaded even when hidden: every trail draw carries the
+            // descriptor
             if(context.beltEnabled)
                 belt.Sample(trail->NewestDay(), beltScratch);
 
@@ -572,7 +559,6 @@ namespace Crowy
             );
         }
 
-        // not the trail's pass: the trail fills only on frames that ticked
         std::optional<RHIBufferBarrier> RecordBelt(RHICommandList& cmdList) {
             if(!context.gpuFill)
                 return std::nullopt;
@@ -679,7 +665,6 @@ namespace Crowy
 
             cmdList.SetGraphicsConstantBuffer(frameCB, 0);
 
-            // no depth buffer: draw order is the layering
             cmdList.SetPipelineState(*gridPSO);
             cmdList.SetPushGraphicsConstants(MakeGridPush());
             cmdList.Draw(

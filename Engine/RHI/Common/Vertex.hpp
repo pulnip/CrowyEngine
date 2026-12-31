@@ -10,8 +10,8 @@ namespace Crowy
         Vec3 position;
         Vec3 normal;
         Vec2 texCoord;
-        // xyz runs along increasing u; w is the handedness, so increasing v
-        // runs along w * cross(normal, tangent.xyz)
+        // xyz runs along increasing u; increasing v runs along w *
+        // cross(normal, xyz)
         Vec4 tangent;
     };
     static_assert(sizeof(Vertex) == 48, "Vertex should be 48 bytes");

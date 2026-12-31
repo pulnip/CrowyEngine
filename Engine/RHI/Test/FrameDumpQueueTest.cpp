@@ -26,7 +26,6 @@ TEST(FrameDumpQueue, RequestsComeDueInFrameOrder) {
     ASSERT_TRUE(second.has_value());
     EXPECT_EQ(second->path, "b.bmp");
 
-    // a backend always reports; one that never did would hold the destructor
     first->completion(true);
     second->completion(true);
 }
@@ -39,7 +38,6 @@ TEST(FrameDumpQueue, AFrameOrAPathAlreadyQueuedIsReported) {
     EXPECT_TRUE(swapchain.IsFrameDumpQueued(11, "a.bmp"));
     EXPECT_FALSE(swapchain.IsFrameDumpQueued(11, "b.bmp"));
 
-    // still being written, so the path is still taken
     auto job = swapchain.TakeFrameDump(10);
     ASSERT_TRUE(job.has_value());
     EXPECT_TRUE(swapchain.IsFrameDumpQueued(12, "a.bmp"));
@@ -55,7 +53,6 @@ TEST(FrameDumpQueue, ARequestRidesOnTheNextPresentedFrame) {
     FakeSwapchain swapchain;
     swapchain.RequestFrameDump("late.bmp", 10);
 
-    // frame 10 had no drawable, so the next present is 11
     auto job = swapchain.TakeFrameDump(11);
     ASSERT_TRUE(job.has_value());
     job->completion(true);
@@ -134,7 +131,6 @@ TEST(FrameDumpQueue, DestructionWaitsForADumpStillBeingWritten) {
     auto job = swapchain->TakeFrameDump(1);
     ASSERT_TRUE(job.has_value());
 
-    // the handler thread Metal would run it on
     std::atomic<bool> written = false;
     std::thread handler([&written, completion = std::move(job->completion)] {
         std::this_thread::sleep_for(100ms);

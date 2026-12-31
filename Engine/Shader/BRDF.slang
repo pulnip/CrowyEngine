@@ -1,8 +1,5 @@
 #pragma once
 
-// The microfacet terms of the metallic-roughness BRDF, apart from any
-// shading model, so a sample with its own light loop shares them.
-
 static const float PI = 3.14159265;
 
 float3 fresnelSchlick(float3 f0, float cosTheta) {
@@ -16,7 +13,7 @@ float distributionGGX(float NoH, float a) {
     return a2 / max(PI * d * d, 1e-6);
 }
 
-// Smith height-correlated, already carrying the 1/(4*NoL*NoV) of the BRDF
+// height-correlated Smith, with the BRDF's 1 / (4 NoL NoV) already in
 float visibilitySmith(float NoV, float NoL, float a) {
     float a2 = a * a;
     float v = NoL * sqrt(NoV * NoV * (1.0 - a2) + a2);

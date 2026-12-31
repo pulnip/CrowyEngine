@@ -19,8 +19,8 @@ namespace Crowy
         std::vector<UINT> freeIndexes;
 
 #if CROWY_DEBUG_BUILD
-        // isolates a retired index under a null view; opt-in, since it
-        // never gives an index back and a long run can exhaust the heap
+        // a retired index gets a null view and is never given back, so a long
+        // run can exhaust the heap
         bool poisonMode = false;
 #endif
 
@@ -52,8 +52,7 @@ namespace Crowy
             const D3D12_DEPTH_STENCIL_VIEW_DESC& desc
         );
 
-        // safe from a destructor: the index comes back (never, in poison mode)
-        // once the retire queue confirms the GPU is done with it
+        // the index comes back once the GPU is done with it
         void Free(UINT index);
 
         D3D12_CPU_DESCRIPTOR_HANDLE GetCPUHandle(UINT index) const;

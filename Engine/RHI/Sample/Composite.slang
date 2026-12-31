@@ -16,7 +16,6 @@ struct VertexOut{
 
 [shader("vertex")]
 VertexOut vs_main(uint vertexID: SV_VertexID) {
-    // TriangleStrip, Clockwise to Front-Face
     static const float2 ndc[4] = {
         float2(-1.0,  1.0), float2(1.0,  1.0),
         float2(-1.0, -1.0), float2(1.0, -1.0)
@@ -39,7 +38,6 @@ float4 fs_main(VertexOut input) : SV_Target {
     float3 scene = param.scene.Sample(s, input.uv).rgb;
     float3 bloom = param.bloom.Sample(s, input.uv).rgb;
 
-    // both are linear radiance and may well exceed 1
     float3 color = scene + param.bloomStrength * bloom;
 
     return float4(color, 1);

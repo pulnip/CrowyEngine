@@ -86,7 +86,7 @@ namespace Crowy
             return;
         }
 
-        // the handler outlives this call, so it keeps its own references
+        // the handler outlives this call
         texture->retain();
         cmdBuffer.addCompletedHandler(
             MTL::HandlerFunction([texture,

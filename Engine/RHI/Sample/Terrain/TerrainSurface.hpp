@@ -26,7 +26,6 @@ namespace Crowy
             RHIPixelFormat colorFormat,
             RHIPixelFormat depthFormat = TERRAIN_DEPTH_FORMAT
         );
-        // the RAII members hold a type this header only forward-declares
         ~TerrainSurface();
 
         RHIGraphicsPipelineState& Pipeline(const TerrainDebug&) const;

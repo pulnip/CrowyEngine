@@ -29,7 +29,6 @@ namespace Crowy
         struct RenderPassState {
             MTL::RenderCommandEncoder* encoder = nullptr;
 
-            // snapshotted from the PSO at SetPipelineState
             MTL::PrimitiveType topology =
                 MTL::PrimitiveType::PrimitiveTypeTriangle;
             u32 vsUsedBufferMask = 0;
@@ -46,8 +45,7 @@ namespace Crowy
             std::array<ConstantBufferBinding, DirectCbCount> constantBuffers{};
             u32 cbDirtyMask = 0;
 
-            // what this encoder already holds, so a pipeline switch or a
-            // repeated binding sets only what changed; empty until first set
+            // what the encoder already holds; empty until first set
             struct BufferArgument {
                 MTL::Buffer* buffer = nullptr;
                 NS::UInteger offset = 0;
@@ -76,8 +74,8 @@ namespace Crowy
             MTL::BlitCommandEncoder* encoder = nullptr;
         };
 
-        // one wait per producer fence at Begin*Pass, syncAfter unioned
-        // across the acquires that share it
+        // one per producer fence, syncAfter unioned across the acquires that
+        // share it
         struct FenceWait {
             MTL::Fence* fence;
             RHIBarrierSync syncAfter;
@@ -86,10 +84,8 @@ namespace Crowy
     private:
         MTL::CommandQueue* commandQueue = nullptr;
         // cross-submission edges record no fence; the device signals this per
-        // wave, and a lazy wait on the last value restores queue-global scope
+        // wave
         MTL::Event* submissionEvent = nullptr;
-        // the device's serial; every advance of it is also signaled on the
-        // event, so a gate never waits on a value nothing signals
         const u64& submissionSerial;
         // serial of the last wave that left un-acquired hand-offs; 0 = none
         const u64& handoffSerial;
@@ -104,30 +100,21 @@ namespace Crowy
             passState = std::monostate{};
 
         bool isRecording = false;
-        // at most one submission-event wait per recording; everything
-        // encoded after it is ordered behind the prior waves
         bool submissionWaitEncoded = false;
 
-        // one fence per End*Pass release batch (fences are encoder-grained);
-        // reuse is safe: a stale update only adds a satisfied edge
+        // reusing one is safe: a stale update only adds a satisfied edge
         std::vector<RefPtr<MTL::Fence>> fencePool;
         usize fenceCursor = 0;
 
-        // each fence is updated by its producer's encoder and waited on by
-        // every acquire (several waits on one fence are legal); an entry no
-        // acquire matched is a cross-submission hand-off the device gates on
+        // an entry no acquire matched is a cross-submission hand-off the device
+        // gates on
         RHIReleaseLedger<MTL::Fence*> releases;
 
         std::vector<FenceWait> waitScratch;
 
-        // write recorded-but-dirty constants to the encoder; every
-        // draw entry point calls this before encoding
         static void flush(RenderPassState&);
-        // (re)bind recorded graphics constants through the
-        // snapshotted used-buffer masks
         static void applyPushConstants(RenderPassState&);
         static void applyConstantBuffer(RenderPassState&, u32 slot);
-        // set on the encoder only what differs from what it holds
         static void applyPipeline(
             RenderPassState&,
             const MetalGraphicsPipelineState&
@@ -157,8 +144,7 @@ namespace Crowy
 
         auto Get() const noexcept { return commandBuffer.get(); }
 
-        // a parked release no acquire matched: its consumers are in later
-        // submissions, which the device gates while this wave may run
+        // their consumers are in later submissions
         bool HasUnconsumedReleases() const noexcept;
 
     private:
@@ -279,19 +265,17 @@ namespace Crowy
 
         MTL::Fence* acquireFence();
 
-        // encode the lazy submission-event wait (once per recording);
         // legal only between encoders
         void encodeSubmissionWait();
 
-        // Begin*Pass halves: one wait per distinct producer fence, so a
-        // non-adjacent A-B-C dependency picks A's fence; entries stay parked
+        // entries stay parked, so a non-adjacent A-B-C dependency picks A's
+        // fence
         void gatherWaits(
             std::span<const RHITextureBarrier>,
             std::span<const RHIBufferBarrier>
         );
 
-        // End*Pass halves: park real edges under one fresh fence the caller
-        // updates; self-contained releases (syncAfter None) record nothing
+        // the caller updates the fence it returns
         MTL::Fence* parkReleases(
             std::span<const RHITextureBarrier>,
             std::span<const RHIBufferBarrier>,

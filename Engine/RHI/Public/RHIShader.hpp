@@ -19,11 +19,11 @@ namespace slang
 
 namespace Crowy
 {
-    // call once in whole program-lifetime
+    // call once per program
     void initGlobalSession();
 
     struct RHISamplerUse {
-        // backend binding index ([[sampler(n)]] on Metal)
+        // [[sampler(n)]] on Metal
         u32 slot = 0;
         // index into StaticSamplers
         u32 samplerIndex = 0;
@@ -31,7 +31,7 @@ namespace Crowy
 
     struct RHIShaderReflection {
         u64 entryPointIndex = std::numeric_limits<u64>::max();
-        // for compute pipeline, (0, 0, 0) for others.
+        // (0, 0, 0) unless compute
         Size3D threadGroupSize{0, 0, 0};
 
         std::vector<RHISamplerUse> usedSamplers;
@@ -42,7 +42,7 @@ namespace Crowy
 
     class RHIShader {
     private:
-        // releases through ISlangUnknown without this header seeing slang.h
+        // so this header does not see slang.h
         struct SlangRelease {
             void operator()(slang::ISession*) const noexcept;
             void operator()(slang::IComponentType*) const noexcept;
@@ -51,7 +51,6 @@ namespace Crowy
         using SlangProgram =
             std::unique_ptr<slang::IComponentType, SlangRelease>;
 
-        // as given, for messages; the compile resolves it to an absolute path
         Str path;
         // declared first, so the program is released before its session
         SlangSession session;
@@ -67,11 +66,11 @@ namespace Crowy
             const std::filesystem::path&,
             RHIBackend backend,
             CStr profile = nullptr,
-            // composed after this file, each exporting a link-time type the
-            // file declares extern; none may declare a shader parameter
+            // each exports a link-time type the file declares extern; none may
+            // declare a shader parameter
             std::span<const std::filesystem::path> linkedModules = {},
-            // the one entry composed, else every entry the file defines; Metal
-            // links a whole program, handing each entry every entry's globals
+            // every entry the file defines when empty; Metal hands each entry
+            // every entry's globals
             StrView onlyEntryPoint = {}
         );
 

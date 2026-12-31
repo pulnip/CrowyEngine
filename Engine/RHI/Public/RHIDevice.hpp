@@ -39,8 +39,8 @@ namespace Crowy
 
         virtual RHICommandListRAII CreateCommandList() = 0;
 
-        // the batch is frame `frame`'s; frames arrive contiguously from 1, and
-        // frame N only once frame N - FramesInFlight has completed
+        // frames arrive contiguously from 1, and frame N only once frame N -
+        // FramesInFlight has completed
         void Submit(std::span<RHICommandList*> cmdLists, u64 frame) {
             CROWY_ASSERT(
                 !cmdLists.empty(),
@@ -62,27 +62,21 @@ namespace Crowy
             submitAndPresent(cmdLists, swapchain, frame);
         }
 
-        // the newest frame whose submission the GPU has finished; 0 before
-        // the first
+        // 0 before the first
         virtual u64 GetCompletedFrame() const noexcept = 0;
-        // block the CPU until frame `frame`'s submission has finished
         virtual void WaitFrame(u64 frame) = 0;
-        // block until every submission so far has completed
         virtual void WaitIdle() = 0;
 
-        // the union of frame `frame`'s command list runs; empty, never 0, until
-        // it completes and is read back, after it ages out, and on an untimed
-        // GPU
+        // empty, never 0, until the frame is read back, after it ages out, and
+        // on an untimed GPU
         virtual std::optional<f64> GetGPUFrameTime(u64 frame) const noexcept {
             return std::nullopt;
         }
 
-        // runs `reclaim` once the batch about to be submitted next has
-        // completed on the GPU
+        // runs once the batch submitted next has completed
         virtual void DeferRetire(std::move_only_function<void()> reclaim) = 0;
 
-        // A CPU-writable range that stays readable by the GPU until the
-        // batch it is recorded into completes.
+        // readable by the GPU until the batch it is recorded into completes
         virtual RHIBufferSlice AllocateTransient(u32 size, u32 align) = 0;
         virtual RHICapabilities GetCapabilities() const noexcept = 0;
 
@@ -103,7 +97,6 @@ namespace Crowy
             DeferRetire([object = std::move(object)] {});
         }
 
-        // allocate a transient slice and fill it in one step
         template<typename T>
             requires(!std::is_pointer_v<T> && std::is_trivially_copyable_v<T>)
         RHIBufferSlice UploadTransient(const T& data, u32 align = CbAlign) {

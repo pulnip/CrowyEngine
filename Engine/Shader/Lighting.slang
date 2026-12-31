@@ -1,13 +1,10 @@
 #pragma once
 
-// The engine's light loop pieces: a shader walks lightCount() lights
-// through sampleLight and never sees the light buffer or the shadow map.
-
 #include "ClipToTexture.slang"
 #include "RenderEnums.h"
 #include "SceneData.slang"
-// LightSample: a module cannot see its importer's includes, so the type a
-// shading model reads lives in the module both import
+// a module cannot see its importer's includes, so LightSample lives in the
+// module both import
 import Shading;
 
 uint lightCount() {
@@ -20,8 +17,6 @@ LightData loadLight(uint i) {
     return lights[pass.lightBase + i];
 }
 
-// the four texels around uv compared and weighted by where uv falls
-// between their centers: a comparison sampler's bilinear filter, by hand
 float shadowPcf2x2(Texture2D<float> map, uint2 size, float2 uv, float depth) {
     float2 texel = uv * float2(size) - 0.5;
     int2 base = int2(floor(texel));
@@ -42,42 +37,31 @@ float shadowPcf2x2(Texture2D<float> map, uint2 size, float2 uv, float depth) {
     );
 }
 
-// one map texel in world metres: the fit's clip x spans 2 across the map's
-// width, and its first row is the light's right scaled by 2 / extent
+// in world meters
 float shadowTexelSize(LightData light, uint width) {
     return 2.0 / (length(light.worldToShadow[0].xyz) * float(width));
 }
 
-// 1 where the light reaches posWorld, 0 where the map holds a nearer
-// caster; under the hard filter one Load and one compare, exactly 0 or 1
+// 1 lit, 0 shadowed
 float shadowVisibility(LightData light, float3 posWorld, float3 geoNormal) {
     Texture2D<float> map = pass.shadowMap;
     uint width;
     uint height;
     map.GetDimensions(width, height);
-    // uniform per view
     bool pcf = shadowFilter == ShadowFilterPcf2x2;
 
     float3 L = -light.direction;
-    // the filter's taps reach a texel further than the hard filter's one,
-    // so the normal offset does too
     float normalBias = light.shadowNormalBias;
     if(pcf)
         normalBias += shadowTexelSize(light, width);
-    // toward the light by a constant, along the normal by more as the
-    // surface turns from the light
     float NoL = saturate(dot(geoNormal, L));
     float3 p = posWorld + L * light.shadowBias +
         geoNormal * (normalBias * (1.0 - NoL));
 
-    // orthographic, so w is 1
     float4 clip = mul(light.worldToShadow, float4(p, 1.0));
-    // ShadowSampleSpike pins ClipToTexture.slang's convention per backend
     float2 uv = clipToTextureUV(clip.xy);
     if(any(uv < 0.0) || any(uv >= 1.0))
         return 1.0;
-    // the fit holds the casters alone: a receiver deeper than all of them
-    // compares at the far plane, so a nearer caster still shadows it
     float depth = min(clip.z, 1.0);
 
     if(pcf)
@@ -88,7 +72,6 @@ float shadowVisibility(LightData light, float3 posWorld, float3 geoNormal) {
     return depth <= stored ? 1.0 : 0.0;
 }
 
-// direction, radiance and falloff, before any shadow
 LightSample evaluateLight(LightData light, float3 posWorld) {
     LightSample s;
     s.radiance = light.color;
@@ -115,12 +98,9 @@ LightSample evaluateLight(LightData light, float3 posWorld) {
     return s;
 }
 
-// geoNormal is the surface's geometric normal, which a shadow lookup
-// offsets along
 LightSample sampleLight(uint i, float3 posWorld, float3 geoNormal) {
     LightData light = loadLight(i);
     LightSample s = evaluateLight(light, posWorld);
-    // an if, not ?:, so an unshadowed light never reads the map
     if(light.shadowIndex != NoShadow)
         s.shadow = shadowVisibility(light, posWorld, geoNormal);
     s.attenuation *= s.shadow;
@@ -128,7 +108,6 @@ LightSample sampleLight(uint i, float3 posWorld, float3 geoNormal) {
     return s;
 }
 
-// every light's shadow term multiplied: a second walk, for a debug view
 float shadowTerm(float3 posWorld, float3 geoNormal) {
     float shadow = 1.0;
     for(uint i = 0; i < lightCount(); ++i)
@@ -137,7 +116,6 @@ float shadowTerm(float3 posWorld, float3 geoNormal) {
     return shadow;
 }
 
-// the hemisphere: ground color facing down, sky color facing up
 float3 ambientIrradiance(float3 N) {
     return lerp(groundAmbient.xyz, skyAmbient.xyz, N.y * 0.5 + 0.5);
 }

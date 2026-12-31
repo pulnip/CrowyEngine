@@ -298,8 +298,8 @@ namespace
 
     constexpr auto TRI_TABLE = BuildTriTable();
 
-    // A case and its complement may differ in triangle count (case 5: two,
-    // case 250: four); that is the marching cubes ambiguity, not a slip.
+    // A case and its complement may differ in triangle count: the marching
+    // cubes ambiguity.
     constexpr bool RowsAreWellFormed() {
         for(usize c = 0; c < MC_CASE_COUNT; ++c) {
             usize count = 0;

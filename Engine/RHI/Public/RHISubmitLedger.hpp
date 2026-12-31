@@ -8,8 +8,7 @@
 
 namespace Crowy
 {
-    // what every submission records, in order; the pieces stay in the device,
-    // each declared where its lifetime needs it
+    // what every submission records, in order
     class RHISubmitLedger {
     private:
         RHIFence& serialFence;
@@ -32,8 +31,7 @@ namespace Crowy
               transientRing(transientRing),
               timeline(timeline) {}
 
-        // the serial completed as of entry, before this batch's own tag
-        // exists; what it covers is reclaimed
+        // call before this batch's own serial exists
         u64 Collect() {
             const auto completed = serialFence.GetValue();
             retireQueue.Collect(completed);
@@ -41,7 +39,6 @@ namespace Crowy
             return completed;
         }
 
-        // everything deferred or allocated since the last batch rides `serial`
         void Stamp(u64 frame, u64 serial, u64 completed) {
             retireQueue.OnSubmit(serial);
             uploadRing.OnSubmit(serial);

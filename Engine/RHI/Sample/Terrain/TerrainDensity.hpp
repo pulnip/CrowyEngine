@@ -9,7 +9,7 @@ namespace Crowy
 {
     namespace detail
     {
-        // spelled out to match the Slang side expression exactly
+        // spelled out to match TerrainDensity.slang exactly
         inline constexpr f32 terrainSmoothstep(
             f32 edge0,
             f32 edge1,
@@ -20,7 +20,6 @@ namespace Crowy
             return t * t * (3.0f - 2.0f * t);
         }
 
-        // fades at both ends so caves never breach the floor or the surface
         inline constexpr f32 CaveMask(f32 y, f32 baseHeight) noexcept {
             constexpr f32 TERRAIN_CAVE_FADE = 4.0f;
 
@@ -58,7 +57,6 @@ namespace Crowy
         constexpr u32 CAVE_SEED_MIX = 0x5f356495u;
         const f32 solid = baseHeight - position.y;
 
-        // remapped to [0, 1] so caveThreshold reads as a fraction
         const f32 cave = 0.5f + 0.5f * perlin(
                                            position.x * params.caveFreq,
                                            position.y * params.caveFreq,

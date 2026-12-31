@@ -213,8 +213,8 @@ namespace Crowy
         scratch.resize(static_cast<usize>(count) * ORBIT_BODY_COUNT);
 
         for(u32 s = 0; s < count; ++s) {
-            // the same expression as DayForAge, so a readback compares
-            // bit-exactly
+            // the same expression as DayForAge, so a readback compares bit for
+            // bit
             const auto day = endDay - (count - 1 - s) * dayPerSample;
 
             std::array<Vec3d, ORBIT_BODY_COUNT> sample;

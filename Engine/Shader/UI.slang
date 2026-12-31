@@ -11,14 +11,12 @@ struct ImDrawVert {
 struct UIParam {
     DescriptorHandle<Texture2D> texture;
     DescriptorHandle<StructuredBuffer<ImDrawVert>> vertices;
-    // maps the screen-space vertex positions ImGui emits onto clip space
     float2 scale;
     float2 translate;
-    // ImGui hands out sRGB-encoded colors, so a render target that encodes on
-    // write needs them decoded first or the whole UI washes out
+    // ImGui's colors are sRGB-encoded, so a target that encodes on write needs
+    // them decoded
     uint srgbTarget;
-    // SV_VertexID leaves out baseVertex on D3D12 and folds it in on Metal, so
-    // draws pass baseVertex 0 and the list's first row travels here
+    // SV_VertexID leaves out baseVertex on D3D12 and folds it in on Metal
     uint vertexBase;
 };
 [[vk::push_constant]]

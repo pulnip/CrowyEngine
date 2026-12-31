@@ -62,8 +62,8 @@ namespace Crowy
         }
     }
 
-    // Taken at record time, not in SetEpoch: a transient range is only good
-    // until the batch it was recorded into completes.
+    // at record time: a transient range lives until the batch it is recorded
+    // into completes
     void OrbitKeplerFill::uploadPhases() {
         phaseSlice = device.UploadTransient(
             std::span<const OrbitPhaseGPU>(phaseScratch),

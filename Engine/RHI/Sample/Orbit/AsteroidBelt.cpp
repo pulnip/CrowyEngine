@@ -9,8 +9,7 @@ namespace
 {
     using namespace Crowy;
 
-    // Kirkwood gaps: semi-major axes in mean-motion resonance with Jupiter;
-    // without them the belt is a featureless annulus.
+    // Kirkwood gaps: semi-major axes in mean-motion resonance with Jupiter
     struct Gap {
         f64 centerAU;
         f64 halfWidthAU;
@@ -60,8 +59,6 @@ namespace Crowy
         elements.reserve(count);
 
         while(elements.size() < count) {
-            // biased inward: the real belt thins out towards Jupiter, and a
-            // flat distribution reads as a solid band
             const auto t = rng.Unit();
             const auto a =
                 BELT_INNER_AU + (BELT_OUTER_AU - BELT_INNER_AU) * t * t;
@@ -71,11 +68,7 @@ namespace Crowy
             elements.push_back(
                 OrbitalElements{
                     .a = a,
-                    // most of the belt is under 0.2; a long tail would throw
-                    // asteroids across Mars's orbit
                     .e = rng.Range(0.0, 0.22) * rng.Unit() + 0.02,
-                    // real inclinations reach about 20 degrees; from above, the
-                    // foreshortening makes the belt read as a torus
                     .i = rng.Range(0.0, 18.0) * rng.Unit(),
                     .varpi = rng.Range(0.0, 360.0),
                     .Omega = rng.Range(0.0, 360.0),

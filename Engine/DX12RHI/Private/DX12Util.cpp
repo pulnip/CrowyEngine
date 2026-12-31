@@ -13,7 +13,6 @@ namespace Crowy
         switch(format) {
         case Unknown:
             return DXGI_FORMAT_UNKNOWN;
-        // 8-bit formats
         case R8_UNORM:
             return DXGI_FORMAT_R8_UNORM;
         case R8_SNORM:
@@ -22,7 +21,6 @@ namespace Crowy
             return DXGI_FORMAT_R8_UINT;
         case R8_SINT:
             return DXGI_FORMAT_R8_SINT;
-        // 16-bit formats
         case R16_UNORM:
             return DXGI_FORMAT_R16_UNORM;
         case R16_SNORM:
@@ -42,7 +40,6 @@ namespace Crowy
             return DXGI_FORMAT_R8G8_UINT;
         case RG8_SINT:
             return DXGI_FORMAT_R8G8_SINT;
-        // 32-bit formats
         case R32_UINT:
             return DXGI_FORMAT_R32_UINT;
         case R32_SINT:
@@ -77,7 +74,6 @@ namespace Crowy
         case BGRA8_UNORM_SRGB:
             return DXGI_FORMAT_B8G8R8A8_UNORM_SRGB;
 
-        // 64-bit formats
         case RG32_UINT:
             return DXGI_FORMAT_R32G32_UINT;
         case RG32_SINT:
@@ -85,7 +81,6 @@ namespace Crowy
         case RG32_FLOAT:
             return DXGI_FORMAT_R32G32_FLOAT;
 
-        // 96-bit formats
         case RGB32_FLOAT:
             return DXGI_FORMAT_R32G32B32_FLOAT;
 
@@ -100,7 +95,6 @@ namespace Crowy
         case RGBA16_FLOAT:
             return DXGI_FORMAT_R16G16B16A16_FLOAT;
 
-        // 128-bit formats
         case RGBA32_UINT:
             return DXGI_FORMAT_R32G32B32A32_UINT;
         case RGBA32_SINT:
@@ -108,7 +102,6 @@ namespace Crowy
         case RGBA32_FLOAT:
             return DXGI_FORMAT_R32G32B32A32_FLOAT;
 
-        // Depth/stencil formats
         case D16_UNORM:
             return DXGI_FORMAT_D16_UNORM;
         case D24_UNORM_S8_UINT:
@@ -118,7 +111,6 @@ namespace Crowy
         case D32_FLOAT_S8_UINT:
             return DXGI_FORMAT_D32_FLOAT_S8X24_UINT;
 
-        // Block-compressed formats
         case BC1_UNORM:
             return DXGI_FORMAT_BC1_UNORM;
         case BC1_UNORM_SRGB:

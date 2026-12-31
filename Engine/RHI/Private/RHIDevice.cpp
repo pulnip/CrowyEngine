@@ -64,7 +64,6 @@ namespace Crowy
             !is3D || !attachment,
             "3D render/depth targets are not supported"
         );
-        // RHISubresourceData carries no slice pitch
         CROWY_ASSERT(
             desc.initialData.empty() || desc.depth == 1,
             "initial data upload is not supported for 3D textures"

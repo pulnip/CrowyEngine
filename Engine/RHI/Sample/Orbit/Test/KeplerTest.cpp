@@ -29,7 +29,6 @@ namespace
         return (el.varpi - el.L0) / MeanMotionDegPerDay(el);
     }
 
-    // both signs and two centuries either way, so nothing leans on t >= 0
     constexpr std::array<f64, 7>
         SAMPLE_DAYS{-73048.0, -6000.0, -1.5, 0.0, 1.5, 6000.0, 73048.0};
 }
@@ -40,7 +39,6 @@ TEST(Kepler, SunHasNoOrbit) {
     EXPECT_EQ(MeanMotionDegPerDay(sun), 0.0);
     EXPECT_EQ(PeriodDays(sun), 0.0);
 
-    // exactly zero: the frame interpolation has no branch for the Sun
     for(const auto day: SAMPLE_DAYS) {
         const auto p = OrbitPosition(ORBIT_SUN_INDEX, day);
         EXPECT_EQ(p.x, 0.0);
@@ -70,13 +68,11 @@ TEST(Kepler, MeanMotionAndPeriodAgree) {
     }
 }
 
-// the third-law periods must also land on the published sidereal ones
 TEST(Kepler, DerivedPeriodsMatchPublished) {
     EXPECT_NEAR(PeriodDays(ElementsOf("Mercury")), 87.969, 0.05);
     EXPECT_NEAR(PeriodDays(ElementsOf("Venus")), 224.701, 0.05);
     EXPECT_NEAR(PeriodDays(ElementsOf("Earth")), 365.256, 0.05);
     EXPECT_NEAR(PeriodDays(ElementsOf("Mars")), 686.980, 0.20);
-    // the outer four drift more: the elements are J2000 means, not fits
     EXPECT_NEAR(PeriodDays(ElementsOf("Neptune")) / 365.25, 164.8, 0.5);
 }
 
@@ -91,7 +87,6 @@ TEST(Kepler, MeanAnomalyStaysNormalized) {
     }
 }
 
-// Mars and Neptune carry a negative L0
 TEST(Kepler, MeanLongitudeWrapsFreely) {
     for(u32 b = 1; b < ORBIT_BODY_COUNT; ++b) {
         auto plus = ORBIT_BODIES[b].elements;
@@ -138,7 +133,6 @@ TEST(Kepler, NewtonConverges) {
         }
     }
 
-    // the loop cap exists for bad data, not for these bodies
     EXPECT_LE(worst, 6) << "worst body: " << worstBody;
     std::printf(
         "[ INFO     ] worst Newton iteration count: %u (%s)\n",
@@ -168,7 +162,6 @@ TEST(Kepler, RadiusStaysBetweenPerihelionAndAphelion) {
             EXPECT_LE(r, aphelion + 1e-9) << ORBIT_BODIES[b].name;
         }
 
-        // the sampling misses the extremes by a term quadratic in the step
         EXPECT_NEAR(minR, perihelion, perihelion * 1e-4)
             << ORBIT_BODIES[b].name;
         EXPECT_NEAR(maxR, aphelion, aphelion * 1e-4) << ORBIT_BODIES[b].name;
@@ -194,7 +187,6 @@ TEST(Kepler, ClosesAfterOnePeriod) {
 }
 
 TEST(Kepler, InclinationShowsUpInZ) {
-    // Earth defines the ecliptic
     const auto& earth = ORBIT_BODIES[ORBIT_EARTH_INDEX].elements;
     ASSERT_EQ(earth.i, 0.0);
 
@@ -204,7 +196,6 @@ TEST(Kepler, InclinationShowsUpInZ) {
         EXPECT_EQ(OrbitPosition(earth, earthPeriod * s / STEPS).z, 0.0);
     }
 
-    // a rotation in the wrong order would flatten the orbit or overshoot
     for(u32 b = 1; b < ORBIT_BODY_COUNT; ++b) {
         if(b == ORBIT_EARTH_INDEX)
             continue;
@@ -226,8 +217,7 @@ TEST(Kepler, InclinationShowsUpInZ) {
     }
 }
 
-// The published row has varpi == Omega for Saturn; this fails if it is ever
-// corrected.
+// the published row has varpi == Omega for Saturn
 TEST(Kepler, SaturnPerihelionSitsOnItsNode) {
     const auto& saturn = ElementsOf("Saturn");
     ASSERT_EQ(saturn.varpi, saturn.Omega);
@@ -240,22 +230,17 @@ TEST(Kepler, SaturnPerihelionSitsOnItsNode) {
     EXPECT_GT(std::abs(q.z), 0.01);
 }
 
-// At the March 2000 equinox the Sun is at ecliptic longitude 0 as seen from
-// Earth, so Earth is at 180 as seen from the Sun.
 TEST(Kepler, EarthReachesEquinoxOnSchedule) {
-    // 2000-03-20 07:35 UTC, counted from J2000 (2000-01-01 12:00)
+    // 2000-03-20 07:35 UTC, in days from J2000
     constexpr f64 MARCH_EQUINOX_2000 = 78.816;
 
     const auto earth = OrbitPosition(ORBIT_EARTH_INDEX, MARCH_EQUINOX_2000);
 
-    // the equinox is defined against the real perturbed Sun, not mean elements
     EXPECT_NEAR(std::abs(LongitudeDeg(earth)), 180.0, 0.2);
 
     const Vec3d sunFromEarth = Vec3d{} - earth;
     EXPECT_NEAR(LongitudeDeg(sunFromEarth), 0.0, 0.2);
 
-    // the true longitude lags the mean one by the change in the equation of
-    // centre, about 1.4 degrees across this arc
     const auto june = OrbitPosition(
         ORBIT_EARTH_INDEX,
         MARCH_EQUINOX_2000 +
@@ -277,7 +262,6 @@ TEST(Kepler, SampleOrbitsMatchesIndividualCalls) {
     }
 }
 
-// the fixed-point phase is integer arithmetic the CPU runs exactly as the GPU
 TEST(KeplerPhase, ReconstructsMeanAnomaly) {
     constexpr f64 DAY_PER_SAMPLE = 1.0;
     constexpr u32 STEPS = ORBIT_PHASE_MAX_STEPS;
@@ -287,7 +271,6 @@ TEST(KeplerPhase, ReconstructsMeanAnomaly) {
 
     for(u32 b = 1; b < ORBIT_BODY_COUNT; ++b) {
         const auto& el = ORBIT_BODIES[b].elements;
-        // far enough out that a float mean anomaly is already hopeless
         const f64 startDay = 60000.0;
         const auto phase = MakePhaseGPU(el, startDay, DAY_PER_SAMPLE);
 
@@ -309,13 +292,10 @@ TEST(KeplerPhase, ReconstructsMeanAnomaly) {
         worstDeg,
         worstBody
     );
-    // half an ulp of perStep per product, two products, never accumulating
     EXPECT_LT(worstDeg, 1e-4);
 }
 
-// pins the difference so nobody "simplifies" the split away
 TEST(KeplerPhase, BlockSplitBeatsFlatStepping) {
-    // Mercury has the fastest phase
     const auto& el = ElementsOf("Mercury");
     const auto phase = MakePhaseGPU(el, 0.0, 1.0);
 

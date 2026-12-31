@@ -98,8 +98,8 @@ namespace
         const D3D12_RENDER_PASS_ENDING_ACCESS endingAccess{
             .Type = convert(desc.storeAction)
         };
-        // a depth-only view rejects the pass outright if the stencil access
-        // claims it will clear or discard something that is not there
+        // a depth-only view rejects a pass whose stencil access clears or
+        // discards
         const D3D12_RENDER_PASS_BEGINNING_ACCESS noBeginningAccess{
             .Type = D3D12_RENDER_PASS_BEGINNING_ACCESS_TYPE_NO_ACCESS
         };
@@ -137,17 +137,13 @@ namespace
 
 namespace Crowy
 {
-    // stateless rules live in the RHICommandList base; this backend only
-    // keeps what its pending maps can see
     namespace
     {
         inline auto convert(const RHISubresourceRange& range) {
             if(range.numMips == 0) {
-                // flat subresource index, AllSubresources for everything
                 return CD3DX12_BARRIER_SUBRESOURCE_RANGE(range.firstMip);
             }
 
-            // planes are left at the default single plane
             return CD3DX12_BARRIER_SUBRESOURCE_RANGE(
                 range.firstMip,
                 range.numMips,
@@ -211,8 +207,7 @@ namespace Crowy
         const CD3DX12_HEAP_PROPERTIES readbackHeap(D3D12_HEAP_TYPE_READBACK);
         const auto readbackDesc =
             CD3DX12_RESOURCE_DESC::Buffer(TimestampCount * sizeof(u64));
-        // a readback buffer stays in COPY_DEST for good, which is what
-        // ResolveQueryData writes into
+        // ResolveQueryData writes into COPY_DEST, where a readback buffer stays
         CHECK_HRESULT(
             device.CreateCommittedResource(
                 &readbackHeap,
@@ -231,8 +226,8 @@ namespace Crowy
     void DX12CommandList::begin() {
         cursor = (cursor + 1) % FramesInFlight;
         auto& slot = allocators[cursor];
-        // a pooled list comes back FramesInFlight frames later and finds
-        // its batch long done; the device's upload list may not
+        // a pooled list's batch is long done; the device's upload list's may
+        // not be
         if(serialFence.GetValue() < slot.serial)
             serialFence.WaitCPU(slot.serial, 0);
 
@@ -262,7 +257,6 @@ namespace Crowy
     void DX12CommandList::close() {
         flushPendingReleases();
 
-        // after the last command, so the span covers all of them
         const UINT first = 2 * cursor;
         commandList
             ->EndQuery(timestamps.Get(), D3D12_QUERY_TYPE_TIMESTAMP, first + 1);
@@ -283,8 +277,7 @@ namespace Crowy
         std::span<const RHITextureBarrier> textureAcquires,
         std::span<const RHIBufferBarrier> bufferAcquires
     ) {
-        // barriers are illegal inside a D3D12 render pass,
-        // so the acquires land right before it
+        // barriers are illegal inside a D3D12 render pass
         applyAcquires(textureAcquires, bufferAcquires);
 
         std::array<D3D12_RENDER_PASS_RENDER_TARGET_DESC, MaxRenderTargets> rts;
@@ -656,8 +649,7 @@ namespace Crowy
             desc.DepthOrArraySize
         );
 
-        // the footprint takes the plane's copyable format: a sampled depth
-        // texture is R32_TYPELESS, a render-only one D32_FLOAT
+        // a sampled depth texture is R32_TYPELESS, a render-only one D32_FLOAT
         RefPtr<Device> device;
         CHECK_HRESULT(
             dxSrc.Get()->GetDevice(IID_PPV_ARGS(&device)),
@@ -768,14 +760,10 @@ namespace Crowy
 
     void DX12CommandList::queueRelease(const RHITextureBarrier& barrier) {
         if(barrier.syncAfter == RHIBarrierSync::None) {
-            // self-contained release (e.g. RenderTarget → Present):
-            // what follows is guaranteed elsewhere, so fuse on the spot
             pushFused(barrier);
             return;
         }
 
-        // a re-release is a new producer; an old edge nobody acquired is
-        // still unrecorded, so complete it here
         if(const auto stale = releases.Park(barrier, {}))
             pushFused(stale->barrier);
     }
@@ -805,8 +793,8 @@ namespace Crowy
 
     void DX12CommandList::applyAcquire(const RHITextureBarrier& barrier) {
         if(auto* entry = releases.Match(barrier)) {
-            // identical extra consumers need no barrier: sync scopes are
-            // queue-global, so the first fused one ordered them
+            // sync scopes are queue-global, so the first fused barrier ordered
+            // identical extra consumers
             if(!entry->consumed) {
                 entry->consumed = true;
                 pushFused(barrier);
@@ -826,8 +814,6 @@ namespace Crowy
 
     void DX12CommandList::applyAcquire(const RHIBufferBarrier& barrier) {
         if(auto* entry = releases.Match(barrier)) {
-            // see the texture path: identical extra consumers ride the first
-            // fused barrier's queue-global sync scope
             if(!entry->consumed) {
                 entry->consumed = true;
                 pushFused(barrier);
@@ -859,8 +845,7 @@ namespace Crowy
     }
 
     void DX12CommandList::flushPendingReleases() {
-        // releases nobody acquired complete here, the hand-off to consumers
-        // in later submissions; ordering across submissions is queue-level
+        // the consumers of what is left are in later submissions
         releases.ForEachUnconsumed([this](const auto& entry) {
             pushFused(entry.barrier);
         });

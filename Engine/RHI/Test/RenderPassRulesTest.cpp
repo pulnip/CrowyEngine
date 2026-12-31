@@ -6,7 +6,6 @@ using namespace Crowy;
 
 namespace
 {
-    // the base class holds every pass rule; nothing stands behind it
     class BareCommandList final: public RHICommandList {
     private:
         void beginEvent(CStr) override {}

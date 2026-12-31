@@ -29,18 +29,17 @@ namespace Crowy
     );
 
     // an allocation stays readable until the batch it was submitted with
-    // completes; the device hands OnSubmit the serial each batch signals
+    // completes
     class UploadRing {
     public:
         struct Allocation {
             RHIBuffer& buffer;
             u64 offset;
-            // into the staging buffer's persistent mapping, already offset
             void* cpuPtr;
         };
 
-        // submits recorded copies; a ring filled from one unsubmitted command
-        // list has no serial to wait on and would block forever without it
+        // a ring filled from one unsubmitted command list has no serial to wait
+        // on, and would block forever
         using Flush = std::move_only_function<void()>;
 
     private:
@@ -56,14 +55,13 @@ namespace Crowy
         std::deque<InFlight> inFlight;
 
 #if CROWY_DEBUG_BUILD
-        // stamps freed bytes so a copy still reading a retired range shows up
-        // in the destination instead of silently reproducing stale data
+        // stamps freed bytes, so a copy still reading a retired range shows
         bool poisonMode = false;
 #endif
 
     public:
         UploadRing() = default;
-        // size should be multiples of 512
+        // a multiple of 512
         UploadRing(
             RHIFence& serialFence,
             RHIBufferRAII stagingBuffer,
@@ -72,8 +70,7 @@ namespace Crowy
 
         Allocation Allocate(u64 size, u64 align);
 
-        // call from the device's submit path once the batch's serial is
-        // final: everything allocated since the last call rides that batch
+        // call once the batch's serial is final
         void OnSubmit(u64 tag);
 
     private:

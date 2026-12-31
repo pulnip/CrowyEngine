@@ -28,7 +28,6 @@ namespace Crowy
 
         RHIGraphicsPipelineStateRAII skyPSO, floorPSO;
         RHITextureRAII depthBuffer;
-        // kept so the depth buffer can be rebuilt when the window changes size
         RHIDevice* device = nullptr;
 
         RHIBufferRAII skyVertices, skyIndices;
@@ -73,7 +72,6 @@ namespace Crowy
         static constexpr f32 nearZ = 0.05f, farZ = 200.0f;
 
         Vec4 GetCameraRot() const noexcept {
-            // yaw in world, then pitch in camera-local frame
             return quat(rotateY(yaw), rotateX(pitch));
         }
 
@@ -111,8 +109,6 @@ namespace Crowy
         void init(RHIDevice& device, RHISwapchain& swapchain) override {
             this->device = &device;
 
-            // the sky never writes depth, so the floor always wins over it
-            // regardless of how the sphere and the plane happen to overlap
             skyPSO = device.CreatePipelineState(
                 RHIGraphicsPipelineStateDesc{
                     .topology = RHIPrimitiveTopology::TriangleList,
@@ -183,8 +179,7 @@ namespace Crowy
                 resolveContentPath(floor.material.albedoMap)
             );
 
-            // a sphere well inside the far plane, wound for a viewer outside
-            // it, so it has to be reversed to be seen from within
+            // wound for a viewer outside it, so reversed to be seen from within
             auto skyMesh = MakeSphere(50.0f);
             skyVertices = device.CreateBuffer(
                 RHIBufferCreateDesc{
@@ -241,7 +236,6 @@ namespace Crowy
         }
 
         void processInput(const InputProvider& input) override {
-            // radian per pixel
             constexpr f32 SENSITIVITY = 0.003f;
             constexpr f32 PITCH_LIMIT = 0.5f * std::numbers::pi_v<f32> - 0.01f;
 
@@ -287,8 +281,6 @@ namespace Crowy
             const auto rot = GetCameraRot();
             const auto proj = perspective(fovY, aspect, nearZ, farZ);
 
-            // the sky rotates with the camera but never translates, which is
-            // what keeps it infinitely far away
             skyCB = OS::Get()->Device().UploadTransient(
                 SkyUniforms{.viewProj = proj * viewMat(zeros(), rot)}
             );
@@ -303,8 +295,6 @@ namespace Crowy
             std::array colorAttachments = {backBuffer};
             const std::array acquires{
                 AcquireBackBuffer(backBuffer),
-                // waits for the previous frame's depth work (WAR), contents
-                // discarded - the pass clears anyway
                 makeCrossSubmissionBarrier(
                     *depthBuffer,
                     RHIResourceUsage::DepthWrite,
@@ -364,13 +354,10 @@ namespace Crowy
         }
 
         void resize(u32 width, u32 height) override {
-            // a minimized window reports zero, which the swapchain also skips
             if(width == 0 || height == 0)
                 return;
 
             aspect = static_cast<f32>(width) / height;
-            // the depth buffer has to keep matching the back buffer, so it is
-            // thrown away and rebuilt rather than reused
             CreateDepthBuffer(*device, width, height);
         }
     };

@@ -18,7 +18,6 @@ namespace Crowy
             usize nextIndex = 0;
         };
         std::array<FrameSlot, FramesInFlight> slots;
-        // the pacer's frame this pool is recording for
         u64 frame = 0;
 
 #if CROWY_FRAME_STATS
@@ -35,7 +34,7 @@ namespace Crowy
         RHICommandList& Acquire();
 
 #if CROWY_FRAME_STATS
-        // valid once ExtractRecorded() has folded in this frame's lists
+        // valid after ExtractRecorded()
         const RHIFrameStats& GetFrameStats() const noexcept {
             return frameStats;
         }

@@ -11,8 +11,7 @@ namespace Crowy
     void validateGraphicsPipelineDesc(
         const RHIGraphicsPipelineStateDesc& desc
     ) {
-        // a fragment stage without render targets stays legal: a masked depth
-        // pass
+        // a fragment stage without render targets is legal: a masked depth pass
         if(desc.fragmentShader || desc.renderTargetCount == 0) {
             return;
         }

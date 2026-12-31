@@ -64,7 +64,6 @@ struct VertexOut {
 
 [shader("vertex")]
 VertexOut vs_main(uint vertexID: SV_VertexID) {
-    // TriangleStrip, Clockwise to Front-Face
     static const float2 ndc[4] = {
         float2(-1.0, 1.0), float2(1.0, 1.0),
         float2(-1.0, -1.0), float2(1.0, -1.0)
@@ -108,7 +107,6 @@ float3 sampleDiskWithDoppler(
     float r = length(hitPos);
     float theta = atan2(hitPos.z, hitPos.x);
 
-    // kepler's Orbital velocity
     float v_orb = sqrt(rs / (2.0 * r));
 
     // +1: anti-clockwise, -1: clockwise
@@ -118,14 +116,12 @@ float3 sampleDiskWithDoppler(
     float dopplerCosAngle = dot(rayDir, orbitalDir);
     float doppler = 1.0 / (1.0 + v_orb * dopplerCosAngle);
 
-    // redshift factor (gravitational + doppler)
     float redShift = doppler * sqrt(max(1.0 - rs / r, 0.01));
 
     float u = (r - diskInner) / (diskOuter - diskInner);
     float omega = pow(diskInner / r, 1.5);
     float v = fract(theta / (2.0 * float.getPi()) - dir * 0.2 * omega * t);
 
-    // g^3 boosting
     return pow(redShift, 3) * disk.Sample(linearWrap, float2(u, v)).rgb;
 }
 

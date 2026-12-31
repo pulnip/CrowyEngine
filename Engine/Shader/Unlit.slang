@@ -1,5 +1,3 @@
-// The surface's own color and its emission; the light loop compiles to
-// nothing once this is linked.
 import Shading;
 
 struct UnlitShading : IShadingModel {

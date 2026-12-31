@@ -11,8 +11,7 @@ namespace Crowy
     class DX12Swapchain: public RHISwapchain {
     private:
         RefPtr<Swapchain> swapchain = nullptr;
-        // owned by DX12Device, which outlives the swapchain;
-        // kept for the frame dump readback copy
+        // owned by DX12Device, which outlives the swapchain
         CommandQueue* queue = nullptr;
         bool vsync, allowTearing;
 
@@ -46,7 +45,6 @@ namespace Crowy
             return *backBuffers[currentBackBufferIndex];
         }
 
-        // `frame` is the loop frame this present belongs to
         void Present(u64 frame);
 
     private:

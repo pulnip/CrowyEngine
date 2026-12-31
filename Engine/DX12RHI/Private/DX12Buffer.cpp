@@ -12,7 +12,6 @@
 
 namespace
 {
-    // the element range a view covers, in whatever unit that view addresses
     struct ViewRange {
         UINT64 firstElement;
         UINT numElements;
@@ -44,8 +43,8 @@ namespace Crowy
         : size(desc.size), allocator(allocator), heap(heap) {
         using enum RHIMemoryType;
 
-        // every buffer is rounded to the constant-buffer placement, so any of
-        // them can back a CBV; the heap granularity swallows the padding
+        // rounded to the constant-buffer placement, so any buffer can back a
+        // CBV
         const auto bufDesc = CD3DX12_RESOURCE_DESC1::Buffer(
             D3D12_RESOURCE_ALLOCATION_INFO{
                 .SizeInBytes = nextMul<u32>(

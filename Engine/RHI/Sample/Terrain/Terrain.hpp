@@ -24,14 +24,13 @@ namespace Crowy
         f32 heightAmp = 16.0f;
         f32 caveFreq = 0.06f;
         f32 caveThreshold = 0.50f;
-        // the carve has to out-run `baseHeight - y` - under ~60
-        // nothing carves at all. 0.50 / 80 carves ~8% of the underground.
+        // under ~60 nothing carves; 0.50 / 80 carves ~8% of the underground
         f32 caveStrength = 80.0f;
     };
     static_assert(sizeof(TerrainParams) == 32);
     static_assert(alignof(TerrainParams) == 4);
 
-    // Mirrors TerrainVertex in Terrain.slang; no UV, the shading is triplanar.
+    // mirrors TerrainVertex in Terrain.slang
     struct TerrainVertex {
         Vec3 position;
         Vec3 normal;

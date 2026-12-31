@@ -66,8 +66,8 @@ namespace Crowy
                    a.height == b.height;
         }
 
-        // sync to fence stage, rounded per direction: a producer signals after
-        // its latest stage, a consumer waits before its earliest
+        // rounded outward: a producer signals after its latest stage, a
+        // consumer waits before its earliest
         MTL::RenderStages lastStage(RHIBarrierSync sync) {
             constexpr auto fragish = combine(
                 RHIBarrierSync::All,
@@ -126,12 +126,9 @@ namespace Crowy
         fenceCursor = 0;
         releases.Clear();
 
-        // hangover gate: acquire-less consumption of a hand-off release rides
-        // queue order, so a recording that may share the GPU with the hand-off
-        // wave must be ordered behind it. anything older is already CPU-fenced
-        // - FramePacer::BeginFrame waits frame N - FramesInFlight, whose serial
-        // is submissionSerial - (FramesInFlight - 1) unless out-of-band signals
-        // came since, and each of those CPU-waited what preceded it.
+        // an acquire-less read of a hand-off rides queue order, so a recording
+        // that may overlap the hand-off wave waits for it;
+        // FramePacer::BeginFrame already fenced anything older
         if(handoffSerial != 0 &&
            submissionSerial < handoffSerial + FramesInFlight - 1) {
             encodeSubmissionWait();
@@ -143,8 +140,6 @@ namespace Crowy
     void MetalCommandList::close() {
         CROWY_ASSERT(isRecording, "Did you call RHICommandList::Begin()?");
 
-        // un-acquired releases are the cross-submission hand-off: their fences
-        // are updated and later waves order through the submission event
         isRecording = false;
     }
 
@@ -153,8 +148,7 @@ namespace Crowy
             return;
         }
 
-        // gates every encoder recorded after this point behind the
-        // completion of all previously submitted waves
+        // every encoder after this waits for all previously submitted waves
         commandBuffer->encodeWait(submissionEvent, submissionSerial);
         submissionWaitEncoded = true;
     }
@@ -206,12 +200,9 @@ namespace Crowy
                 "the crossSubmission flag (makeCrossSubmissionBarrier)"
             );
             if(acquire.crossSubmission) {
-                // lazy gate: earlier passes keep overlapping the prior wave;
-                // from here on the queue-global order the acquire needs holds
+                // lazy: the passes before this keep overlapping the prior wave
                 encodeSubmissionWait();
             }
-            // plain self-contained acquires wait on nothing:
-            // first use has no producer
         };
         for(const auto& acquire: textureAcquires) {
             gather(acquire);
@@ -231,16 +222,14 @@ namespace Crowy
 
         const auto park = [&, this](const auto& release) {
             if(release.syncAfter == RHIBarrierSync::None) {
-                // a self-contained release is ordered elsewhere and layout
-                // is a Metal no-op, so nothing records at all
+                // layout is a Metal no-op, and a self-contained release is
+                // ordered elsewhere
                 return;
             }
             if(fence == nullptr) {
                 fence = acquireFence();
             }
             syncBeforeUnion = combine(syncBeforeUnion, release.syncBefore);
-            // a re-release is a new producer; the old edge goes stale: layout
-            // is a no-op, so no transition is left to complete
             releases.Park(release, fence);
         };
         for(const auto& release: textureReleases) {
@@ -311,8 +300,6 @@ namespace Crowy
 
         passDesc->release();
 
-        // several distinct producer fences can land here - that is the
-        // non-adjacent A-B-C dependency working as intended
         for(const auto& wait: waitScratch) {
             encoder->waitForFence(wait.fence, firstStage(wait.syncAfter));
         }
@@ -389,7 +376,6 @@ namespace Crowy
 
         applyRasterState(state, pso.GetRasterState());
 
-        // a pipeline without one runs only in a pass without depth
         const auto depthStencil = pso.GetDepthStencilState();
         if(depthStencil && depthStencil != state.boundDepthStencil) {
             encoder.setDepthStencilState(depthStencil);
@@ -629,7 +615,7 @@ namespace Crowy
         );
 
         flush(*state);
-        // Metal has no startIndex parameter - it is folded into the offset
+        // Metal has no startIndex parameter
         auto indexOffset =
             indices.offset + startIndex * indexSize(indices.format);
 
@@ -676,7 +662,7 @@ namespace Crowy
         flush(*state);
 
         auto mtlArgs = static_cast<MetalBuffer&>(*batch.args).Get();
-        // no multi-draw outside indirect command buffers, so unroll batch
+        // Metal has no multi-draw outside indirect command buffers
         for(u32 i = 0; i < batch.drawCount; ++i) {
             state->encoder->drawPrimitives(
                 state->topology,
@@ -726,7 +712,6 @@ namespace Crowy
         auto mtlArgs = static_cast<MetalBuffer&>(*batch.args).Get();
         auto mtlIndices =
             static_cast<MetalBuffer&>(*batch.indices.buffer).Get();
-        // no multi-draw outside indirect command buffers, so unroll batch
         for(u32 i = 0; i < batch.drawCount; ++i) {
             state->encoder->drawIndexedPrimitives(
                 state->topology,
@@ -934,7 +919,6 @@ namespace Crowy
         auto srcBuf = static_cast<MetalBuffer&>(src).Get();
         auto dstTex = static_cast<MetalTexture&>(dst).Get();
 
-        // Single 2D slice, so depth is 1 and the origin's z is 0.
         const auto sourceSize = MTL::Size::Make(region.width, region.height, 1);
         const auto destinationOrigin = MTL::Origin::Make(region.x, region.y, 0);
 
@@ -974,11 +958,9 @@ namespace Crowy
         auto srcTex = static_cast<MetalTexture&>(src).Get();
         auto dstBuf = static_cast<MetalBuffer&>(dst).Get();
 
-        // Single 2D slice, so depth is 1 and the origin's z is 0.
         const auto sourceOrigin = MTL::Origin::Make(region.x, region.y, 0);
         const auto sourceSize = MTL::Size::Make(region.width, region.height, 1);
 
-        // Depth32Float has one plane, so it needs no blit option
         state->encoder->copyFromTexture(
             srcTex,
             arraySlice,

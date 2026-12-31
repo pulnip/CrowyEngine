@@ -122,9 +122,7 @@ namespace Crowy
 
 #if CROWY_DEBUG_BUILD
     void DX12DescriptorHeapAllocator::poisonSlot(UINT index) {
-        // only CBV/SRV/UAV descriptors are ever read as a bindless index
-        // from shader code; a null raw-buffer SRV is a safe, format-agnostic
-        // overwrite regardless of which of the three previously lived here
+        // a null raw-buffer SRV overwrites any CBV, SRV or UAV safely
         if(type != D3D12_DESCRIPTOR_HEAP_TYPE_CBV_SRV_UAV)
             return;
 

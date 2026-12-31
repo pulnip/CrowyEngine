@@ -39,7 +39,6 @@ namespace
         return convert(format);
     }
 
-    // a depth texture reads its depth plane through the matching R format
     DXGI_FORMAT toShaderReadFormat(Crowy::RHIPixelFormat format) {
         using namespace Crowy;
         using enum RHIPixelFormat;
@@ -191,7 +190,6 @@ namespace Crowy
     }
     u32 DX12Texture::GetDepth() const noexcept {
         const auto desc = texture->GetDesc();
-        // DepthOrArraySize holds the array size for non-3D textures
         return desc.Dimension == D3D12_RESOURCE_DIMENSION_TEXTURE3D
                    ? desc.DepthOrArraySize
                    : 1;
@@ -205,7 +203,6 @@ namespace Crowy
             .Format = convert(desc.format),
             .ViewDimension = D3D12_RTV_DIMENSION_TEXTURE2D,
             .Texture2D = D3D12_TEX2D_RTV{
-                // a render target is a single mip, so mipCount plays no part
                 .MipSlice = desc.mostDetailedMip,
                 .PlaneSlice = 0
             }
@@ -226,10 +223,7 @@ namespace Crowy
             .Format = convert(desc.format),
             .ViewDimension = D3D12_DSV_DIMENSION_TEXTURE2D,
             .Flags = D3D12_DSV_FLAG_NONE,
-            .Texture2D = D3D12_TEX2D_DSV{
-                // a depth target is a single mip, so mipCount plays no part
-                .MipSlice = desc.mostDetailedMip
-            }
+            .Texture2D = D3D12_TEX2D_DSV{.MipSlice = desc.mostDetailedMip}
         };
 
         auto idx = dsvHeap.Allocate(*texture, dxDesc);
@@ -244,7 +238,7 @@ namespace Crowy
             return it->second;
 
         const auto format = toShaderReadFormat(desc.format);
-        // AllMips is the same all-ones value D3D12 reads as "the rest"
+        // AllMips is the all-ones value D3D12 reads as "the rest"
         const auto dxDesc = std::visit(
             overload{
                 [&](const RHITextureViewDesc::Tex2D&) {
@@ -283,7 +277,6 @@ namespace Crowy
         if(auto it = uavs.find(desc); it != uavs.end())
             return it->second;
 
-        // unordered access binds a single mip, so mipCount plays no part
         const auto dxDesc = std::visit(
             overload{
                 [&](const RHITextureViewDesc::Tex2D&) {

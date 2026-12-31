@@ -20,8 +20,8 @@ namespace Crowy
 
     class DX12CommandList: public RHICommandList {
     public:
-        // begin at 2 * slot, end at 2 * slot + 1; holds the buffer so the
-        // device can read it after the list is gone
+        // begin at 2 * slot, end at 2 * slot + 1; the device reads the buffer
+        // after the list is gone
         struct TimestampSlot {
             RefPtr<Buffer> readback;
             u32 slot = 0;
@@ -32,8 +32,7 @@ namespace Crowy
         RootSignature& rootSignature;
         CommandSignature& drawSignature;
         CommandSignature& drawIndexedSignature;
-        // each allocator carries the serial of the batch that last ran its
-        // commands, so reuse waits on exactly that
+        // the serial of the batch that last ran this allocator's commands
         struct AllocatorSlot {
             RefPtr<CommandAllocator> allocator;
             u64 serial = 0;
@@ -46,8 +45,8 @@ namespace Crowy
 
         RefPtr<CommandList> commandList = nullptr;
 
-        // releases park here and each acquire fuses its matched pair into one
-        // Enhanced Barrier recorded before the consumer
+        // each acquire fuses its release into one Enhanced Barrier recorded
+        // before the consumer
         RHIReleaseLedger<std::monostate> releases;
 
         DX12DescriptorHeapAllocator& cbvsrvuavHeap;
@@ -74,7 +73,6 @@ namespace Crowy
 
         CommandList* Get() noexcept { return commandList.Get(); }
 
-        // `serial` is what the batch signals once these commands have run
         void MarkSubmitted(u64 serial) noexcept {
             allocators[cursor].serial = serial;
         }
@@ -201,8 +199,6 @@ namespace Crowy
         void pushFused(const RHIBufferBarrier&);
         void flushBarrierScratch();
 
-        // End*Pass halves: self-contained releases fuse on the spot,
-        // real edges park in the pending map
         void queueRelease(const RHITextureBarrier&);
         void queueRelease(const RHIBufferBarrier&);
         void queueReleases(
@@ -210,8 +206,6 @@ namespace Crowy
             std::span<const RHIBufferBarrier>
         );
 
-        // Begin*Pass halves: fuse against the matching pending release,
-        // or record a self-contained acquire
         void applyAcquire(const RHITextureBarrier&);
         void applyAcquire(const RHIBufferBarrier&);
         void applyAcquires(
@@ -219,8 +213,6 @@ namespace Crowy
             std::span<const RHIBufferBarrier>
         );
 
-        // releases nobody acquired complete at Close - the hand-off point
-        // for consumers living in later submissions
         void flushPendingReleases();
     };
 }

@@ -17,11 +17,9 @@
 
 namespace Crowy
 {
-    // The CPU never learns the triangle count: a compute pass writes the draw
-    // arguments for ExecuteIndirect, and only the counter comes back, late.
     class MarchingTerrain: public MainLoop {
-        // the defaults mesh ~99k triangles; this leaves room for cave sliders
-        // without reserving the 1.5M the cell count would permit
+        // the defaults mesh ~99k triangles, and the cell count would permit
+        // 1.5M
         static constexpr u32 TRIANGLE_CAPACITY = 600'000;
 
         static constexpr Color SKY_COLOR{0.52f, 0.68f, 0.86f, 1.0f};
@@ -44,8 +42,7 @@ namespace Crowy
         u64 counterCopyFrame = 0;
         TerrainMarchCounter counter{};
         bool overflowReported = false;
-        // what the panel asks for, and what the mesh in the buffers actually
-        // is - they differ between a toggle and the rebuild that follows it
+        // these differ between a toggle and the rebuild that follows it
         TerrainMarchMode mode = TerrainMarchMode::Soup;
         TerrainMarchMode drawnMode = TerrainMarchMode::Soup;
 
@@ -63,8 +60,7 @@ namespace Crowy
             );
         }
 
-        // the copy rides frame counterCopyFrame's batch, so reading once that
-        // frame completes costs no wait; the stats trail by a few frames
+        // read once that frame completes, so it costs no wait
         void CollectCounter() {
             if(!counterCopyInFlight)
                 return;
@@ -79,8 +75,6 @@ namespace Crowy
                                           ? state.stats.triangleCount * 3
                                           : counter.vertexCount;
 
-            // once per episode, not once per rebuild - dragging a slider
-            // through an overflowing range re-marches every frame
             if(counter.overflowed == 0) {
                 overflowReported = false;
             }
@@ -123,8 +117,6 @@ namespace Crowy
                     .get = [this] { return MeshBytes() / (1024.0f * 1024.0f); }
                 },
                 FloatField{
-                    // reservations, not written triangles, so this runs past
-                    // 100 to show by how much the parameters overshot
                     .label = "capacity used (%)",
                     .get =
                         [this] {
@@ -166,7 +158,6 @@ namespace Crowy
                 swapchain.GetFormat(),
                 TERRAIN_DEPTH_FORMAT
             );
-            // re-marching is cheap enough to chase a slider with
             state.autoRebuild = true;
             panel = std::make_unique<TerrainPanel>(state, MakeSampleStats());
         }
@@ -181,7 +172,6 @@ namespace Crowy
             CollectCounter();
             camera.Update(deltaTime);
 
-            // panel callbacks run during Prepare; a press lands here next frame
             if(state.ShouldRebuild()) {
                 state.ClearRebuild();
                 rebuildPending = true;
@@ -195,12 +185,8 @@ namespace Crowy
             std::vector<RHIBufferBarrier> bufferAcquires;
 
             if(rebuildPending) {
-                // only ask for the counter when the last one has been read,
-                // so the copy never overtakes the CPU still reading it
                 const bool copyCounter = !counterCopyInFlight;
 
-                // the mode is latched here so the pass, the draw and the
-                // stats all speak about the same recording
                 drawnMode = mode;
 
                 const auto edges = marcher->Record(
@@ -227,8 +213,6 @@ namespace Crowy
                     counterCopyFrame = OS::Get()->Clock().Frame();
                 }
 
-                // the draw reads what the march just wrote; a frame
-                // without a rebuild reads the same bytes, barrier-free
                 bufferAcquires = {edges.vertices, edges.args};
                 if(drawnMode == TerrainMarchMode::Welded)
                     bufferAcquires.push_back(edges.indices);
@@ -253,7 +237,6 @@ namespace Crowy
 
             std::vector<RHITextureBarrier> textureAcquires{
                 AcquireBackBuffer(backBuffer),
-                // WAR with the previous frame's depth; the pass clears anyway
                 makeCrossSubmissionBarrier(
                     *depthBuffer,
                     RHIResourceUsage::DepthWrite,
@@ -261,7 +244,6 @@ namespace Crowy
                     /*discardContents=*/true
                 )
             };
-            // the pass samples the font atlas Prepare just refreshed
             textureAcquires.append_range(uiRenderer->TextureAcquires());
 
             cmdList.BeginRenderPass(

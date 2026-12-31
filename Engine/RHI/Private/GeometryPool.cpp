@@ -64,7 +64,6 @@ namespace Crowy
           indexCapacity(indexCapacity),
           vertexRead(vertexRead),
           stagingBudget(stagingBudget) {
-        // the staging size is handed to the device as a u32
         CROWY_ASSERT(stagingBudget <= std::numeric_limits<u32>::max());
 
         vertexBuffer = device.CreateBuffer(
@@ -175,8 +174,8 @@ namespace Crowy
         if(pendingUploads.empty())
             return {};
 
-        // staged here rather than at Add: a slice lives until the batch it
-        // is recorded into completes, and that batch is only known now
+        // here rather than at Add: a slice lives until the batch it is recorded
+        // into completes
         const auto staging = device.AllocateTransient(
             static_cast<u32>(pendingStagingBytes),
             static_cast<u32>(GeometryStagingAlign)
@@ -184,7 +183,6 @@ namespace Crowy
 
         RHIEventScope event(cmdList, "GeometryUpload");
 
-        // a later copy waits for the earlier submissions that drew from it
         const auto acquire = [&](RHIBuffer& buffer, RHIResourceUsage read) {
             using enum RHIResourceUsage;
             return everRecorded

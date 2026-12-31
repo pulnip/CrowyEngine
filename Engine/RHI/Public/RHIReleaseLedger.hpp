@@ -10,8 +10,8 @@
 
 namespace Crowy
 {
-    // record-time pairing of barrier halves, not GPU state tracking: each list
-    // keeps its own, so parallel recording keeps working
+    // pairs barrier halves as they are recorded, one ledger per list; it tracks
+    // no GPU state
     template<typename Payload>
     class RHIReleaseLedger {
     public:
@@ -34,8 +34,8 @@ namespace Crowy
         BufferEntries buffers;
 
     public:
-        // a release of the same range (a buffer has one) replaces the earlier
-        // entry, which comes back when nothing consumed it
+        // replaces an earlier release of the same range, and returns it if
+        // nothing consumed it
         std::optional<TextureEntry> Park(
             const RHITextureBarrier& release,
             Payload payload
@@ -64,8 +64,7 @@ namespace Crowy
             return replace(found->second, release, payload);
         }
 
-        // full-edge equality doubles as the cross validation: both halves
-        // carried the same value or they do not pair
+        // halves pair only when they carry the same value
         TextureEntry* Match(const RHITextureBarrier& acquire) {
             const auto found = textures.find(acquire.texture);
             if(found == textures.end())

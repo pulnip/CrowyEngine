@@ -26,7 +26,6 @@ TEST(ReadbackPitch, ARowRoundsUpToTheBackendsAlignment) {
         getReadbackRowPitch(RHIPixelFormat::RGBA8_UNORM, 800, d3d12),
         3328u
     );
-    // already aligned rows stay tight
     EXPECT_EQ(
         getReadbackRowPitch(RHIPixelFormat::D32_FLOAT, 2048, d3d12),
         8192u

@@ -43,7 +43,7 @@ namespace Crowy
         GPUOnly = 0,
         CPUWrite = 1,
         CPURead = 2,
-        // for TBDR.
+        // for tile memory
         Transient = 3
     };
 
@@ -65,13 +65,11 @@ namespace Crowy
     enum class RHIPixelFormat : u8 {
         Unknown = 0,
 
-        // 8-bit formats
         R8_UNORM,
         R8_SNORM,
         R8_UINT,
         R8_SINT,
 
-        // 16-bit formats
         R16_UNORM,
         R16_SNORM,
         R16_UINT,
@@ -83,7 +81,6 @@ namespace Crowy
         RG8_UINT,
         RG8_SINT,
 
-        // 32-bit formats
         R32_UINT,
         R32_SINT,
         R32_FLOAT,
@@ -103,12 +100,10 @@ namespace Crowy
         BGRA8_UNORM,
         BGRA8_UNORM_SRGB,
 
-        // 64-bit formats
         RG32_UINT,
         RG32_SINT,
         RG32_FLOAT,
 
-        // 96-bit formats
         RGB32_FLOAT,
 
         RGBA16_UNORM,
@@ -117,18 +112,15 @@ namespace Crowy
         RGBA16_SINT,
         RGBA16_FLOAT,
 
-        // 128-bit formats
         RGBA32_UINT,
         RGBA32_SINT,
         RGBA32_FLOAT,
 
-        // Depth/stencil formats
         D16_UNORM,
         D24_UNORM_S8_UINT,
         D32_FLOAT,
         D32_FLOAT_S8_UINT,
 
-        // Block-compressed formats
         BC1_UNORM,
         BC1_UNORM_SRGB,
         BC2_UNORM,
@@ -327,7 +319,7 @@ namespace Crowy
         return ceilDiv(width, dim) * getBytesPerBlock(format);
     }
 
-    // a row of a texture copied into a buffer, padded to the backend's rule
+    // padded to the backend's rule
     inline constexpr u32 getReadbackRowPitch(
         RHIPixelFormat format,
         u32 width,
@@ -338,20 +330,18 @@ namespace Crowy
 
     enum class RHITextureUsage : u8 {
         None = 0,
-        // view capability
         ShaderResource = 1 << 0,
         ShaderRead = ShaderResource,
         UnorderedAccess = 1 << 1,
         ShaderWrite = UnorderedAccess,
         RenderTarget = 1 << 2,
         DepthStencil = 1 << 3,
-        // (D3D12) blit pass capability
         CopySrc = 1 << 4,
         CopyDst = 1 << 5,
     };
 
-    // an edge's release half rides the producer's EndPass, its acquire half the
-    // consumer's BeginPass; a half whose opposite sync is None stands alone
+    // A release rides the producer's EndPass and its acquire the consumer's
+    // BeginPass; a half whose opposite sync is None stands alone.
 
     enum class RHIBarrierSync : u32 {
         None = 0,
@@ -402,7 +392,7 @@ namespace Crowy
     struct RHIBarrierPoint {
         RHIBarrierSync sync;
         RHIBarrierAccess access;
-        // not consumed on the buffer path
+        // ignored for buffers
         RHITextureLayout layout;
 
         friend bool operator==(const RHIBarrierPoint&, const RHIBarrierPoint&) =
@@ -425,16 +415,14 @@ namespace Crowy
         ) = default;
     };
 
-    // both before/after sides stay in the edge: each end consumes its own
-    // side and cross-checks the opposite side against the paired half.
+    // both halves carry the same value, and each end checks the other side
     struct RHIBufferBarrier {
         RHIBuffer* buffer;
 
         RHIBarrierSync syncBefore, syncAfter;
         RHIBarrierAccess accessBefore, accessAfter;
-        // an acquire whose producer is in an earlier submission: nothing in
-        // this list pairs with it, so it stands alone though syncBefore names
-        // real work
+        // the producer is in an earlier submission, so nothing in this list
+        // pairs with it
         bool crossSubmission = false;
 
         friend bool operator==(
@@ -484,7 +472,7 @@ namespace Crowy
     };
 
     struct RHITextureCreateDesc {
-        // 0 for same as screen
+        // 0 for the back buffer's size
         u32 width = 0, height = 0;
         u32 depth = 1;
         u32 mipLevels = 1;
@@ -494,7 +482,7 @@ namespace Crowy
         RHIMemoryType memory = RHIMemoryType::GPUOnly;
         // mip + arraySlice
         std::span<const RHISubresourceData> initialData{};
-        // ClearColor for optimize (only Valid at D3D12)
+        // D3D12's fast clear works only for this color
         Color clearColor = Colors::Black;
         RHIClearDepthStencil clearDepthStencil{};
     };
@@ -517,7 +505,7 @@ namespace Crowy
         RHILoadAction loadAction = RHILoadAction::Clear;
         RHIStoreAction storeAction = RHIStoreAction::Store;
         Color clearColor = Colors::Black;
-        // the viewport does not follow from this; size it with the same mip
+        // does not size the viewport
         u32 mipLevel = 0;
     };
 
@@ -549,7 +537,7 @@ namespace Crowy
     struct RHIIndexBufferView {
         RHIBuffer* buffer = nullptr;
         RHIIndexFormat format = RHIIndexFormat::UInt32;
-        // byte offset of index 0; a draw's startIndex adds on top of it
+        // in bytes; a draw's startIndex adds to it
         u32 offset = 0;
     };
 
@@ -843,7 +831,7 @@ namespace Crowy
         RHIShaderDesc vertexShader{.entryPoint = "vs_main"};
 
         RHIRasterizerState rasterizer = {};
-        // absent: no fragment stage, and renderTargetCount must be 0
+        // without one, renderTargetCount must be 0
         std::optional<RHIShaderDesc> fragmentShader = std::nullopt;
 
         std::optional<RHIDepthStencilState> depthStencil = std::nullopt;
@@ -854,13 +842,10 @@ namespace Crowy
 
         CStr profile = ShaderProfile;
 
-        // linked into every program the pipeline compiles, each exporting a
-        // link-time type the program declares extern; Metal links whole
-        // programs
+        // each exports a link-time type the programs declare extern
         std::vector<std::filesystem::path> linkedModules;
 
-        // Only the first renderTargetCount formats participate,
-        // matching what the hash mixes in.
+        // only the first renderTargetCount formats count, as in the hash
         friend bool operator==(
             const RHIGraphicsPipelineStateDesc& lhs,
             const RHIGraphicsPipelineStateDesc& rhs
@@ -934,12 +919,11 @@ struct std::hash<Crowy::RHIComputePipelineStateDesc> {
 
 namespace Crowy
 {
-    // hardware-consumed indirect draw arguments;
     struct RHIDrawArgs {
         u32 vertexCount;
         u32 instanceCount = 1;
         u32 firstVertex = 0;
-        // drawID; SV_StartInstanceLocation in the VS
+        // the drawID; SV_StartInstanceLocation in the VS
         u32 baseInstance = 0;
     };
     static_assert(sizeof(RHIDrawArgs) == 16);
@@ -949,12 +933,11 @@ namespace Crowy
         u32 instanceCount = 1;
         u32 firstIndex = 0;
         i32 baseVertex = 0;
-        // drawID; SV_StartInstanceLocation in the VS
+        // the drawID; SV_StartInstanceLocation in the VS
         u32 baseInstance = 0;
     };
     static_assert(sizeof(RHIDrawIndexedArgs) == 20);
 
-    // one ExecuteIndirect submission: every draw sharing a PSO
     struct DrawBatch {
         RHIGraphicsPipelineState* pso = nullptr;
         // RHIDrawArgs[drawCount] at argsOffset
@@ -969,7 +952,6 @@ namespace Crowy
         RHIBuffer* args = nullptr;
         u64 argsOffset = 0;
         u32 drawCount = 0;
-        // every draw in the batch reads this one
         RHIIndexBufferView indices{};
     };
 }
@@ -1063,7 +1045,7 @@ namespace Crowy
         .addressW = RHIAddressMode::Border
     };
 
-    // order must match Sampler.slang
+    // the order must match Sampler.slang
     inline constexpr std::array StaticSamplers{
         LinearWrapSampler,
         LinearClampSampler,
@@ -1146,7 +1128,7 @@ namespace Crowy
         RHIBuffer* buffer = nullptr;
         u32 offset = 0;
         u32 size = 0;
-        // where to write it from the CPU; null for a device-local slice
+        // null for a device-local slice
         void* cpuPtr = nullptr;
 
         [[nodiscard]] bool IsValid() const noexcept {
@@ -1170,8 +1152,7 @@ namespace Crowy
 
         RHIPixelFormat format = RHIPixelFormat::Unknown;
         u32 mostDetailedMip = 0;
-        // AllMips reads every mip below mostDetailedMip; render target and
-        // unordered access views bind exactly one mip and ignore this
+        // render target and unordered access views bind one mip and ignore this
         u32 mipCount = AllMips;
         Config config = Tex2D{};
 
@@ -1245,10 +1226,9 @@ struct std::hash<Crowy::RHITextureViewDesc> {
 
 namespace Crowy
 {
-    // bindless rendering api
     inline constexpr u32 DirectCbCount = 3;
-    // D3D12's root signature holds 64 DWORDs: a root constant costs one per
-    // 4 bytes, a direct CBV two (Metal's setBytes allows 4 KB)
+    // D3D12's root signature holds 64 DWORDs: a root constant costs one per 4
+    // bytes, a direct CBV two
     inline constexpr u32 PushConstantBytes = (64 - 2 * DirectCbCount) * 4;
     inline constexpr u32 CbAlign = 256;
 }

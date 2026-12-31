@@ -13,7 +13,6 @@ PRIVATE
 )
 
 if(CROWY_ENABLE_TEST)
-    # recording fakes the subsystem tests run against instead of a device
     crowy_declare_interface(RHITestSupport
         DIRECTORY TestSupport
         DEPENDS Crowy::RHI

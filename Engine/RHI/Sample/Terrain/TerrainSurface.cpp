@@ -16,7 +16,6 @@ namespace
         bool debugNormal
     ) {
         return RHIGraphicsPipelineStateDesc{
-            // no vertex layout: vertices are pulled by SV_VertexID
             .topology = RHIPrimitiveTopology::TriangleList,
             .vertexShader = {.path = SHADER_PATH, .entryPoint = "vs_main"},
             .rasterizer = RHIRasterizerState{.fillMode = fillMode},

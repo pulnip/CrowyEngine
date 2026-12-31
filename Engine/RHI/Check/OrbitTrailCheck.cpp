@@ -18,18 +18,16 @@ namespace
     using namespace Crowy;
 
     constexpr f64 START_DAY = 0.0;
-    // older batches computed their day against a different endDay, an ulp off
-    // before it is narrowed to f32
+    // older batches computed their day against another endDay, an ulp off
+    // before the f32
     constexpr f32 TOLERANCE_AU = 1e-4f;
 
-    // not a power of two or a tick-count multiple: nice wraps hide bugs
+    // not a power of two or a tick-count multiple, whose wraps would hide bugs
     constexpr u32 SMALL_CAPACITY = 37;
 
-    // float against double: a ring of fixed-point phase plus float Newton is
-    // tens of microns of an AU at Neptune
+    // float against double, tens of microns of an AU at Neptune
     constexpr f32 GPU_TOLERANCE_AU = 1e-4f;
 
-    // the device counts frames across the whole program
     void SubmitAndWait(RHIDevice& device, std::span<RHICommandList*> lists) {
         static u64 frame = 0;
         device.Submit(lists, ++frame);
@@ -205,7 +203,6 @@ namespace
     bool CheckWraparound(RHIDevice& device) {
         constexpr u32 FRAMES = 24;
         constexpr f64 FRAME_SECONDS = 1.0 / 60.0;
-        // 5 ticks a frame against 37 slots: the seam moves every lap
         constexpr f64 DAYS_PER_SECOND = 5.0 * 60.0;
 
         std::println("wraparound, {} slots, {} frames", SMALL_CAPACITY, FRAMES);
@@ -321,7 +318,6 @@ namespace
             ticksStuttering
         );
 
-        // the accumulator can still hold a partial tick at the end
         if(std::abs(daySteady - dayStuttering) > 1.0) {
             std::println(
                 "  FAIL: frame pacing changed how far sim time advanced"
@@ -534,7 +530,6 @@ namespace
         return true;
     }
 
-    // a wrong count only shortens a trail slightly, which no golden would catch
     bool CheckDrawArgs(RHIDevice& device) {
         std::println("indirect draw arguments");
 
@@ -630,8 +625,6 @@ namespace
                     );
                     ok = false;
                 }
-                // float in the shader, but no panel extreme truncates across a
-                // sample boundary, so this demands equality
                 const auto delta = static_cast<i64>(got[b].instanceCount) -
                                    static_cast<i64>(expected);
                 if(delta != 0) {

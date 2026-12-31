@@ -13,7 +13,7 @@
 namespace Crowy
 {
     enum class RHIResourceUsage : u8 {
-        // first use / discard; only valid as the before side of an acquire!
+        // only the before side of an acquire
         Undefined,
         // swapchain only
         Present,
@@ -29,7 +29,7 @@ namespace Crowy
         DepthWrite,
         DepthRead,
 
-        // buffer/texture (structured buffer SRV/UAV included)
+        // buffers and textures
         SampledVertex,
         SampledFragment,
         SampledCompute,
@@ -47,13 +47,11 @@ namespace Crowy
             using L = RHITextureLayout;
 
             switch(usage) {
-            // special states - Sync::None <=> Access::NoAccess pairing
             case Undefined:
                 return {S::None, A::NoAccess, L::Undefined};
             case Present:
                 return {S::None, A::NoAccess, L::Present};
 
-            // buffer only - layout is a dummy
             case VertexBuffer:
                 return {S::VertexShading, A::VertexBuffer, L::Undefined};
             case IndexBuffer:
@@ -86,7 +84,6 @@ namespace Crowy
                 return {S::Copy, A::CopyDst, L::CopyDst};
             }
 
-            // no default label: -Wswitch forces a triple for every new usage
             return {S::None, A::NoAccess, L::Undefined};
         }
 
@@ -114,7 +111,7 @@ namespace Crowy
         }
 
         // Sync::None demands Access::NoAccess; NoAccess under real sync is an
-        // execution-only dependency, like a cross-submission discard
+        // execution-only dependency
         [[maybe_unused]]
         inline constexpr bool halfIsPaired(
             RHIBarrierSync sync,
@@ -309,8 +306,8 @@ namespace Crowy
         };
     }
 
-    // an acquire against an earlier submission's last use `before`: no release
-    // here pairs with it; with discardContents the pass must not load it
+    // `before` is an earlier submission's last use; with discardContents the
+    // pass must not load it
     inline constexpr RHITextureBarrier makeCrossSubmissionBarrier(
         RHITexture& texture,
         RHIResourceUsage before,
@@ -352,8 +349,8 @@ namespace Crowy
         return barrier;
     }
 
-    // discards previous contents; a pass that loads them acquires
-    // Present → RenderTarget instead
+    // discards the contents; a pass that loads them acquires Present ->
+    // RenderTarget instead
     inline RHITextureBarrier AcquireBackBuffer(
         const RHIColorAttachment& backBuffer
     ) {
@@ -368,7 +365,7 @@ namespace Crowy
         );
     }
 
-    // Present ordering is the swapchain's guarantee, so no pair needed
+    // Present ordering is the swapchain's guarantee
     inline RHITextureBarrier ReleaseBackBuffer(
         const RHIColorAttachment& backBuffer
     ) {
@@ -433,7 +430,7 @@ namespace Crowy
         CROWY_DECLARE_INTERFACE(RHICommandList)
 
 #if CROWY_FRAME_STATS
-        // what this command list recorded since its last Begin()
+        // since the last Begin()
         const RHIFrameStats& GetStats() const noexcept { return stats; }
 #else
         const RHIFrameStats& GetStats() const noexcept {
@@ -641,8 +638,7 @@ namespace Crowy
             );
         }
 
-        // binds batch.pso, then issues batch.drawCount
-        // indirect draws from batch.args (RHIDrawArgs[])
+        // batch.args is an RHIDrawArgs[]
         void ExecuteIndirect(const DrawBatch& batch) {
             CROWY_ASSERT(
                 passState == PassKind::Render,
@@ -796,8 +792,7 @@ namespace Crowy
             dispatch(gridSize);
         }
 
-        // hazards between dispatches *inside* one compute pass
-        // (encoder-internal barrier); illegal anywhere else
+        // for hazards between dispatches; only inside a compute pass
         void DispatchBarrier(
             std::span<const RHITextureBarrier> textureBarriers = {},
             std::span<const RHIBufferBarrier> bufferBarriers = {}
@@ -989,7 +984,7 @@ namespace Crowy
             );
         }
 
-        // the region's rows land dstRowPitch bytes apart, starting at dstOffset
+        // rows land dstRowPitch bytes apart, from dstOffset
         void Copy(
             RHITexture& src,
             RHIBuffer& dst,

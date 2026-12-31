@@ -1,7 +1,6 @@
 // Slang's Metal target emits [[instance_id]] raw, counting from the base
-// instance, while D3D12 keeps SV_InstanceID zero-based.
-// PASS: three left-aligned rows of four quads, one row per draw.
-// FAIL: a staircase - row 2 starting at column 2, row 3 at column 3.
+// instance; D3D12's SV_InstanceID is zero-based.
+// PASS: three left-aligned rows of four quads. FAIL: a staircase.
 
 #include "InstanceIndex.slang"
 
@@ -32,8 +31,6 @@ VertexOut vs_main(
         float3(0.3, 0.5, 1)
     };
 
-    // draws start at baseInstance 1, so a base instance that never arrives
-    // cannot pass for row 0
     const uint row = drawID - 1;
     const uint column = zeroBasedInstanceID(instanceID, drawID);
 
@@ -53,8 +50,6 @@ VertexOut vs_main(
         lerp(bottom, top, corner.y),
         0, 1
     );
-    // brightness ramps across the row, so a shifted block is readable even
-    // where two rows overlap
     output.color = float4(
         rowColor[min(row, ROW_COUNT - 1)] *
             lerp(0.45, 1.0, float(column) / float(INSTANCES_PER_ROW - 1)),

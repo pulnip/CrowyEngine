@@ -48,8 +48,6 @@ namespace Crowy
     }
 
     u64 RHIFrameTimeline::CompletedFrame(u64 completedSerial) const {
-        // serials grow with frames, so the newest completed one is the first
-        // found walking back through the ring
         for(u64 frame = lastFrame;
             frame > 0 && frame + FramesInFlight > lastFrame;
             --frame) {
@@ -57,7 +55,6 @@ namespace Crowy
                 return frame;
         }
 
-        // nothing in the ring has completed, but the frame before it has
         return lastFrame > FramesInFlight ? lastFrame - FramesInFlight : 0;
     }
 }

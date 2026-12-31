@@ -40,7 +40,7 @@ namespace Crowy
 
         metalLayer->setDevice(&device);
         metalLayer->setPixelFormat(convert(desc.bufferDesc.format));
-        // readable drawables; DumpFrame depends on this
+        // DumpFrame reads the drawable
         metalLayer->setFramebufferOnly(false);
         metalLayer->setDrawableSize(
             CGSizeMake(desc.bufferDesc.width, desc.bufferDesc.height)
@@ -78,7 +78,6 @@ namespace Crowy
     }
 
     void MetalSwapchain::Present(MTL::CommandBuffer& cmdBuffer, u64 frame) {
-        // a frame without a drawable is not a presented frame
         if(currentDrawable != nullptr) {
             while(auto job = TakeFrameDump(frame)) {
                 DumpFrame(

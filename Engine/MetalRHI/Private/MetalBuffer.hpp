@@ -13,7 +13,7 @@ namespace Crowy
     private:
         MetalAllocation allocation{};
         MTL::Buffer* buffer = nullptr;
-        // what the caller asked for, before any alignment padding
+        // before alignment
         u32 size = 0;
         void* mapped = nullptr;
 

@@ -10,10 +10,9 @@
 
 namespace Crowy
 {
-    // GPU-only resource
     class RHITexture {
     private:
-        // Requested format; Could be differ from Actual format
+        // as requested; the actual format may differ
         RHIPixelFormat format = RHIPixelFormat::Unknown;
 
         u32 mipLevels = 1;
@@ -39,7 +38,6 @@ namespace Crowy
         virtual u32 GetHeight() const noexcept = 0;
         // 1 unless the texture is 3D
         virtual u32 GetDepth() const noexcept = 0;
-        // a mip never shrinks below one texel, so this is not a plain shift.
         u32 GetWidth(u32 mipLevel) const noexcept {
             return MipExtent(GetWidth(), mipLevel);
         }
@@ -51,8 +49,7 @@ namespace Crowy
         }
         u32 GetMipLevels() const noexcept { return mipLevels; }
         u32 GetArraySize() const noexcept { return arraySize; }
-        // a depth texture reads through its own depth format, as
-        // Texture2D<float> whose .r is the depth
+        // a depth texture reads as Texture2D<float>, the depth in .r
         u64 GetReadableID(const RHITextureViewDesc& view) {
             CROWY_ASSERT(
                 !isDepthFormat(GetFormat()) || view.format == GetFormat(),
@@ -94,8 +91,8 @@ namespace Crowy
 
         virtual void* GetNative() noexcept = 0;
 
-        // expands the "whole resource" sentinel into concrete counts. backends
-        // must go through this so they all agree on what a default range means.
+        // backends must go through this, so they agree on what a default range
+        // means
         RHISubresourceRange ResolveRange(
             const RHISubresourceRange& range
         ) const {
@@ -141,8 +138,7 @@ namespace Crowy
         u32 MipExtent(u32 extent, u32 mipLevel) const noexcept {
             CROWY_ASSERT(mipLevel < mipLevels, "mip level out of range");
 
-            // a shift wider than the type is undefined, and the assert above is
-            // gone in release builds
+            // a shift wider than the type is undefined
             if(mipLevel >= 32) {
                 return 1;
             }

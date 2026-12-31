@@ -11,7 +11,6 @@ namespace Crowy
     class ShadowSampleSpike: public MainLoop {
         static constexpr CStr SHADER_PATH =
             "Engine/RHI/Spike/ShadowSampleSpike.slang";
-        // not square, so a width and height swapped anywhere shows
         static constexpr u32 MAP_WIDTH = 256;
         static constexpr u32 MAP_HEIGHT = 128;
         static constexpr u32 PANE_SIZE = 512;
@@ -104,15 +103,12 @@ namespace Crowy
             };
 
             {
-                const std::array acquires{
-                    // last frame's read; the clear drops what it read
-                    makeCrossSubmissionBarrier(
-                        *depth,
-                        RHIResourceUsage::SampledFragment,
-                        RHIResourceUsage::DepthWrite,
-                        /*discardContents=*/true
-                    )
-                };
+                const std::array acquires{makeCrossSubmissionBarrier(
+                    *depth,
+                    RHIResourceUsage::SampledFragment,
+                    RHIResourceUsage::DepthWrite,
+                    /*discardContents=*/true
+                )};
                 cmdList.BeginRenderPass(
                     RHIRenderPassDesc{
                         .depthAttachment =
@@ -155,8 +151,6 @@ namespace Crowy
             }
         }
 
-        // D3D12 carries viewport and scissor across passes, so each pane sets
-        // both
         void drawPane(
             RHICommandList& cmdList,
             RHIGraphicsPipelineState& pso,

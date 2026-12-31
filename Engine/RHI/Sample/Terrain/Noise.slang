@@ -3,7 +3,6 @@
 // Mirrors Noise.hpp.
 
 uint hash(uint x) {
-    // Perlin's permutation table, replaced by an integer hash
     x ^= x >> 16;
     x *= 0x7feb352du;
     x ^= x >> 15;
@@ -45,7 +44,7 @@ float grad(uint h, float x, float y) {
     }
 }
 
-// Perlin's 12 cube-edge gradients, selected the way improved noise does
+// Perlin's 12 cube-edge gradients
 float grad(uint h, float x, float y, float z) {
     uint hh = h & 15u;
     float u = hh < 8u ? x : y;
@@ -55,7 +54,6 @@ float grad(uint h, float x, float y, float z) {
 }
 
 float fade(float t) {
-    // for continuous second derivative
     return t * t * t * (t * (t * 6.0f - 15.0f) + 10.0f);
 }
 

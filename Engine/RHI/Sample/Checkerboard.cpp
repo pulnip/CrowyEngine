@@ -46,8 +46,6 @@ namespace Crowy
             RHICommandList& cmdList,
             const RHIColorAttachment& backBuffer
         ) override {
-            // the compute pass releases the checkerboard, the copy pass
-            // acquires it - one edge, same value on both ends
             const auto checkerboardEdge = makeBarrier(
                 *checkerboard,
                 RHIResourceUsage::StorageCompute,
@@ -55,16 +53,12 @@ namespace Crowy
             );
 
             {
-                const std::array acquires{
-                    // the previous frame's copy still reads the texture (WAR);
-                    // every texel is rewritten, so the contents can go
-                    makeCrossSubmissionBarrier(
-                        *checkerboard,
-                        RHIResourceUsage::CopySrc,
-                        RHIResourceUsage::StorageCompute,
-                        /*discardContents=*/true
-                    )
-                };
+                const std::array acquires{makeCrossSubmissionBarrier(
+                    *checkerboard,
+                    RHIResourceUsage::CopySrc,
+                    RHIResourceUsage::StorageCompute,
+                    /*discardContents=*/true
+                )};
                 cmdList.BeginComputePass(acquires);
 
                 cmdList.SetPipelineState(*pso);

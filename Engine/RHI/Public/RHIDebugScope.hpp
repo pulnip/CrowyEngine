@@ -6,8 +6,7 @@
 
 namespace Crowy
 {
-    // PIX and RenderDoc show these, so a capture reads as a frame rather than
-    // as three hundred draws
+    // shown by PIX and RenderDoc
     class RHIEventScope {
     private:
         RHICommandList& cmdList;

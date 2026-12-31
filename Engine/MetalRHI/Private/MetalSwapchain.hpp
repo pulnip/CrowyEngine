@@ -30,8 +30,8 @@ namespace Crowy
 
         void Resize(u32 newWidth, u32 newHeight) override;
 
-        // read from the layer, not the backbuffer;
-        // the backbuffer is empty until the first AcquireNextImage.
+        // from the layer: the backbuffer is empty until the first
+        // AcquireNextImage
         u32 GetWidth() const noexcept override {
             return static_cast<u32>(metalLayer->drawableSize().width);
         }
@@ -41,7 +41,6 @@ namespace Crowy
 
         RHITexture& GetCurrentTexture() override { return backBuffer; }
 
-        // `frame` is the loop frame this present belongs to
         void Present(MTL::CommandBuffer&, u64 frame);
     };
 }

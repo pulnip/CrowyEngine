@@ -93,8 +93,7 @@ namespace Crowy
         const auto xOrb = el.a * (std::cos(E) - el.e);
         const auto yOrb = el.a * std::sqrt(1.0 - el.e * el.e) * std::sin(E);
 
-        // Rz(Omega) * Rx(i) * Rz(varpi - Omega): varpi is measured along two
-        // planes
+        // Rz(Omega) * Rx(i) * Rz(varpi - Omega)
         const auto omega = toRadian(el.varpi - el.Omega);
         const auto cosOmega = std::cos(omega);
         const auto sinOmega = std::sin(omega);

@@ -16,8 +16,8 @@ namespace
     constexpr u32 PatternWords = 1024;
     constexpr u32 PatternBytes = PatternWords * sizeof(u32);
 
-    // one more than the staging holds, so a flush happens and the allocation
-    // after it wraps back over offset 0, where the slice sits
+    // one more than the staging holds, so the allocation after the flush wraps
+    // over the slice
     constexpr u32 FillerBytes = 8u << 20;
     constexpr u32 FillerCount = UploadStagingBytes / FillerBytes + 1;
 
@@ -47,7 +47,6 @@ int main(void) {
 
         cmdList->Begin();
 
-        // allocated before any creation upload, so it sits where the wrap lands
         const auto slice =
             device->UploadTransient(std::span<const u32>(pattern));
 
@@ -69,7 +68,6 @@ int main(void) {
 
         cmdList->Close();
         RHICommandList* cmdLists[] = {cmdList.get()};
-        // the flush took a serial of its own, but no frame number
         device->Submit(cmdLists, 1);
         device->WaitFrame(1);
         std::array<u32, PatternWords> result{};

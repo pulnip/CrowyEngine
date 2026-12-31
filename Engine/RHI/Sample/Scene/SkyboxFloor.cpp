@@ -14,7 +14,6 @@ namespace Crowy
                 .mesh = MakePlane(halfSize, uvScale),
                 .transform = unitMat(),
                 .material = Material{
-                    // the grid carries the color, so the factor is white
                     .albedo = {1.0f, 1.0f, 1.0f},
                     .metallic = 0.0f,
                     .roughness = 0.6f,

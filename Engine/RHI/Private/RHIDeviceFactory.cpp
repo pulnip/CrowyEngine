@@ -5,8 +5,7 @@
 #include "RHIDefinitions.hpp"
 #include "RHIDevice.hpp"
 
-// Apart from RHIDevice.cpp, so code that only uses the device's helpers
-// links without a backend, as a device-less test does
+// Apart from RHIDevice.cpp, so a device-less test links without a backend.
 namespace Crowy
 {
 #if defined(_WIN32)

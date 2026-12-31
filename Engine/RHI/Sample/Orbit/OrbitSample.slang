@@ -3,15 +3,15 @@
 
 // Mirrors OrbitFillPush in OrbitFill.hpp.
 struct OrbitFillPush{
-    DescriptorHandle<StructuredBuffer<OrbitElements>> elements;  //  0
-    DescriptorHandle<StructuredBuffer<OrbitPhase>> phases;       //  8
-    DescriptorHandle<RWStructuredBuffer<float3>> output;         // 16
-    uint bodyCount;                                              // 24
-    uint sampleCount;                                            // 28
-    uint firstSlot;                                              // 32
-    uint capacity;                                               // 36
-    uint phaseBase;                                              // 40
-    uint _pad0;                                                  // 44
+    DescriptorHandle<StructuredBuffer<OrbitElements>> elements;
+    DescriptorHandle<StructuredBuffer<OrbitPhase>> phases;
+    DescriptorHandle<RWStructuredBuffer<float3>> output;
+    uint bodyCount;
+    uint sampleCount;
+    uint firstSlot;
+    uint capacity;
+    uint phaseBase;
+    uint _pad0;
 };
 
 [[vk::push_constant]]
@@ -23,7 +23,7 @@ void cs_ring(uint tid: SV_DispatchThreadID){
     if(tid >= push.sampleCount * push.bodyCount)
         return;
 
-    // sample-major, the order the copy path writes and the vertex stage reads
+    // sample-major
     const uint sampleOffset = tid / push.bodyCount;
     const uint bodyIdx = tid % push.bodyCount;
     const uint slot = (push.firstSlot + sampleOffset) % push.capacity;

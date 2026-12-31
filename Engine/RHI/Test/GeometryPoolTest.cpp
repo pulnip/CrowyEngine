@@ -83,7 +83,6 @@ TEST_F(GeometryPoolTest, TheFirstUploadTakesTheBuffersFresh) {
     ASSERT_EQ(releases.size(), 2u);
 }
 
-// vertex pulling reads the vertices as a buffer in the vertex stage
 TEST_F(GeometryPoolTest, TheVerticesGoToTheReadTheDrawsMake) {
     ASSERT_TRUE(pool.Add(vertices(3, 0.0f), indices(3)));
 
@@ -157,7 +156,6 @@ TEST_F(GeometryPoolTest, AMeshPastTheVertexSpaceIsAnError) {
         << result.error();
 }
 
-// the vertices found room before the indices did not, and give it back
 TEST_F(GeometryPoolTest, AMeshPastTheIndexSpaceTakesNoVertexSpace) {
     const auto result = pool.Add(vertices(64, 0.0f), indices(257));
     ASSERT_FALSE(result.has_value());
@@ -188,7 +186,6 @@ TEST(GeometryPool, OneFramesUploadsStayInsideTheStagingBudget) {
         )
     );
 
-    // the next frame's budget is whole again
     FakeCommandList cmdList;
     pool.RecordUploads(cmdList);
     EXPECT_EQ(device.transientUsed, 2 * MeshBytes);
@@ -201,7 +198,6 @@ TEST(GeometryPool, AStagedMeshAlignsEachArray) {
     EXPECT_EQ(geometryStagingBytes(0, 4), 16u);
 }
 
-// the frames before drew from both buffers, and may still be on the GPU
 TEST_F(GeometryPoolTest, ALaterUploadWaitsForTheFramesThatDrewFromThePool) {
     ASSERT_TRUE(pool.Add(vertices(3, 0.0f), indices(3)));
     pool.RecordUploads(cmdList);

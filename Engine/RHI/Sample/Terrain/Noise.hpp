@@ -12,7 +12,6 @@ namespace Crowy
 
     namespace detail
     {
-        // Perlin's permutation table, replaced by an integer hash
         inline constexpr u32 hash(u32 x) noexcept {
             x ^= x >> 16;
             x *= 0x7feb352du;
@@ -57,7 +56,7 @@ namespace Crowy
             }
         }
 
-        // Perlin's 12 cube-edge gradients, selected the way improved noise does
+        // Perlin's 12 cube-edge gradients
         inline constexpr f32 grad(u32 h, f32 x, f32 y, f32 z) noexcept {
             const u32 hh = h & 15u;
             const f32 u = hh < 8u ? x : y;
@@ -67,7 +66,6 @@ namespace Crowy
         }
 
         inline constexpr f32 fade(f32 t) noexcept {
-            // for continuous second derivative
             return t * t * t * (t * (t * 6.0f - 15.0f) + 10.0f);
         }
 
@@ -79,7 +77,7 @@ namespace Crowy
     inline f32 perlin(f32 x, f32 y, u32 seed) noexcept {
         using namespace detail;
 
-        // f32 -> u32 is undefined below zero, hence the i32 step
+        // f32 -> u32 is undefined below zero
         const f32 ux = static_cast<u32>(static_cast<i32>(std::floor(x)));
         const f32 uy = static_cast<u32>(static_cast<i32>(std::floor(y)));
         const f32 tx = x - ux, ty = y - uy;

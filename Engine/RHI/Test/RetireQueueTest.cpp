@@ -8,11 +8,8 @@ using namespace Crowy;
 
 namespace
 {
-    // more than one, so a Defer from inside the teardown has to grow the queue
     constexpr int ResourceCount = 16;
 
-    // defers a reclaim of its own when destroyed, as a D3D12 texture returns
-    // its descriptor
     class DefersWhenDestroyed {
     private:
         RHIRetireQueue* queue = nullptr;

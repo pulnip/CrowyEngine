@@ -2,9 +2,6 @@
 #include "Sampler.slang"
 #include "TerrainDensity.slang"
 
-// The triangle table arrives as a buffer from MarchingCubes.cpp, so it has
-// one transcription.
-
 // Mirrors TerrainVertex in Terrain.hpp.
 struct TerrainVertex {
     float3 position;
@@ -23,7 +20,7 @@ struct ResourceData {
     DescriptorHandle<RWTexture3D<float>> densityWrite;
     DescriptorHandle<Texture3D<float>> densityRead;
     DescriptorHandle<RWStructuredBuffer<TerrainVertex>> vertices;
-    // see TerrainMarchCounter in TerrainMarch.hpp for the four slots
+    // the four slots of TerrainMarchCounter in TerrainMarch.hpp
     DescriptorHandle<RWStructuredBuffer<uint>> counter;
     DescriptorHandle<StructuredBuffer<int>> triTable;
     // RHIDrawArgs as four uints
@@ -48,8 +45,7 @@ uint3 cornerGrid() {
     return cells() + 1;
 }
 
-// no vertex welded onto this edge - it does not cross the surface, or it
-// ran out of room
+// this edge does not cross the surface, or ran out of room
 static const uint NO_VERTEX = 0xFFFFFFFFu;
 
 uint cornerIndex(uint3 corner) {
@@ -62,8 +58,7 @@ uint3 axisStep(uint axis) {
     return uint3(axis == 0 ? 1 : 0, axis == 1 ? 1 : 0, axis == 2 ? 1 : 0);
 }
 
-// Each grid edge belongs to the corner at its low end, so it has one vertex.
-// Derived from the corner offsets rather than from a second table.
+// each grid edge belongs to the corner at its low end
 void edgeOwner(int edge, out uint3 corner, out uint axis) {
     uint2 ends = MC_EDGE_CORNERS[edge];
     int3 a = int3(MC_CORNER_OFFSET[ends.x]);
@@ -124,15 +119,11 @@ float3 surfaceNormal(Texture3D<float> density, float3 position) {
         sampleDensity(density, position + dz) - sampleDensity(density, position - dz)
     );
 
-    // a vanishing gradient means a locally flat field, where no direction is
-    // more outward than another; +Y keeps the vertex from carrying a NaN
     float len = length(gradient);
 
     return len > 1e-12f ? -gradient / len : float3(0, 1, 0);
 }
 
-// the table only names edges whose corners straddle zero, so the denominator
-// cannot vanish
 float3 edgeVertex(uint3 cell, int edge, float corner[8]) {
     uint a = MC_EDGE_CORNERS[edge].x;
     uint b = MC_EDGE_CORNERS[edge].y;
@@ -178,8 +169,6 @@ void cs_march(uint3 tid: SV_DispatchThreadID) {
     uint base;
     InterlockedAdd(counter[0], triCount, base);
 
-    // the reservation stands, so the count runs past capacity; record the
-    // lowest dropped slot, since the soup is contiguous below it
     if (base + triCount > resource.triangleCapacity) {
         InterlockedOr(counter[1], 1);
         InterlockedMin(counter[2], base);
@@ -212,7 +201,6 @@ void cs_edges(uint3 tid: SV_DispatchThreadID) {
 
     float here = density.Load(int4(int3(tid), 0));
 
-    // every slot is written, so nothing has to clear this buffer first
     for (uint axis = 0; axis < 3; ++axis) {
         uint slot = edgeSlot(tid, axis);
 
@@ -299,8 +287,8 @@ void cs_indices(uint3 tid: SV_DispatchThreadID) {
 
         uint vertex = edgeVertices[edgeSlot(tid + corner, axis)];
 
-        // NO_VERTEX only when cs_edges ran out, which is already flagged; a
-        // degenerate triangle beats an out-of-range index
+        // NO_VERTEX only when cs_edges ran out: a degenerate triangle beats an
+        // out-of-range index
         indices[base * 3 + i] = vertex == NO_VERTEX ? 0 : vertex;
     }
 }

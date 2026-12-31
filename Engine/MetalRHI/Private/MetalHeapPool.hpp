@@ -20,13 +20,11 @@ namespace Crowy
     struct MetalHeapPoolDesc {
         MTL::StorageMode storageMode = MTL::StorageModePrivate;
         MTL::CPUCacheMode cpuCacheMode = MTL::CPUCacheModeDefaultCache;
-        // bindless + explicit barrier
         MTL::HazardTrackingMode hazardTracking =
             MTL::HazardTrackingModeUntracked;
         NS::UInteger heapSize = 128ull << 20;
     };
 
-    // for Persistent Resource
     class MetalHeapPool {
     public:
         struct Stats {
@@ -37,7 +35,6 @@ namespace Crowy
 
     private:
         MTL::Device* device = nullptr;
-        // Metal 4 explicit residency
         RefPtr<MTL::ResidencySet> residencySet;
 
         std::vector<RefPtr<MTL::Heap>> heaps;
@@ -62,7 +59,6 @@ namespace Crowy
         );
 
         MTL::Buffer* NewBuffer(NS::UInteger length);
-        // forces the pool's storage, cache and hazard modes on the descriptor
         MTL::Texture* NewTexture(MTL::TextureDescriptor*);
 
         void ReleaseEmptyHeaps();

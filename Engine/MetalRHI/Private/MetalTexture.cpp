@@ -32,7 +32,6 @@ namespace Crowy
           texture(NS::RetainPtr(drawable->texture())) {}
 
     MetalTexture::~MetalTexture() {
-        // the defaulted move copies the allocator and the allocation, but
         // NS::SharedPtr nulls a moved-from texture, so only the holder frees
         if(allocator == nullptr || !texture)
             return;
@@ -42,8 +41,8 @@ namespace Crowy
     }
 
     u64 MetalTexture::getResourceID(const RHITextureViewDesc& view) {
-        // Unlike D3D12, a Metal resource ID carries the texture's type,
-        // so a shader-side texturecube needs an actual cube-typed view;
+        // a Metal resource ID carries the texture's type, so a texturecube
+        // needs a cube-typed view
         const bool wantsCube =
             std::holds_alternative<RHITextureViewDesc::TexCube>(view.config);
         const bool wants3D =

@@ -15,16 +15,13 @@ namespace Crowy
 {
     class MetalReservedSamplers;
 
-    // a sampler resolved to its encoder slot
     struct MetalSamplerBinding {
         NS::UInteger slot;
-        // owned by MetalDevice's sampler table,
-        // which outlives every pipeline state
+        // owned by MetalDevice's sampler table, which outlives every pipeline
+        // state
         MTL::SamplerState* sampler;
     };
 
-    // the render state Metal keeps on the encoder instead of in the
-    // pipeline object; the command list sets only the fields that change
     struct MetalRasterState {
         MTL::CullMode cullMode = MTL::CullModeNone;
         MTL::Winding winding = MTL::WindingClockwise;
@@ -39,8 +36,7 @@ namespace Crowy
     private:
         RefPtr<MTL::RenderPipelineState> pipeline;
         MetalRasterState rasterState{};
-        // null for a pipeline with no depth attachment format, which only a
-        // pass without depth can use
+        // null without a depth attachment format
         RefPtr<MTL::DepthStencilState> depthStencilState;
 
         MTL::PrimitiveType topology =
@@ -49,8 +45,7 @@ namespace Crowy
         std::vector<MetalSamplerBinding> vsSamplers;
         std::vector<MetalSamplerBinding> fsSamplers;
 
-        // buffer-argument-table usage per stage, bit i = buffer index i;
-        // the table has 31 entries, so u32 covers it
+        // bit i = buffer index i
         u32 vsUsedBuffers = 0;
         u32 fsUsedBuffers = 0;
 
@@ -64,8 +59,6 @@ namespace Crowy
 
         ~MetalGraphicsPipelineState();
 
-        // what the command list sets on the encoder, each only when it differs
-        // from what the encoder holds
         auto GetNative() const noexcept { return pipeline.get(); }
         std::span<const MetalSamplerBinding> GetVSSamplers() const noexcept {
             return vsSamplers;

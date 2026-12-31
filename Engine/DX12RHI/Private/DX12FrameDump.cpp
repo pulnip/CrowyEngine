@@ -29,7 +29,6 @@ namespace Crowy
             return false;
         }
 
-        // readback layout of subresource 0
         D3D12_PLACED_SUBRESOURCE_FOOTPRINT footprint{};
         UINT64 totalBytes = 0;
         device->GetCopyableFootprints(
@@ -75,8 +74,8 @@ namespace Crowy
             return false;
         }
 
-        // PRESENT is COMMON, so the copy relies on implicit promotion to
-        // COPY_SOURCE and its decay back, and mixes in no legacy barrier
+        // PRESENT is COMMON, so this relies on implicit promotion to
+        // COPY_SOURCE and its decay back
         const D3D12_TEXTURE_COPY_LOCATION src{
             .pResource = &backBuffer,
             .Type = D3D12_TEXTURE_COPY_TYPE_SUBRESOURCE_INDEX,

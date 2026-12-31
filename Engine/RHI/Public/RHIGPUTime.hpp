@@ -10,20 +10,18 @@
 
 namespace Crowy
 {
-    // how many frames of GPU time a device keeps once they are read back
     inline constexpr usize GPUTimeHistoryDepth = 8;
 
     using RHIGPUTimeHistory = FrameHistory<f64, GPUTimeHistoryDepth>;
 
-    // one command list's run on the GPU clock, in seconds
+    // in seconds
     struct RHIGPUInterval {
         f64 begin = 0.0;
         f64 end = 0.0;
     };
 
-    // the length of the intervals' union, so a gap where the GPU starved
-    // between lists is not GPU time; an interval ending before it begins is
-    // empty
+    // the length of the intervals' union: a gap where the GPU starved is not
+    // GPU time
     constexpr f64 busySeconds(std::span<const RHIGPUInterval> intervals) {
         std::vector<RHIGPUInterval> sorted(intervals.begin(), intervals.end());
         std::ranges::sort(sorted, {}, &RHIGPUInterval::begin);

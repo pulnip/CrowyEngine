@@ -19,7 +19,6 @@
 
 namespace Crowy
 {
-    // counts its own destruction, so a test can tell retired from destroyed
     class FakeGraphicsPipelineState final: public RHIGraphicsPipelineState {
     private:
         u32& destroyed;
@@ -32,7 +31,6 @@ namespace Crowy
             : destroyed(destroyed) {}
     };
 
-    // counts its own destruction, so a test can tell retired from destroyed
     class FakeComputePipelineState final: public RHIComputePipelineState {
     private:
         u32& destroyed;
@@ -45,17 +43,13 @@ namespace Crowy
             : destroyed(destroyed) {}
     };
 
-    // CPU memory standing in for a buffer, so a test can read back what was
-    // uploaded into it
     class FakeBuffer final: public RHIBuffer {
     public:
         using Bytes = std::vector<std::byte>;
 
-        // the id every readable view of this buffer answers
         static constexpr u64 ReadableID = 0xB0FF;
 
         Bytes bytes;
-        // what every writable view answers; 0 for a buffer that has none
         u64 writableID = 0;
 
         explicit FakeBuffer(u32 size, u64 writableID = 0)
@@ -66,7 +60,6 @@ namespace Crowy
         }
         void* GetMappedPtr() noexcept override { return bytes.data(); }
 
-        // the element at this byte offset
         template<typename T>
             requires std::is_trivially_copyable_v<T>
         T Read(u32 offset) const {
@@ -89,8 +82,6 @@ namespace Crowy
         }
     };
 
-    // a size, a format and an id, and nothing behind them; counts its own
-    // destruction, so a test can tell retired from destroyed
     class FakeTexture final: public RHITexture {
     public:
         static constexpr u64 WritableBit = 1ull << 63;
@@ -102,7 +93,6 @@ namespace Crowy
         u32* destroyed = nullptr;
 
     public:
-        // every view a readable id was asked of, in order
         std::vector<RHITextureViewDesc> viewsRead;
 
         ~FakeTexture() override {
@@ -139,8 +129,7 @@ namespace Crowy
         }
     };
 
-    // compiles nothing; a deferred retire waits in `deferred` until the test
-    // runs it, and transient slices come from one CPU buffer that never moves
+    // a deferred retire waits in `deferred` until the test runs it
     class FakeDevice final: public RHIDevice {
     public:
         using Reclaims = std::vector<std::move_only_function<void()>>;
@@ -150,10 +139,9 @@ namespace Crowy
         using BufferCreates = std::vector<RHIBufferCreateDesc>;
 
         static constexpr u32 TransientSize = 1u << 20;
-        // a texture's readable id is this plus its create's index
+        // plus the create's index
         static constexpr u64 FirstTextureID = 0x7E00;
-        // a shader-writable buffer's writable id is this plus its create's
-        // index
+        // plus the create's index
         static constexpr u64 FirstWritableBufferID = 0xB100;
         // D3D12's copy footprint rules
         static constexpr RHICapabilities Capabilities{
@@ -164,23 +152,19 @@ namespace Crowy
         };
 
         u32 creates = 0;
-        // the create that throws, counted from 1; 0 never throws
+        // counted from 1; 0 never throws
         u32 failAt = 0;
         u32 destroyed = 0;
-        // every graphics pipeline's desc, in create order
         PipelineCreates pipelineCreates;
-        // every compute pipeline's desc, in create order; `creates` and
-        // `failAt` count both kinds
+        // `creates` and `failAt` count both kinds
         ComputeCreates computeCreates;
         u32 computeDestroyed = 0;
         TextureCreates textureCreates;
         u32 texturesDestroyed = 0;
         BufferCreates bufferCreates;
-        // what GetCompletedFrame answers
         u64 completedFrame = 0;
         Reclaims deferred;
         FakeBuffer transient{TransientSize};
-        // bytes handed out, and how many slices
         u32 transientUsed = 0;
         u32 transientAllocations = 0;
 
@@ -224,7 +208,6 @@ namespace Crowy
             deferred.push_back(std::move(reclaim));
         }
 
-        // a stride is an alignment here, and strides are no powers of two
         RHIBufferSlice AllocateTransient(u32 size, u32 align) override {
             const auto offset = nextMul(transientUsed, align);
             CROWY_ASSERT(offset + size <= TransientSize);
@@ -243,7 +226,6 @@ namespace Crowy
             return Capabilities;
         }
 
-        // a reclaim may defer another, which waits for the next run
         void RunDeferred() {
             for(auto& reclaim: std::exchange(deferred, Reclaims{}))
                 reclaim();

@@ -1,6 +1,5 @@
 #pragma once
 
-// a structured buffer packs it tightly
 struct Vertex {
     float3 position;
     float3 normal;

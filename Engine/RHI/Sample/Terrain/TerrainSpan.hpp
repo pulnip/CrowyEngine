@@ -7,20 +7,18 @@
 
 namespace Crowy
 {
-    // one solid run along a column's height axis
     struct TerrainSpan {
         f32 yBottom, yTop;
     };
 
     struct TerrainSpanField {
-        // each column's runs are sorted by height and disjoint,
-        // which the wall mesher relies on
+        // each column's runs are sorted by height and disjoint
         std::vector<std::vector<TerrainSpan>> columns;
 
         std::span<const TerrainSpan> At(u32 x, u32 z) const {
             return columns[z * TERRAIN_CELLS_X + x];
         }
-        // outside the grid reads as air, so border columns emit outward walls
+        // outside the grid reads as air
         std::span<const TerrainSpan> AtOrAir(i32 x, i32 z) const {
             const auto xOutOfCell =
                 x < 0 || x >= static_cast<i32>(TERRAIN_CELLS_X);

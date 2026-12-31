@@ -14,12 +14,11 @@ namespace Crowy
     class MetalTexture final: public RHITexture {
     private:
         RefPtr<MTL::Texture> texture;
-        // null for a drawable-backed texture: that memory belongs to the
-        // layer, so nothing here allocated it and nothing frees it
+        // null for a drawable-backed texture, which the layer frees
         MetalAllocator* allocator = nullptr;
         MetalAllocation allocation{};
-        // views alias the base texture's heap allocation,
-        // so the heap's residency set covers them too
+        // views alias the base texture's heap allocation, so its residency set
+        // covers them
         std::unordered_map<RHITextureViewDesc, RefPtr<MTL::Texture>> views;
 
     public:
@@ -39,7 +38,7 @@ namespace Crowy
         u32 GetWidth() const noexcept override { return texture->width(); }
         u32 GetHeight() const noexcept override { return texture->height(); }
         u32 GetDepth() const noexcept override { return texture->depth(); }
-        // the overrides above would otherwise hide the per-mip overloads
+        // the overrides above hide the per-mip overloads
         using RHITexture::GetDepth;
         using RHITexture::GetHeight;
         using RHITexture::GetWidth;

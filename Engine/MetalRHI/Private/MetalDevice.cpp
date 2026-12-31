@@ -35,8 +35,7 @@ namespace Crowy
 {
     class MetalDevice final: public RHIDevice {
     private:
-        // a submitted frame's command buffers, held past their lists' next
-        // Begin until the frame completes and its GPU time is read back
+        // held past their lists' next Begin, until the GPU time is read back
         struct UntimedFrame {
             u64 frame = 0;
             std::vector<RefPtr<MTL::CommandBuffer>> cmdBuffers;
@@ -44,8 +43,7 @@ namespace Crowy
 
         RefPtr<MTL::Device> device;
         RefPtr<MTL::CommandQueue> commandQueue;
-        // every wave's last command buffer signals here; a recording that
-        // depends on prior waves waits on it, restoring queue-global sync
+        // every wave's last command buffer signals here
         RefPtr<MTL::Event> submissionEvent;
 
         MetalReservedSamplers samplers;
@@ -53,25 +51,22 @@ namespace Crowy
         MetalHeapPool privateHeap;
         MetalHeapPool sharedHeap;
 
-        // every resource below is allocated through this, so it has to
-        // outlive them - the staging buffer inside uploadRing included
+        // must outlive every resource below
         MetalAllocator allocator;
 
         AutoreleasePoolScope autoreleasePool;
 
         MetalCommandList uploadCmdList;
         bool uploadRecorded = false;
-        // creation staging: marked whenever the upload list goes out, with a
-        // submitted wave or through flushUploads
+        // marked whenever the upload list goes out
         UploadRing uploadRing;
-        // AllocateTransient's staging: marked only when a wave is submitted,
-        // so a flush never retires a slice an open recording still reads
+        // marked only when a wave is submitted, so a flush never retires a
+        // slice an open recording reads
         UploadRing transientRing;
 
-        // the device's one timeline: every submitted wave and every out-of-band
-        // signal takes the next value, on serialFence and submissionEvent alike
+        // the device's one timeline, on serialFence and submissionEvent alike
         u64 submissionSerial = 0;
-        // serial of the last wave that left un-acquired hand-off releases
+        // serial of the last wave that left un-acquired hand-offs
         u64 handoffSerial = 0;
 
         RAII<MetalFence> serialFence;
@@ -79,7 +74,6 @@ namespace Crowy
         RHIRetireQueue retireQueue;
         RHISubmitLedger ledger;
 
-        // in submission order; the upload list is never among them
         std::vector<UntimedFrame> untimedFrames;
         RHIGPUTimeHistory gpuTimes;
 
@@ -96,8 +90,8 @@ namespace Crowy
                   "SharedHeap"
               ),
               allocator(privateHeap, sharedHeap)
-              // binds references to members that initialize later - fine,
-              // the command list only reads them inside Begin()
+              // bound before those members are initialized; read only inside
+              // Begin()
               ,
               uploadCmdList(
                   commandQueue.get(),
@@ -137,8 +131,7 @@ namespace Crowy
                     flushUploads();
                 });
 
-            // no flush hook: only a submitted wave may retire a transient, so
-            // running out means the size is wrong, not that work is pending
+            // no flush hook: only a submitted wave may retire a transient
             auto transientBuffer = CreateBuffer(
                 RHIBufferCreateDesc{
                     .size = TransientStagingBytes,
@@ -213,18 +206,15 @@ namespace Crowy
         }
 
         void WaitIdle() override {
-            // signal fresh so this also waits on any GPU work queued
-            // after the last per-frame signal (e.g. swapchain Present)
+            // also waits for work queued after the last per-frame signal, such
+            // as Present
             signalSerial();
             serialFence->WaitCPU(submissionSerial, 0);
 
-            // all work up to the fresh signal is done, so this drains the
-            // queue instead of leaving stragglers for a Submit
             retireQueue.OnSubmit(submissionSerial);
             retireQueue.Collect(submissionSerial);
 
-            // the event can fire before a buffer's status says Completed, and
-            // nothing after the loop's last WaitIdle would read them again
+            // the event can fire before a buffer's status says Completed
             for(const auto& held: untimedFrames) {
                 for(const auto& cmdBuffer: held.cmdBuffers)
                     cmdBuffer->waitUntilCompleted();
@@ -251,7 +241,6 @@ namespace Crowy
             return {
                 .flipTextureV = true,
                 .clipSpaceMinZ = 0.0f,
-                // maximum pixel/block size of All RHIPixelFormat
                 .textureRowPitchAlign = 16,
                 .textureOffsetAlign = 16,
             };
@@ -339,14 +328,13 @@ namespace Crowy
             return texture;
         }
 
-        // Metal has no GetCopyableFootprints equivalent,
-        // so compute the staging-buffer footprint by hand.
+        // Metal has no GetCopyableFootprints equivalent
         u64 queryUploadLayout(
             const RHITextureCreateDesc& desc,
             std::span<RHISubresourceLayout> out
         ) {
-            // copyFromBuffer needs sourceOffset on a pixel or block size
-            // multiple; 256 covers every format
+            // copyFromBuffer needs sourceOffset on a multiple of the pixel or
+            // block size; 256 covers every format
             constexpr u64 offsetAlign = 256;
             const u32 blockDim = getBlockDim(desc.format);
 
@@ -361,7 +349,6 @@ namespace Crowy
 
                     totalBytes = nextMul(totalBytes, offsetAlign);
 
-                    // rowPitch == rowSize: Metal allows tight packing
                     out[slice * desc.mipLevels + mip] = RHISubresourceLayout{
                         .offset = totalBytes,
                         .rowPitch = rowSize,
@@ -389,8 +376,6 @@ namespace Crowy
                 static_cast<MetalCommandList*>(cmdLists.back())->Get();
             present(*lastCmdBuffer);
             serialFence->Encode(*lastCmdBuffer, ++submissionSerial);
-            // close the wave: later recordings that depend on it
-            // (lazy gates) wait on this value
             lastCmdBuffer->encodeSignalEvent(
                 submissionEvent.get(),
                 submissionSerial
@@ -421,8 +406,6 @@ namespace Crowy
             untimedFrames.push_back(std::move(held));
         }
 
-        // read here, on the submitting thread, once every command buffer of a
-        // frame completes; a frame that failed on the GPU gets no time
         void harvestGPUTimes() {
             usize harvested = 0;
             for(const auto& held: untimedFrames) {
@@ -433,7 +416,6 @@ namespace Crowy
                                MTL::CommandBufferStatusCompleted;
                     }
                 );
-                // one queue completes in order, so no later frame has either
                 if(!completed)
                     break;
 
@@ -462,8 +444,7 @@ namespace Crowy
             );
         }
 
-        // out-of-band signal (WaitIdle, flushUploads) that is not tied to a
-        // submitted wave, so it needs its own command buffer to carry it
+        // tied to no submitted wave, so it needs a command buffer of its own
         void signalSerial() {
             auto cmdBuffer = commandQueue->commandBuffer();
             serialFence->Encode(*cmdBuffer, ++submissionSerial);
@@ -475,8 +456,6 @@ namespace Crowy
             cmdBuffer->commit();
         }
 
-        // a wave that leaves unacquired hand-offs gates recordings that may
-        // overlap it; the upload list's are closed by ensureUploadCommit's wait
         void trackHandoffs(std::span<RHICommandList*> cmdLists) {
             for(auto cmdList: cmdLists) {
                 if(static_cast<MetalCommandList*>(cmdList)
@@ -501,15 +480,14 @@ namespace Crowy
                 auto mtlCmdList = uploadCmdList.Get();
                 mtlCmdList->commit();
                 // the wave's consumers were recorded before this buffer, so the
-                // event cannot order them; this is load-time work, so CPU-wait
+                // event cannot order them
                 mtlCmdList->waitUntilCompleted();
 
                 uploadRecorded = false;
             }
         }
 
-        // the upload ring's escape hatch, called inside UploadRing::Allocate
-        // before its caller records; the fresh signal gives the ring a serial
+        // called inside UploadRing::Allocate, before its caller records
         void flushUploads() {
             if(!uploadRecorded)
                 return;

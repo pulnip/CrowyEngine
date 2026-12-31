@@ -46,7 +46,8 @@ namespace
             debugController->EnableDebugLayer();
             dxgiFactoryFlags |= DXGI_CREATE_FACTORY_DEBUG;
 
-            // validates descriptor-heap indexing and indirect argument reads
+            // CROWY_D3D_GBV=1 validates descriptor indexing and indirect
+            // arguments
             if(std::getenv("CROWY_D3D_GBV") != nullptr) {
                 RefPtr<ID3D12Debug5> debug5;
                 if(SUCCEEDED(debugController.As(&debug5))) {
@@ -177,8 +178,6 @@ namespace
         };
     }
 
-    // mirrors debug-layer messages to stderr so a headless run
-    // (e.g. Tools/smoke_run.ps1) can see the cause in its log
     void CALLBACK debugMessageToStderr(
         D3D12_MESSAGE_CATEGORY,
         D3D12_MESSAGE_SEVERITY severity,
@@ -192,8 +191,7 @@ namespace
         std::println(stderr, "{}: {}", label, description);
     }
 
-    // with CROWY_D3D_DEBUG_BREAK, a validation error breaks, and without a
-    // debugger that aborts, so a smoke run exits nonzero like MTL_DEBUG_LAYER
+    // without a debugger the break aborts, so a smoke run exits nonzero
     void setupValidationBreak(Crowy::Device& device) {
         using namespace Crowy;
 
@@ -269,8 +267,6 @@ namespace
         return static_cast<Crowy::f64>(frequency);
     }
 
-    // one draw argument per signature, so creation needs no root signature
-    // and no root argument changes per draw
     auto createDrawSignature(Crowy::Device& device) {
         using namespace Crowy;
 
@@ -391,7 +387,8 @@ namespace
             .MipLODBias = desc.mipLODBias,
             .MaxAnisotropy = desc.maxAnisotropy,
             .ComparisonFunc = convert(desc.compareFunc),
-            // a static sampler has fixed border colors: borderColor is dropped
+            // a static sampler has fixed border colors, so borderColor is
+            // dropped
             .BorderColor = D3D12_STATIC_BORDER_COLOR_OPAQUE_BLACK,
             .MinLOD = desc.minLOD,
             .MaxLOD = desc.maxLOD,
@@ -472,8 +469,6 @@ namespace Crowy
 {
     class DX12Device final: public RHIDevice {
     private:
-        // a submitted frame's lists, kept as the timestamp slots they left:
-        // readable once `serial` completes, whether or not the lists live on
         struct UntimedFrame {
             u64 frame = 0;
             u64 serial = 0;
@@ -485,8 +480,7 @@ namespace Crowy
         RefPtr<CommandQueue> commandQueue = nullptr;
         f64 timestampFrequency = 0.0;
 
-        // descriptor indices retire through here too, so this must outlive
-        // every DX12DescriptorHeapAllocator below
+        // must outlive every DX12DescriptorHeapAllocator below
         RHIRetireQueue retireQueue;
 
         DX12DescriptorHeapAllocatorRAII cbvsrvuavHeap = nullptr;
@@ -498,27 +492,23 @@ namespace Crowy
         RefPtr<CommandSignature> drawIndexedSignature;
         const DX12Capabilities dx12Capabilities;
 
-        // every resource below is allocated through this, so it has to
-        // outlive them - the staging buffer inside uploadRing included
+        // must outlive every resource below
         DX12Allocator allocator;
 
         RAII<DX12CommandList> uploadCmdList;
         bool uploadRecorded = false;
-        // creation staging: marked whenever the upload list goes out, with a
-        // submitted batch or through flushUploads
+        // marked whenever the upload list goes out
         UploadRing uploadRing;
-        // AllocateTransient's staging: marked only when a batch is submitted,
-        // so a flush never retires a slice an open recording still reads
+        // marked only when a batch is submitted, so a flush never retires a
+        // slice an open recording reads
         UploadRing transientRing;
 
         RAII<DX12Fence> serialFence;
-        // the device's one timeline: every submitted batch and every
-        // out-of-band signal (WaitIdle) takes the next value
+        // the device's one timeline: batches and out-of-band signals alike
         u64 serial = 0;
         RHIFrameTimeline timeline;
         RHISubmitLedger ledger;
 
-        // in submission order; the upload list is never among them
         std::vector<UntimedFrame> untimedFrames;
         RHIGPUTimeHistory gpuTimes;
 
@@ -583,8 +573,7 @@ namespace Crowy
                     flushUploads();
                 });
 
-            // no flush hook: only a submitted batch may retire a transient, so
-            // running out means the size is wrong, not that work is pending
+            // no flush hook: only a submitted batch may retire a transient
             auto transientBuffer = CreateBuffer(
                 RHIBufferCreateDesc{
                     .size = TransientStagingBytes,
@@ -662,13 +651,11 @@ namespace Crowy
         }
 
         void WaitIdle() override {
-            // signal fresh so this also waits on any GPU work queued
-            // after the last per-frame signal (e.g. swapchain Present)
+            // also waits for work queued after the last per-frame signal, such
+            // as Present
             signalSerial();
             serialFence->WaitCPU(serial, 0);
 
-            // all work up to the fresh signal is done, so this drains the
-            // queue instead of leaving stragglers for a Submit
             retireQueue.OnSubmit(serial);
             retireQueue.Collect(serial);
             harvestGPUTimes(serial);
@@ -854,12 +841,9 @@ namespace Crowy
             untimedFrames.push_back(std::move(held));
         }
 
-        // each list resolved its timestamps into its readback as the batch
-        // ran, so a completed serial is all a frame needs before reading
         void harvestGPUTimes(u64 completed) {
             usize harvested = 0;
             for(const auto& held: untimedFrames) {
-                // serials grow with frames
                 if(held.serial > completed)
                     break;
 
@@ -878,8 +862,6 @@ namespace Crowy
             );
         }
 
-        // mapped per read with the range read, so the CPU cache is
-        // invalidated for exactly the two values
         RHIGPUInterval readTimestamps(
             const DX12CommandList::TimestampSlot& stamp
         ) const {
@@ -909,32 +891,25 @@ namespace Crowy
 
         void ensureUploadBegin() {
             if(!uploadRecorded) {
-                // each Upload* helper opens its own copy pass
                 uploadCmdList->Begin();
                 uploadRecorded = true;
             }
         }
 
-        // the upload ring's escape hatch, called inside UploadRing::Allocate
-        // before its caller records: earlier uploads go out, the list reopens
+        // called inside UploadRing::Allocate, before its caller records
         void flushUploads() {
             if(!uploadRecorded)
                 return;
 
-            // the upload list alone, marking only its own ring: transients and
-            // deferred retires wait for the batch they were recorded for
             executeCommandLists(std::span<RHICommandList*>{}, serial + 1);
             signalSerial();
             uploadRing.OnSubmit(serial);
-            // creation uploads are load-time work, so drain them at once;
-            // the next Begin() would otherwise wait on its allocator's stamp
             serialFence->WaitCPU(serial, 0);
 
             ensureUploadBegin();
         }
 
-        // `batchSerial` is the serial the caller signals right after; every
-        // list executed here, the upload list included, is stamped with it
+        // `batchSerial` is what the caller signals right after
         void executeCommandLists(
             std::span<RHICommandList*> cmdLists,
             u64 batchSerial
@@ -944,8 +919,6 @@ namespace Crowy
                 recordedUploadCmdListCount + cmdLists.size()
             );
             if(uploadRecorded) {
-                // Close completes the upload releases nobody acquired here -
-                // the consumers live in the command lists submitted after
                 uploadCmdList->Close();
                 uploadCmdList->MarkSubmitted(batchSerial);
                 dxCmdLists[0] = uploadCmdList->Get();

@@ -22,8 +22,6 @@ namespace Crowy
     MetalHeapPool& MetalAllocator::poolFor(RHIMemoryType memory) const {
         using enum RHIMemoryType;
 
-        // Upload and Readback are both CPU-visible, which on Metal is one
-        // storage mode rather than two heap types
         return memory == GPUOnly || memory == Transient ? privateHeap
                                                         : sharedHeap;
     }

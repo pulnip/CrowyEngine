@@ -16,17 +16,14 @@
 
 namespace Crowy
 {
-    // what the backends check when they pair barrier halves
     enum class FakeRule : u8 {
         // an acquire with real producer work and no crossSubmission meets no
-        // parked
-        // release newer than its texture's last attachment, the pass it would
-        // skip
+        // parked release newer than its texture's last attachment
         UnmatchedAcquire,
         // a range released again while its earlier release is unconsumed
         StaleRelease,
-        // an attachment with no acquire of it at its pass's begin, or one
-        // into another usage: only that acquire's fence orders a Metal encoder
+        // an attachment with no acquire of it at its pass's begin, or one into
+        // another usage
         UnacquiredAttachment,
         // a half whose layoutBefore is not the texture's layout
         Layout,
@@ -39,13 +36,12 @@ namespace Crowy
 
     struct FakeViolation {
         FakeRule rule = FakeRule::UnmatchedAcquire;
-        // the pass it happened in, counted from the list's Begin
         usize pass = 0;
         Str what;
     };
 
-    // pairs barrier halves as both backends do; a broken pairing rule is a
-    // violation rather than an abort, so a test can break one on purpose
+    // a broken pairing rule is a violation, not an abort, so a test can break
+    // one on purpose
     class FakeCommandList final: public RHICommandList {
     public:
         struct ConstantBufferSet {
@@ -64,7 +60,6 @@ namespace Crowy
         using Log = std::vector<Str>;
 
         struct RecordedPass {
-            // the event open when it began
             Str event;
             ColorAttachments colors;
             std::optional<RHIDepthAttachment> depth;
@@ -103,9 +98,7 @@ namespace Crowy
         using RecordedBufferCopies = std::vector<RecordedBufferCopy>;
 
         struct RecordedBlitPass {
-            // the event opened inside it
             Str event;
-            // how many render passes this list recorded before it
             usize after = 0;
             TextureBarriers acquires;
             BufferBarriers bufferAcquires;
@@ -119,7 +112,6 @@ namespace Crowy
             RHIComputePipelineState* pipeline = nullptr;
             // threads, not groups
             Size3D threads;
-            // the push set last before it
             Bytes push;
         };
 
@@ -127,16 +119,13 @@ namespace Crowy
         using DispatchBarriers = std::vector<BufferBarriers>;
 
         struct RecordedComputePass {
-            // the event open when it began
             Str event;
-            // how many render passes this list recorded before it
             usize after = 0;
             TextureBarriers acquires;
             BufferBarriers bufferAcquires;
             TextureBarriers releases;
             BufferBarriers bufferReleases;
             RecordedDispatches dispatches;
-            // per DispatchBarrier, its buffer halves
             DispatchBarriers dispatchBarriers;
             // "pipeline", "push", "cb <slot>", "dispatch", "barrier", in call
             // order
@@ -153,7 +142,6 @@ namespace Crowy
         struct Parked {
             Barrier barrier;
             bool consumed = false;
-            // the pass whose end released it
             usize pass = 0;
         };
 
@@ -165,23 +153,18 @@ namespace Crowy
         using AttachedPasses = std::unordered_map<RHITexture*, usize>;
 
     public:
-        // this list's passes since its last Begin
         RecordedPasses passes;
         RecordedBlitPasses blitPasses;
         RecordedComputePasses computePasses;
-        // every broken rule since construction
         Violations violations;
-        // the releases nothing consumed, listed at the last Close
         TextureBarriers unconsumedAtClose;
         BufferBarriers unconsumedBuffersAtClose;
 
     private:
-        // layouts outlive a Begin: a texture starts Undefined and keeps what
-        // the last transition left it in
+        // layouts outlive a Begin
         Layouts layouts;
         ParkedTextures parkedTextures;
         ParkedBuffers parkedBuffers;
-        // each texture's latest pass as an attachment, since Begin
         AttachedPasses lastAttached;
         Str openEvent;
         RHIComputePipelineState* computePipeline = nullptr;
@@ -209,8 +192,6 @@ namespace Crowy
         }
 
         void close() override {
-            // D3D12 completes each at Close; Metal parks it for the next
-            // submission, which only a cross-submission acquire waits on
             unconsumedAtClose.clear();
             unconsumedBuffersAtClose.clear();
             for(auto& [texture, entries]: parkedTextures) {
@@ -497,7 +478,6 @@ namespace Crowy
                 passes.back().log.push_back(std::format("marker {}", name));
         }
 
-        // a blit pass counts as the render pass before it
         usize currentPass() const {
             return passes.empty() ? 0 : passes.size() - 1;
         }
@@ -528,7 +508,6 @@ namespace Crowy
                             "than the texture's last attachment"
                         );
                     }
-                    // an identical second acquire matches the same release
                     if(!parked->consumed) {
                         parked->consumed = true;
                         layouts[half.texture] = half.layoutAfter;
@@ -584,7 +563,6 @@ namespace Crowy
                         "a release names a layout the texture is not in"
                     );
                 }
-                // self-contained, like RenderTarget -> Present
                 if(half.syncAfter == RHIBarrierSync::None) {
                     layouts[half.texture] = half.layoutAfter;
                     continue;
@@ -601,7 +579,6 @@ namespace Crowy
                             "a range is released again before anything "
                             "acquired its earlier release"
                         );
-                        // D3D12 completes the earlier one here
                         layouts[half.texture] = entry.barrier.layoutAfter;
                     }
                     entry = Parked<RHITextureBarrier>{

@@ -4,14 +4,11 @@
 
 namespace Crowy
 {
-    // work that scales with the draw count instead of the pass count is the
-    // D3D11 immediate-context habit leaking into a D3D12 backend
     struct RHIFrameStats {
-        // one per recorded command list. on DX12 this is also how often
-        // the descriptor heaps and the root signatures get rebound
+        // on D3D12, also how often the descriptor heaps and root signatures are
+        // rebound
         u32 commandListBeginCount = 0;
-        // pool misses. steady state must be 0 - anything else means a
-        // command list and its allocators are built every single frame
+        // 0 in the steady state
         u32 commandListCreateCount = 0;
 
         u32 renderPassCount = 0;
@@ -28,8 +25,8 @@ namespace Crowy
         u32 constantBufferSetCount = 0;
         u32 pushConstantSetCount = 0;
 
-        // edges the frontend asked for, not the barriers a backend emits:
-        // DX12 fuses adjacent ones. O(pass) is healthy, O(draw) is not
+        // edges asked for, not the barriers a backend emits; should grow with
+        // the passes, not the draws
         u32 barrierEdgeCount = 0;
 
         RHIFrameStats& operator+=(const RHIFrameStats& rhs) noexcept {
@@ -57,16 +54,13 @@ namespace Crowy
     };
 }
 
-// Counters and section timers.
-// Every file that tests this includes this header.
+// every file that tests this must include this header
 #if CROWY_BENCHMARK || CROWY_DEBUG_BUILD
 #define CROWY_FRAME_STATS 1
 #else
 #define CROWY_FRAME_STATS 0
 #endif
 
-// Counting helpers for RHICommandList, which owns a member named `stats`.
-// Off, they leave nothing behind: no member, no reset, no increment.
 #if CROWY_FRAME_STATS
 #define CROWY_STAT(field) (++(stats.field))
 #define CROWY_STAT_ADD(field, n) ((stats.field) += static_cast<Crowy::u32>(n))

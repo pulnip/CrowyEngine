@@ -24,7 +24,6 @@ void cs_main(uint tid: SV_DispatchThreadID) {
 
     float3 position = points[tid].xyz;
 
-    // reported separately so a mismatch points at fbm or cave noise
     float baseHeight = terrainBaseHeight(position.x, position.z, resource.params);
     float density = terrainDensity(
         position,

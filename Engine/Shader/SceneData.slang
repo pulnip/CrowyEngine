@@ -32,10 +32,10 @@ struct MaterialData{
     uint _pad;
 };
 
-// a row of the frame's texture table; map ID n reads row n - 1
+// map ID n reads row n - 1
 struct TextureData{
     DescriptorHandle<Texture2D> texture;
-    // a TextureSampler: StaticSamplers order
+    // StaticSamplers order
     uint sampler;
     uint _pad;
 };
@@ -56,18 +56,16 @@ struct LightData{
     float shadowNormalBias;
 };
 
-// per-draw data rides in draws[drawID], never here
 struct ScenePush{
     DescriptorHandle<StructuredBuffer<DrawData>> draws;
     DescriptorHandle<StructuredBuffer<MaterialData>> materials;
     DescriptorHandle<StructuredBuffer<Vertex>> vertices;
-    // row 0 of this frame's slice inside the shared transient buffer
+    // row 0 of this frame's slice of the shared transient buffer
     uint drawBase;
     uint materialBase;
     DescriptorHandle<StructuredBuffer<LightData>> lights;
     uint lightBase;
     uint lightCount;
-    // the directional shadow map, in a pass that reads it
     DescriptorHandle<Texture2D<float>> shadowMap;
     DescriptorHandle<StructuredBuffer<TextureData>> textures;
     uint textureBase;
@@ -85,8 +83,8 @@ DrawData loadDraw(uint drawID){
     return draws[pass.drawBase + drawID];
 }
 
-// Metal folds the draw's baseVertex into SV_VertexID and D3D12 does not,
-// so the pool row comes from the draw (VertexPullSpike checks it)
+// Metal folds the draw's baseVertex into SV_VertexID and D3D12 does not
+// (VertexPullSpike)
 Vertex loadVertex(DrawData draw, uint vertexID){
     StructuredBuffer<Vertex> vertices = pass.vertices;
 
@@ -99,7 +97,7 @@ MaterialData loadMaterial(uint materialIndex){
     return materials[pass.materialBase + materialIndex];
 }
 
-// a map ID's row; 0 names no texture and is never loaded
+// 0 names no texture
 TextureData loadTexture(uint mapID){
     StructuredBuffer<TextureData> textures = pass.textures;
 

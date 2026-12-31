@@ -17,7 +17,6 @@ struct VertexOut{
 
 [shader("vertex")]
 VertexOut vs_main(uint vertexID: SV_VertexID) {
-    // TriangleStrip, Clockwise to Front-Face
     static const float2 ndc[4] = {
         float2(-1.0,  1.0), float2(1.0,  1.0),
         float2(-1.0, -1.0), float2(1.0, -1.0)
@@ -50,7 +49,6 @@ float4 fs_normal(VertexOut input) : SV_Target {
     float z = sqrt(saturate(1.0 - dot(xy, xy)));
     float3 linear = 0.5 * float3(xy, z) + 0.5;
 
-    // cancels the backbuffer's color space conversion, so the raw value shows
     return float4(srgb2linearApprox(linear), 1.0);
 }
 

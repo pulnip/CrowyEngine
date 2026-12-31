@@ -24,8 +24,8 @@ namespace Crowy
         auto Get() { return sampler.get(); }
     };
 
-    // slang cannot express Metal static samplers, so the StaticSamplers table
-    // is bound per encoder at the indices of the Sampler.slang globals
+    // slang cannot express Metal static samplers, so these are bound at the
+    // indices of Sampler.slang's globals
     class MetalReservedSamplers final {
     private:
         std::vector<MetalSampler> samplers;
@@ -38,7 +38,6 @@ namespace Crowy
             }
         }
 
-        // samplerIndex: index into StaticSamplers
         MTL::SamplerState* Get(u32 samplerIndex) {
             return samplers[samplerIndex].Get();
         }

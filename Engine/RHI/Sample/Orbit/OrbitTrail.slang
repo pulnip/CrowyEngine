@@ -3,36 +3,33 @@
 
 // Mirrors TrailPush in OrbitFrame.cpp.
 struct TrailPush{
-    DescriptorHandle<StructuredBuffer<float3>> samples;   //  0
-    DescriptorHandle<StructuredBuffer<BodyDraw>> bodies;  //  8
-    float viewportX;                                      // 16
-    float viewportY;                                      // 20
-    float thicknessPx;                                    // 24
+    DescriptorHandle<StructuredBuffer<float3>> samples;
+    DescriptorHandle<StructuredBuffer<BodyDraw>> bodies;
+    float viewportX;
+    float viewportY;
+    float thicknessPx;
     // 0 geocentric, 1 heliocentric
-    float alpha;                                          // 28
-    uint head;                                            // 32
-    uint capacity;                                        // 36
-    float markerRadiusPx;                                 // 40
+    float alpha;
+    uint head;
+    uint capacity;
+    float markerRadiusPx;
     // 0 inertial, 1 co-rotating with Earth
-    float frameLock;                                      // 44
-    // -frameLock * Earth's unwrapped longitude at the newest sample, reduced on
-    // the CPU in double
-    float frameLockBase;                                  // 48
-    float earthRadPerDay;                                 // 52
-    float dayPerSample;                                   // 56
-    float beltRadiusPx;                                   // 60
-    DescriptorHandle<StructuredBuffer<float3>> belt;      // 64
-    float beltAlpha;                                      // 72
-    uint beltBase;                                        // 76
-    // written by cs_trail_args with the draw arguments, so the fade and the
-    // instance count cannot drift
-    DescriptorHandle<StructuredBuffer<uint>> segCounts;   // 80
+    float frameLock;
+    // -frameLock * Earth's unwrapped longitude at the newest sample
+    float frameLockBase;
+    float earthRadPerDay;
+    float dayPerSample;
+    float beltRadiusPx;
+    DescriptorHandle<StructuredBuffer<float3>> belt;
+    float beltAlpha;
+    uint beltBase;
+    // written by cs_trail_args
+    DescriptorHandle<StructuredBuffer<uint>> segCounts;
 };
 
 [[vk::push_constant]]
 ConstantBuffer<TrailPush> push : register(b0);
 
-// SetGraphicsConstantBuffer slot 0; the push constants own b0
 cbuffer frame : register(b1) {
     float4x4 viewProj;
 };
@@ -56,8 +53,8 @@ uint slotForAge(uint age){
     return (push.head + push.capacity - 1 - age) % push.capacity;
 }
 
-// atan2's yearly 2*pi jump times a fractional frameLock tears the trail, so the
-// angle is the CPU's unwrapped base plus the angle swept since that sample.
+// atan2's yearly 2 pi jump times a fractional frameLock tears the trail, so the
+// base comes unwrapped
 float frameRotation(float3 earthThen, float3 earthNow, uint age){
     const float meanSwept = push.earthRadPerDay *
         float(age) * push.dayPerSample;
@@ -86,8 +83,7 @@ float3 toFrame(float3 p, float3 earthThen, uint age){
     return out;
 }
 
-// Earth from that sample's own instant: the current one would only slide each
-// orbit sideways and leave its shape untouched.
+// Earth from that sample's own instant
 float3 framePosition(uint age, uint bodyIdx){
     StructuredBuffer<float3> samples = push.samples;
 
@@ -131,7 +127,6 @@ float4 fs_main(VertexOut input) : SV_Target {
     return input.color;
 }
 
-// one instance per body: with no per-draw data, the instance is the body
 [shader("vertex")]
 MarkerOut vs_marker(
     uint vertexID : SV_VertexID,
@@ -141,7 +136,6 @@ MarkerOut vs_marker(
     const BodyDraw body = bodies[bodyIdx];
     StructuredBuffer<uint> segCounts = push.segCounts;
 
-    // a body switched off in the panel has no segments
     if(segCounts[bodyIdx] == 0){
         MarkerOut culled;
         culled.position = float4(0.0, 0.0, 0.0, 1.0);
@@ -169,7 +163,6 @@ MarkerOut vs_marker(
     return output;
 }
 
-// no belt trails: a few thousand overlapping ones would be a grey smear
 [shader("vertex")]
 MarkerOut vs_belt(
     uint vertexID : SV_VertexID,

@@ -13,8 +13,8 @@ struct TerrainParams {
     float heightBase;
     float heightAmp;
     float caveFreq;
-    // TODO: caveThreshold and caveStrength are a ridge in parameter space,
-    // not independent knobs - 0.45/80 and 0.50/120 both carve about 14%.
+    // caveThreshold and caveStrength are not independent: 0.45/80 and 0.50/120
+    // both carve about 14%
     float caveThreshold;
     float caveStrength;
 };
@@ -28,14 +28,13 @@ float terrainBaseHeight(float x, float z, TerrainParams params) {
     );
 }
 
-// spelled out to match the C++ side expression exactly
+// spelled out to match TerrainDensity.hpp exactly
 float terrainSmoothstep(float min, float max, float x) {
     float t = clamp((x - min) / (max - min), 0.0f, 1.0f);
 
     return t * t * (3.0f - 2.0f * t);
 }
 
-// fades at both ends so caves never breach the floor or the surface
 float terrainCaveMask(float y, float baseHeight) {
     static const float TERRAIN_CAVE_FADE = 4.0f;
 
@@ -65,7 +64,6 @@ float terrainDensity(
 
     float solid = baseHeight - position.y;
 
-    // remapped to [0, 1] so caveThreshold reads as a fraction
     float cave = 0.5f + 0.5f * perlin(
         position.x * params.caveFreq,
         position.y * params.caveFreq,

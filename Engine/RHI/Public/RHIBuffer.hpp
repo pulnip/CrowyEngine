@@ -37,8 +37,7 @@ namespace Crowy
 
         virtual u32 GetSize() const noexcept = 0;
 
-        // Persistently mapped storage, or null when the CPU cannot reach it.
-        // Feeds RHIBufferSlice::cpuPtr; prefer Upload/Download elsewhere.
+        // null when the CPU cannot reach it
         virtual void* GetMappedPtr() noexcept = 0;
 
         u64 GetReadableID(const RHIBufferViewDesc& view) {

@@ -158,7 +158,6 @@ namespace Crowy
         }
 
         if(acquired == nullptr) {
-            // dedicated heap
             acquired = addHeapLocked(sizeAlign.size);
         }
 

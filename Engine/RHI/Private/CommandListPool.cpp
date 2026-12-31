@@ -20,8 +20,6 @@ namespace Crowy
         );
         this->frame = frame;
 
-        // the lists stay: the pacer guarantees frame N - FramesInFlight,
-        // their last user, has completed, so Begin() may reset them
         auto& slot = slots[currentIndex()];
         slot.nextIndex = 0;
 
@@ -52,15 +50,11 @@ namespace Crowy
         auto& slot = slots[currentIndex()];
 
         if(slot.nextIndex == 0) [[unlikely]] {
-            // one empty list is submitted when no renderer recorded one this
-            // frame
             auto& cmdList = Acquire();
             cmdList.Begin();
             cmdList.Close();
         }
 
-        // cmdLists is a high-water mark now, so only what was handed out
-        // this frame gets submitted
         std::vector<RHICommandList*> cmdLists(slot.nextIndex);
         for(usize i = 0; i < cmdLists.size(); ++i) {
             cmdLists[i] = slot.cmdLists[i].get();

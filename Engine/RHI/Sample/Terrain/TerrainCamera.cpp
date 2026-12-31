@@ -11,8 +11,7 @@ namespace
 
     constexpr f32 FOV_Y = std::numbers::pi_v<f32> / 3;
     constexpr f32 NEAR_Z = 0.1f, FAR_Z = 500.0f;
-    // world units per second; the grid is 128 across, so this crosses it in
-    // about three seconds
+    // world units per second
     constexpr f32 MOVE_SPEED = 40.0f;
     constexpr f32 LOOK_SENSITIVITY = 0.003f;
 
@@ -25,7 +24,6 @@ namespace Crowy
         if(input.IsKeyDown(MouseButton::RButton)) {
             const auto dpos = input.GetMouseDPos();
             yaw += dpos.x * LOOK_SENSITIVITY;
-            // straight up would leave the yaw axis undefined
             pitch = std::clamp(
                 pitch + dpos.y * LOOK_SENSITIVITY,
                 -PITCH_LIMIT,
@@ -51,7 +49,6 @@ namespace Crowy
         const auto right = static_cast<Vec3>(rot[0]);
         const auto forward = static_cast<Vec3>(rot[2]);
 
-        // up stays world up, so looking down does not sink the climb
         const auto direction = normalize(
             right * moveInput.x + unitY() * moveInput.y + forward * moveInput.z
         );

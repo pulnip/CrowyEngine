@@ -84,8 +84,6 @@ namespace Crowy
             );
             indexCount = static_cast<u32>(boxMesh.indices.size());
 
-            // normal map: a gentle bevel per plank, for shading. height map: a
-            // sharp notch that also carries frame and brace, for displacement
             auto diffuseImage = LoadImage(
                 resolveContentPath("Assets/3crates/crate1/crate1_diffuse.ktx2")
             );
@@ -138,7 +136,6 @@ namespace Crowy
             if(!input.IsKeyDown(MouseButton::RButton))
                 return;
 
-            // radian per pixel
             constexpr f32 SENSITIVITY = 0.003f;
 
             const auto dpos = input.GetMouseDPos();

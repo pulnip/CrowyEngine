@@ -265,7 +265,6 @@ namespace Crowy
                 shaderProgram.GetUsedSamplers(entryPoint)
             );
 
-            // fragment entry point lives in the same program
             if(desc.fragmentShader && desc.fragmentShader->path == filePath) {
                 fsSamplers = resolveSamplers(
                     samplers,
@@ -413,8 +412,6 @@ namespace Crowy
             throw std::runtime_error(msg);
         }
 
-        // which buffer indices each stage actually reads,
-        // command list can skip bindings a stage never uses
         vsUsedBuffers = collectUsedBuffers(refl->vertexBindings());
         fsUsedBuffers = collectUsedBuffers(refl->fragmentBindings());
     }

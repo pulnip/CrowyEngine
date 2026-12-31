@@ -6,7 +6,6 @@ struct VertexOut {
 
 [shader("vertex")]
 VertexOut vs_main(uint vertexID: SV_VertexID) {
-    // TriangleStrip, Clockwise to Front-Face
     static const float2 ndc[4] = {
         float2(-1.0,  1.0), float2(1.0,  1.0),
         float2(-1.0, -1.0), float2(1.0, -1.0)
@@ -95,7 +94,7 @@ float4 fs_main(VertexOut input) : SV_Target {
 
     float3 baseColor = blackbodyRadiation(temp);
 
-    // brightness (Stefan-Boltzmann)
+    // Stefan-Boltzmann
     float rPeak = (49.0 / 36.0) * diskInner;
     float xPeak = diskInner / rPeak;
     float peakTemp = maxTempKelvin * pow(xPeak, 0.75) * pow(1.0 - sqrt(xPeak), 0.25);
