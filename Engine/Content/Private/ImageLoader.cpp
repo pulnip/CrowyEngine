@@ -121,7 +121,7 @@ namespace
                     RHISubresourceData{
                         .data = ptrAdd(imageData.blob.data(), offset),
                         .rowPitch = getRowPitch(imageData.format, mipW)
-                    };
+                };
             }
         }
 

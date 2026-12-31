@@ -36,13 +36,8 @@ namespace Crowy
 }
 
 #define LOG_IMPL(level, category, fmt, ...)                                    \
-    Crowy::Log(                                                                \
-        level,                                                                 \
-        category,                                                              \
-        std::source_location::current(),                                       \
-        fmt,                                                                   \
-        ##__VA_ARGS__                                                          \
-    )
+    Crowy::                                                                    \
+        Log(level, category, std::source_location::current(), fmt, ##__VA_ARGS__)
 
 #define LOG_TRACE(category, fmt, ...)                                          \
     LOG_IMPL(Crowy::LogLevel::Trace, category, fmt, ##__VA_ARGS__)
