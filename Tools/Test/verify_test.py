@@ -23,8 +23,8 @@ from verify import Change
 
 def checks_of(path, added=(), removed=()):
     change = Change("M", path, list(added), list(removed))
-    checks, _, unknown = verify.choose([change])
-    return None if unknown else checks
+    picks, _, unknown = verify.choose([change])
+    return None if unknown else picks[path]
 
 
 def criteria_of(*changes):
@@ -96,7 +96,7 @@ class Rows(unittest.TestCase):
             if target and path.is_relative_to(verify.ROOT):
                 sources.setdefault(target[1], set()).add(
                     path.relative_to(verify.ROOT).as_posix())
-        for test, labels in verify.registered_tests().items():
+        for test, labels in verify.registered_tests()[0].items():
             if "unit" in labels:
                 continue
             own = {path for path in sources.get(test, ())
@@ -164,6 +164,59 @@ class Criteria(unittest.TestCase):
             "M", self.TEST, ["TEST(Math, DISABLED_Adds) {"], []))
         self.assertMoved("test declaration removed", Change(
             "M", "Engine/RHI/Spike/CMakeLists.txt", [], ["TEST render"]))
+
+
+class Reach(unittest.TestCase):
+    TESTS = {"CoreTest": {"unit"}, "WorldTest": {"unit"}, "Spike": {"render"}}
+    BUILT = {"CoreTest": {"Engine/Core/Public/HandleMap.hpp"},
+             "WorldTest": {"Engine/Core/Public/HandleMap.hpp",
+                           "Engine/World/Private/World.cpp"},
+             "Spike": {"Engine/Render/Private/FrameGraph.cpp"}}
+
+    def reached(self, path, status="M"):
+        changes = [Change(status, path, [], [])]
+        picks = verify.choose(changes)[0]
+        return verify.reached(changes, picks, self.TESTS, self.BUILT)
+
+    def test_a_source_reaches_the_tests_built_from_it(self):
+        self.assertEqual(self.reached("Engine/World/Private/World.cpp"),
+                         {"WorldTest"})
+        self.assertEqual(self.reached("Engine/Core/Public/HandleMap.hpp"),
+                         {"CoreTest", "WorldTest"})
+        self.assertEqual(self.reached("Engine/Render/Private/FrameGraph.cpp"),
+                         {"Spike"})
+
+    def test_what_a_test_may_read_reaches_all_its_row_picks(self):
+        for path in ("Engine/Shader/PBR.slang", "Engine/Shader/Shared.h",
+                     "Engine/Render/Spike/Golden/Spike.dx12.png"):
+            self.assertEqual(self.reached(path), set(self.TESTS), path)
+        self.assertEqual(self.reached("CMakeLists.txt"),
+                         {"CoreTest", "WorldTest"})
+        self.assertEqual(
+            self.reached("Engine/Render/Private/Gone.cpp", "D"),
+            set(self.TESTS))
+
+    def test_what_no_test_reads_reaches_none(self):
+        for path in ("docs/rules.md", "CLAUDE.md", "Tools/build.ps1",
+                     ".clang-format"):
+            self.assertEqual(self.reached(path), set(), path)
+
+    def test_a_runner_reaches_what_it_runs(self):
+        self.assertEqual(self.reached("Tools/smoke_run.ps1"), {"Spike"})
+
+    def test_the_build_knows_its_sources(self):
+        """Needs a Debug build tree, and fails without one."""
+        labels, programs = verify.registered_tests()
+        built = verify.built_from(programs)
+        self.assertEqual([test for test in labels if not built[test]], [])
+        self.assertIn("Engine/World/Private/World.cpp",
+                      built["CrowyWorldTest"])
+        self.assertIn("Engine/Core/Public/Primitives.hpp",
+                      built["CrowyWorldTest"])
+        self.assertNotIn("Engine/World/Private/World.cpp",
+                         built["CrowyCoreTest"])
+        self.assertIn("Engine/Content/Check/ImageCompareCheck.cpp",
+                      built["TexturedSpike"])
 
 
 class Shaders(unittest.TestCase):

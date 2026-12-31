@@ -10,8 +10,11 @@ working tree: committed, staged, unstaged and untracked. Each path takes the
 first row of RULES it matches; a path no row matches fails the run, so a new
 folder cannot go unchecked.
 
+A `skip` line names a test the change cannot reach: none of the changed C++
+files is built into it, and nothing it may read while running has changed.
+
 The last line is the result, and the exit code repeats it:
-    0 PASS        every check ran and passed
+    0 PASS        every check the change can reach ran and passed
     1 FAIL        a check failed, or could not be chosen: fix the code, never
                   the check
     2 OWNER       the checks passed, but the change moves what passing means:
@@ -29,6 +32,7 @@ the files that were verified.
 import argparse
 import collections
 import datetime
+import functools
 import json
 import os
 import re
@@ -38,6 +42,7 @@ import sys
 import tempfile
 import time
 import xml.etree.ElementTree as ElementTree
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -45,7 +50,7 @@ WINDOWS = os.name == "nt"
 
 # A check is a ctest label, "test:<name>", "script:<Tools/ name without its
 # extension>" or "hand:<what a person has to do>". Every run also builds,
-# runs `unit` and checks the format of the changed C++ files.
+# picks `unit` and checks the format of the changed C++ files.
 APP = {"app"}
 DEVICE = {"gpu", "render"}
 SCENARIO = {"scenario", "test:PhysicsPlayground"}
@@ -111,6 +116,9 @@ RULES = [
         set(),
     ),
 ]
+
+# no test is built from these or reads them
+UNREAD = re.compile(r"(docs|Tools|\.claude|\.vscode)/|[^/]+\.md$|\.[^/]+$|LICENSE$")
 
 # a registration is a changed line, not a path
 REGISTRATION = re.compile(r"\bCROWY_(STRUCT|COMPONENT|ENUM_BEGIN)\b")
@@ -206,8 +214,9 @@ def read_changes(base, tree):
 
 
 def choose(changes):
-    """(checks, one line per path saying why, paths without a row)"""
-    checks, reasons, unknown = set(), [], []
+    """({path: its checks}, one line per path saying why, paths without a
+    row)"""
+    picks, reasons, unknown = {}, [], []
     for change in changes:
         for pattern, wanted in RULES:
             match = re.match(pattern, change.path)
@@ -224,12 +233,12 @@ def choose(changes):
         if change.path.endswith("CMakeLists.txt"):
             # a link, or an executable whose sources need a row
             picked |= APP | {"script:verify_test"}
-        checks |= picked
+        picks[change.path] = picked
         reasons.append(
             f"{change.status} {change.path}: "
             + (", ".join(sorted(picked)) or "nothing more")
         )
-    return checks, reasons, unknown
+    return picks, reasons, unknown
 
 
 def moved_criteria(changes):
@@ -427,17 +436,25 @@ def check_shaders(report, changes):
 
 
 def registered_tests():
+    """({test: its labels}, {test: the programs it runs, as paths in build/})"""
     listed = subprocess.run(
         ["ctest", "--test-dir", "build", "-C", "Debug",
          "--show-only=json-v1"],
         cwd=ROOT, capture_output=True, encoding="utf-8",
     )
-    tests = {}
+    tests, programs = {}, {}
     for test in json.loads(listed.stdout)["tests"]:
         labels = [p["value"] for p in test.get("properties", [])
                   if p["name"] == "LABELS"]
         tests[test["name"]] = set(labels[0]) if labels else set()
-    return tests
+        built = [Path(word) for word in test["command"]
+                 if Path(word).is_relative_to(ROOT / "build")]
+        if any("smoke_run" in word for word in test["command"]):
+            # it judges the picture
+            built += [path.with_stem("ImageCompareCheck") for path in built]
+        programs[test["name"]] = {
+            path.relative_to(ROOT / "build").as_posix() for path in built}
+    return tests, programs
 
 
 def tests_for(checks, tests):
@@ -452,6 +469,63 @@ def tests_for(checks, tests):
         if not hits:
             empty.append(check)
     return names, empty
+
+
+def reached(changes, picks, tests, inputs):
+    """The tests a change may break. `inputs` holds the sources each test is
+    built from; a file that is not C++, or is gone, reaches every test its row
+    picks."""
+    names = set()
+    for change in changes:
+        checks = picks.get(change.path, set())
+        if not UNREAD.match(change.path):
+            checks = checks | {"unit"}
+        picked, _ = tests_for(checks, tests)
+        if (CPP.match(change.path) and not SHADER.match(change.path)
+                and change.status != "D"):
+            picked = {name for name in picked if change.path in inputs[name]}
+        names |= picked
+    return names
+
+
+def built_from(commands):
+    """{test: the repository's files its programs are compiled from}"""
+    folder = ROOT / "build"
+    cache = (folder / "CMakeCache.txt").read_text(encoding="utf-8")
+    ninja = [re.search(r"^CMAKE_MAKE_PROGRAM:\w+=(.+)$", cache, re.M)[1],
+             "-C", str(folder), "-f", "build-Debug.ninja", "-t"]
+
+    def ask(*args):
+        return subprocess.run([*ninja, *args], capture_output=True, check=True,
+                              encoding="utf-8", errors="replace").stdout
+
+    @functools.lru_cache(None)
+    def place(path):
+        return os.path.normcase(os.path.normpath(folder / path))
+
+    known = {place(ROOT / path): path for path in
+             git("ls-files", "-co", "--exclude-standard").splitlines()}
+    headers, current = {}, None
+    for line in ask("deps").splitlines():
+        if line.startswith("    "):
+            path = known.get(place(line[4:]))
+            if path:
+                current.add(path)
+        elif ": #deps " in line:
+            current = headers.setdefault(place(line.split(": #deps ")[0]),
+                                         set())
+
+    def sources(program):
+        files = set()
+        for path in map(place, ask("inputs", program).splitlines()):
+            files |= {known[path]} if path in known else headers.get(path, set())
+        return files
+
+    programs = sorted(set().union(*commands.values()))
+    with ThreadPoolExecutor(8) as pool:
+        found = dict(zip(programs, pool.map(sources, programs)))
+    return {test: set().union(*(found[program] for program in used))
+            for test, used in commands.items()}
 
 
 def read_junit(path):
@@ -472,10 +546,18 @@ def read_junit(path):
     return sorted(results)
 
 
-def run_tests(report, checks, folder):
-    names, empty = tests_for(checks | {"unit"}, registered_tests())
+def run_tests(report, changes, picks, folder):
+    tests, programs = registered_tests()
+    picked, empty = tests_for(
+        {check for checks in picks.values() for check in checks
+         if not check.startswith(("script:", "hand:"))} | {"unit"}, tests)
     for check in empty:
         report.result(check, "FAIL", "names no registered test")
+    names = reached(changes, picks, tests, built_from(programs))
+    for name in sorted(picked - names):
+        report.result(name, "skip")
+    if not names:
+        return
     junit = folder / "ctest.xml"
     junit.unlink(missing_ok=True)
     env = dict(os.environ)
@@ -547,7 +629,8 @@ def verify(args, report):
     base = git("merge-base", "HEAD", args.base or "master").strip()
     tree = working_tree()
     changes = read_changes(base, tree)
-    checks, reasons, unknown = choose(changes)
+    picks, reasons, unknown = choose(changes)
+    checks = set().union(*picks.values())
     criteria = moved_criteria(changes)
 
     report.say(f"base {base[:12]}  tree {tree}")
@@ -574,9 +657,8 @@ def verify(args, report):
     check_format(report, changes, folder)
     check_shaders(report, changes)
     if build(report, changes, folder):
-        labels = {c for c in checks if not c.startswith(("script:", "hand:"))}
-        run_tests(report, labels, folder)
-        run_scripts(report, checks - labels, folder)
+        run_tests(report, changes, picks, folder)
+        run_scripts(report, checks, folder)
     if working_tree() != tree:
         report.result("files", "FAIL", "changed while the checks ran")
 
