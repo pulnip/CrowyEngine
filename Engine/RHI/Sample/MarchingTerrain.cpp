@@ -36,7 +36,7 @@ namespace Crowy
         RHIBufferRAII counterReadback;
 
         RAII<UIRenderer> uiRenderer = nullptr;
-        UIContext ctx;
+        TerrainState state;
         RAII<TerrainPanel> panel;
 
         bool rebuildPending = true;
@@ -74,10 +74,10 @@ namespace Crowy
             counterReadback->Download(&counter, sizeof(counter));
             counterCopyInFlight = false;
 
-            ctx.stats.triangleCount = counter.DrawableTriangles();
-            ctx.stats.vertexCount = mode == TerrainMarchMode::Soup
-                                        ? ctx.stats.triangleCount * 3
-                                        : counter.vertexCount;
+            state.stats.triangleCount = counter.DrawableTriangles();
+            state.stats.vertexCount = mode == TerrainMarchMode::Soup
+                                          ? state.stats.triangleCount * 3
+                                          : counter.vertexCount;
 
             // once per episode, not once per rebuild - dragging a slider
             // through an overflowing range re-marches every frame
@@ -97,13 +97,13 @@ namespace Crowy
         }
 
         u32 MeshBytes() const {
-            const auto vertexBytes =
-                ctx.stats.vertexCount * static_cast<u32>(sizeof(TerrainVertex));
+            const auto vertexBytes = state.stats.vertexCount *
+                                     static_cast<u32>(sizeof(TerrainVertex));
             if(mode == TerrainMarchMode::Soup)
                 return vertexBytes;
 
-            return vertexBytes +
-                   ctx.stats.triangleCount * 3 * static_cast<u32>(sizeof(u32));
+            return vertexBytes + state.stats.triangleCount * 3 *
+                                     static_cast<u32>(sizeof(u32));
         }
 
         std::vector<Widget> MakeSampleStats() {
@@ -111,10 +111,10 @@ namespace Crowy
                 Checkbox{
                     .label = "weld vertices",
                     .onChanged =
-                        [this](UIContext& c, bool v) {
+                        [this](bool v) {
                             mode = v ? TerrainMarchMode::Welded
                                      : TerrainMarchMode::Soup;
-                            c.paramsDirty = true;
+                            state.paramsDirty = true;
                         },
                     .v = mode == TerrainMarchMode::Welded
                 },
@@ -167,8 +167,8 @@ namespace Crowy
                 TERRAIN_DEPTH_FORMAT
             );
             // re-marching is cheap enough to chase a slider with
-            ctx.autoRebuild = true;
-            panel = std::make_unique<TerrainPanel>(ctx, MakeSampleStats());
+            state.autoRebuild = true;
+            panel = std::make_unique<TerrainPanel>(state, MakeSampleStats());
         }
 
         void processInput(const InputProvider& input) override {
@@ -176,14 +176,14 @@ namespace Crowy
         }
 
         void update(f64 deltaTime, f64) override {
-            ctx.stats.frameTimeMs = deltaTime * 1000.0;
+            state.stats.frameTimeMs = deltaTime * 1000.0;
 
             CollectCounter();
             camera.Update(deltaTime);
 
             // panel callbacks run during Prepare; a press lands here next frame
-            if(ctx.ShouldRebuild()) {
-                ctx.ClearRebuild();
+            if(state.ShouldRebuild()) {
+                state.ClearRebuild();
                 rebuildPending = true;
             }
         }
@@ -205,7 +205,7 @@ namespace Crowy
 
                 const auto edges = marcher->Record(
                     cmdList,
-                    ctx.params,
+                    state.params,
                     drawnMode,
                     {.counter = copyCounter ? RHIResourceUsage::CopySrc
                                             : RHIResourceUsage::StorageCompute}
@@ -244,7 +244,8 @@ namespace Crowy
                 }
             );
 
-            uiRenderer->Prepare(cmdList, panel->Get(ctx), ctx);
+            uiRenderer->DrawPanel("Crowy", panel->Get());
+            uiRenderer->Prepare(cmdList);
 
             auto colorAttachment = backBuffer;
             colorAttachment.clearColor = SKY_COLOR;
@@ -288,7 +289,7 @@ namespace Crowy
                     )
                 }
             );
-            auto& pipeline = surface->Pipeline(ctx.debug);
+            auto& pipeline = surface->Pipeline(state.debug);
             auto& args = marcher->Args(drawnMode);
             if(drawnMode == TerrainMarchMode::Welded) {
                 cmdList.ExecuteIndirectIndexed(

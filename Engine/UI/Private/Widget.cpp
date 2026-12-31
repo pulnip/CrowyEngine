@@ -14,7 +14,7 @@ namespace
         std::vector<Crowy::Widget> children;
         double spacing = 0.0;
 
-        void submit(Crowy::UIContext& ctx) {
+        void submit() {
             ImGui::BeginGroup();
             for(Crowy::usize i = 0; i < children.size(); ++i) {
                 if(i > 0 && axis == Axis::horizontal)
@@ -23,10 +23,7 @@ namespace
                     ImGui::Dummy(ImVec2(0.0f, static_cast<float>(spacing)));
 
                 ImGui::PushID(static_cast<int>(i));
-                std::visit(
-                    [&ctx](auto& widget) { widget.submit(ctx); },
-                    children[i]
-                );
+                std::visit([](auto& widget) { widget.submit(); }, children[i]);
                 ImGui::PopID();
             }
             ImGui::EndGroup();
@@ -36,7 +33,7 @@ namespace
 
 namespace Crowy
 {
-    void IntField::submit(UIContext& ctx) {
+    void IntField::submit() {
         bool readonly = get.has_value();
 
         if(readonly) {
@@ -45,7 +42,7 @@ namespace Crowy
         }
 
         if(ImGui::InputInt(label.c_str(), &v)) {
-            onChanged(ctx, v);
+            onChanged(v);
         }
 
         if(readonly) {
@@ -53,7 +50,7 @@ namespace Crowy
         }
     }
 
-    void FloatField::submit(UIContext& ctx) {
+    void FloatField::submit() {
         bool readonly = get.has_value();
 
         if(readonly) {
@@ -62,7 +59,7 @@ namespace Crowy
         }
 
         if(ImGui::InputFloat(label.c_str(), &v)) {
-            onChanged(ctx, v);
+            onChanged(v);
         }
 
         if(readonly) {
@@ -70,7 +67,7 @@ namespace Crowy
         }
     }
 
-    void Float2Field::submit(UIContext& ctx) {
+    void Float2Field::submit() {
         bool readonly = get.has_value();
 
         if(readonly) {
@@ -82,7 +79,7 @@ namespace Crowy
 
         if(ImGui::InputFloat2(label.c_str(), arr)) {
             v = {arr[0], arr[1]};
-            onChanged(ctx, v);
+            onChanged(v);
         }
 
         if(readonly) {
@@ -90,7 +87,7 @@ namespace Crowy
         }
     }
 
-    void Float3Field::submit(UIContext& ctx) {
+    void Float3Field::submit() {
         bool readonly = get.has_value();
 
         if(readonly) {
@@ -102,7 +99,7 @@ namespace Crowy
 
         if(ImGui::InputFloat3(label.c_str(), arr)) {
             v = {arr[0], arr[1], arr[2]};
-            onChanged(ctx, v);
+            onChanged(v);
         }
 
         if(readonly) {
@@ -110,7 +107,7 @@ namespace Crowy
         }
     }
 
-    void Float4Field::submit(UIContext& ctx) {
+    void Float4Field::submit() {
         bool readonly = get.has_value();
 
         if(readonly) {
@@ -122,7 +119,7 @@ namespace Crowy
 
         if(ImGui::InputFloat4(label.c_str(), arr)) {
             v = {arr[0], arr[1], arr[2], arr[3]};
-            onChanged(ctx, v);
+            onChanged(v);
         }
 
         if(readonly) {
@@ -130,23 +127,23 @@ namespace Crowy
         }
     }
 
-    void Checkbox::submit(UIContext& ctx) {
+    void Checkbox::submit() {
         if(ImGui::Checkbox(label.c_str(), &v))
-            onChanged(ctx, v);
+            onChanged(v);
     }
 
-    void TextButton::submit(UIContext& ctx) {
+    void TextButton::submit() {
         if(ImGui::Button(label.c_str())) {
-            onPressed(ctx);
+            onPressed();
         }
     }
 
-    void Slider::submit(UIContext& ctx) {
+    void Slider::submit() {
         if(ImGui::SliderFloat(label.c_str(), &v, v_min, v_max))
-            onChanged(ctx, v);
+            onChanged(v);
     }
 
-    void DragFloat::submit(UIContext& ctx) {
+    void DragFloat::submit() {
         bool readonly = get.has_value();
 
         if(readonly) {
@@ -155,7 +152,7 @@ namespace Crowy
         }
 
         if(ImGui::DragFloat(label.c_str(), &v, v_speed)) {
-            onChanged(ctx, v);
+            onChanged(v);
         }
 
         if(readonly) {
@@ -163,7 +160,7 @@ namespace Crowy
         }
     }
 
-    void Dropdown::submit(UIContext& ctx) {
+    void Dropdown::submit() {
         const auto preview =
             current.has_value() ? entries[*current].c_str() : "";
 
@@ -175,7 +172,7 @@ namespace Crowy
 
             if(ImGui::Selectable(entries[i].c_str(), selected)) {
                 current = i;
-                onChanged(ctx, i);
+                onChanged(i);
             }
             if(selected) {
                 ImGui::SetItemDefaultFocus();
@@ -185,16 +182,16 @@ namespace Crowy
         ImGui::EndCombo();
     }
 
-    void Text::submit(UIContext&) {
+    void Text::submit() {
         ImGui::Text("%s", data.c_str());
     }
 
-    void SearchBar::submit(UIContext& ctx) {
+    void SearchBar::submit() {
         if(ImGui::InputText(label.c_str(), &str))
-            onChanged(ctx, str);
+            onChanged(str);
     }
 
-    void Collapsing::submit(UIContext& ctx) {
+    void Collapsing::submit() {
         if(scopeId != nullptr)
             ImGui::PushID(scopeId);
 
@@ -203,10 +200,7 @@ namespace Crowy
         if(ImGui::CollapsingHeader(label.c_str(), flags)) {
             for(usize i = 0; i < children.size(); ++i) {
                 ImGui::PushID(static_cast<int>(i));
-                std::visit(
-                    [&ctx](auto& widget) { widget.submit(ctx); },
-                    children[i]
-                );
+                std::visit([](auto& widget) { widget.submit(); }, children[i]);
                 ImGui::PopID();
             }
         }

@@ -77,6 +77,8 @@ namespace Crowy
         // what was last applied, which a write is compared against
         WorldEditorState applied;
         std::optional<ActorId> selection;
+        // why the document refuses a change, empty while it takes them
+        Str readOnlyReason;
         // the view's size, while one shows
         std::optional<Vec2> viewport;
         std::vector<ActorSection> sections;
@@ -108,12 +110,17 @@ namespace Crowy
         void Update(std::optional<Vec2> viewSize);
         void Select(std::optional<ActorId> actor);
         void PickAt(Vec2 point);
+        // what PickAt would select at a viewport point, with no selecting
+        std::optional<ActorId> ActorAt(Vec2 point) const;
         // whether a handle took the press
         bool Grab(Vec2 point);
         void DragTo(Vec2 point, bool snap);
         void Release();
         void Cancel();
         void Report(Str status);
+        // while set, the selection's targets and the gizmo refuse to change
+        // the World, and say why; empty clears it. Selecting stays.
+        void SetReadOnly(Str reason);
 
         Str DisplayName(ActorId actor) const;
         std::optional<GizmoLayout> SelectionGizmo() const;
@@ -137,6 +144,8 @@ namespace Crowy
         MeshList meshesOf(PrimitiveHandle primitive) const;
         std::optional<ActorId> markerAt(Vec2 point) const;
         void select(std::optional<ActorId> actor);
+        PropertyTarget guarded(PropertyTarget target);
+        void refuseGizmoWrites();
         bool applySelected();
         void applyPickAt();
         void applyGrab();

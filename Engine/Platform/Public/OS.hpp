@@ -39,6 +39,9 @@ namespace Crowy
         const InputProvider& GetInputProvider() const noexcept;
         InputStatus ReadInput() const noexcept;
 
+        // the window's title; Config() keeps the configured one
+        void SetWindowTitle(StrView title);
+
         // a --port-input run's input, taken by the next frame that advances
         void PushInput(const InputEvent&);
     };

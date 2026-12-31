@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
-#include <utility>
 
 #include "ClassRegistry.hpp"
 #include "InputProvider.hpp"
@@ -36,7 +35,7 @@ namespace Crowy
     }
 
     void EditorCamera::PollInput(const InputProvider& input) {
-        if(input.IsKeyDown(MouseButton::RButton)) {
+        if(!lookButton || input.IsKeyDown(*lookButton)) {
             const auto delta = input.GetMouseDPos();
             if(delta.x != 0.0f || delta.y != 0.0f) {
                 yaw += delta.x * lookSensitivity;
@@ -45,21 +44,28 @@ namespace Crowy
                     -MaxPitch,
                     MaxPitch
                 );
-                moved = true;
                 RecomputeView();
             }
         }
 
+        PollKeys(input);
+    }
+
+    void EditorCamera::PollKeys(const InputProvider& input) {
+        const auto down = [&](KeyCode key) {
+            return !ignoredKeys.test(static_cast<usize>(key)) &&
+                   input.IsKeyDown(key);
+        };
         const auto axis = [&](KeyCode positive, KeyCode negative) {
-            return (input.IsKeyDown(positive) ? 1.0f : 0.0f) -
-                   (input.IsKeyDown(negative) ? 1.0f : 0.0f);
+            return (down(positive) ? 1.0f : 0.0f) -
+                   (down(negative) ? 1.0f : 0.0f);
         };
         moveInput = Vec3{
             axis(KeyCode::D, KeyCode::A),
             axis(KeyCode::E, KeyCode::Q),
             axis(KeyCode::W, KeyCode::S)
         };
-        fast = input.IsKeyDown(KeyCode::Shift);
+        fast = down(KeyCode::Shift);
     }
 
     void EditorCamera::Update(f64 deltaTime) {
@@ -75,7 +81,6 @@ namespace Crowy
         const auto speed = moveSpeed * (fast ? 4.0f : 1.0f);
 
         position = position + direction * (speed * static_cast<f32>(deltaTime));
-        moved = true;
         RecomputeView();
     }
 
@@ -98,14 +103,6 @@ namespace Crowy
 
     Vec4 EditorCamera::Rotation() const noexcept {
         return quat(rotateY(yaw), rotateX(pitch));
-    }
-
-    Vec3 EditorCamera::Forward() const noexcept {
-        return static_cast<Vec3>(rotateMat(Rotation())[2]);
-    }
-
-    bool EditorCamera::TakeMoved() noexcept {
-        return std::exchange(moved, false);
     }
 
     // clang-format off

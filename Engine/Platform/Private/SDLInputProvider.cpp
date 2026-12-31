@@ -82,6 +82,7 @@ namespace
         {KeyCode::F12, SDL_SCANCODE_F12},
         {KeyCode::Ctrl, SDL_SCANCODE_LCTRL},
         {KeyCode::Alt, SDL_SCANCODE_LALT},
+        {KeyCode::Gui, SDL_SCANCODE_LGUI},
         {KeyCode::Shift, SDL_SCANCODE_LSHIFT},
         {KeyCode::Tab, SDL_SCANCODE_TAB},
         {KeyCode::Space, SDL_SCANCODE_SPACE},
@@ -157,6 +158,10 @@ namespace Crowy
         return !gate.keyboard && keyHeldState.test(ordKey);
     }
 
+    bool SDLInputProvider::IsKeyDownUngated(KeyCode keyCode) const noexcept {
+        return keyHeldState.test(static_cast<usize>(keyCode));
+    }
+
     bool SDLInputProvider::IsKeyDown(MouseButton button) const noexcept {
         auto ordKey = static_cast<usize>(button);
 
@@ -223,6 +228,9 @@ namespace Crowy
                              : 0) |
                         (held.test(static_cast<usize>(KeyCode::Alt))
                              ? SDL_KMOD_LALT
+                             : 0) |
+                        (held.test(static_cast<usize>(KeyCode::Gui))
+                             ? SDL_KMOD_LGUI
                              : 0)
                     );
 
@@ -302,8 +310,11 @@ namespace Crowy
             // held whatever the gate, which only hides it, so a release the
             // UI took still lets go
             keyHeldState.set(static_cast<usize>(keyCode), event.down);
-            if(gate.keyboard)
+            if(gate.keyboard) {
+                if(event.down)
+                    PressKeyBehindGate(keyCode);
                 break;
+            }
 
             if(event.down)
                 PressKey(keyCode);

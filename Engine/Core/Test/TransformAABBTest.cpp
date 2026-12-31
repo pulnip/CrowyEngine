@@ -1,5 +1,6 @@
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <numbers>
 
 #include <gtest/gtest.h>
@@ -73,4 +74,16 @@ TEST(TransformAABB, PerAxisScaleOfTheUnitBox) {
     EXPECT_NEAR(box.center.y, 0.15f + 17.1f, 1e-4f);
     EXPECT_NEAR(box.halfScale.x, 7.35f, 1e-4f);
     EXPECT_NEAR(box.halfScale.y, 17.1f, 1e-4f);
+}
+
+TEST(DistanceToBox, IsZeroInsideAndMeasuresFromTheNearestFaceEdgeOrCorner) {
+    const AABB3D box{
+        .center = {1.0f, 2.0f, 3.0f},
+        .halfScale = {1.0f, 1.0f, 1.0f}
+    };
+
+    EXPECT_FLOAT_EQ(distanceToBox({1.5f, 2.0f, 3.0f}, box), 0.0f);
+    EXPECT_FLOAT_EQ(distanceToBox({4.0f, 2.0f, 3.0f}, box), 2.0f);
+    EXPECT_FLOAT_EQ(distanceToBox({4.0f, 6.0f, 3.0f}, box), std::sqrt(13.0f));
+    EXPECT_FLOAT_EQ(distanceToBox({-2.0f, 2.0f, 8.0f}, box), std::sqrt(20.0f));
 }

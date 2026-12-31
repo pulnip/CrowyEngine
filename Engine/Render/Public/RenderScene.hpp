@@ -73,7 +73,6 @@ namespace Crowy
     // persistent, written only by extraction.
     class RenderScene {
     private:
-        // uploaded resources rather than extracted state: Clear keeps them
         TextureTable textures;
         MaterialTable materials;
         MeshTable meshes;
@@ -92,14 +91,6 @@ namespace Crowy
         auto& Primitives(this auto& self) noexcept { return self.primitives; }
         auto& Lights(this auto& self) noexcept { return self.lights; }
         auto& Environment(this auto& self) noexcept { return self.environment; }
-
-        void Clear() {
-            environment = EnvironmentSnapshot{};
-            lights.Clear();
-            primitives.Clear();
-            meshes.Clear();
-            materials.Clear();
-        }
 
         void RetireTextures(RHIDevice& device);
     };

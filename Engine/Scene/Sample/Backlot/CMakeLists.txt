@@ -1,14 +1,25 @@
-# Backlot's film set as scene content; nothing else in Scene sees the Stage
-# reader
+# the film set the importer and its tests read, a sibling checkout with Git
+# LFS; tests skip when it is missing
+cmake_path(ABSOLUTE_PATH CMAKE_SOURCE_DIR NORMALIZE OUTPUT_VARIABLE CROWY_SOURCE_PARENT)
+cmake_path(GET CROWY_SOURCE_PARENT PARENT_PATH CROWY_SOURCE_PARENT)
+set(CROWY_BACKLOT_DIR "${CROWY_SOURCE_PARENT}/Backlot" CACHE PATH "Backlot's checkout")
+
+# Backlot's film set as scene content, read from the checkout's own scene
+# file; nothing else in Scene sees that reader
 crowy_declare_sample_library(BacklotImport
     TEST_DIRECTORY Test
     TEST_LABELS "unit"
 SOURCES
     BacklotImport.cpp
+    StageDocument.cpp
+    StageLoad.cpp
+    StageScene.cpp
 PUBLIC
+    Crowy::Content
     Crowy::Core
-    Crowy::SampleStage
+    Crowy::Render
     Crowy::Scene
+    Crowy::Serialization
     Crowy::WorldRender
 TEST_DEPENDS
     Crowy::RenderTestSupport
@@ -38,11 +49,32 @@ if(CROWY_ENABLE_TEST)
         DIRECTORY ContentTest
         DEPENDS
             Crowy::Core
+            Crowy::Log
+            Crowy::RHITestSupport
             Crowy::Serialization
+            Crowy::Session
         LABELS "content"
     )
     target_compile_definitions(CrowySampleBacklotContentTest
     PRIVATE
         CROWY_CONTENT_ROOT="${CMAKE_SOURCE_DIR}/Content"
+        CROWY_ENGINE_ROOT="${PROJECT_SOURCE_DIR}/Engine"
+    )
+
+    # the real film set, read in place; without it the binary exits 77
+    # before any test runs, which ctest reports as skipped
+    crowy_declare_test(SampleBacklotSource
+        DIRECTORY SourceTest
+        DEPENDS Crowy::SampleBacklotImport
+        LABELS "content"
+    )
+    target_compile_definitions(CrowySampleBacklotSourceTest
+    PRIVATE
+        CROWY_BACKLOT_DIR="${CROWY_BACKLOT_DIR}"
+        CROWY_ENGINE_PROBE="${CMAKE_SOURCE_DIR}/Engine/Content/Test/Data/AxisProbe.fbx"
+    )
+    set_tests_properties(CrowySampleBacklotSourceTest
+    PROPERTIES
+        SKIP_RETURN_CODE 77
     )
 endif()

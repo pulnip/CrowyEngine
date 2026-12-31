@@ -49,25 +49,30 @@ WINDOWS = os.name == "nt"
 APP = {"app"}
 DEVICE = {"gpu", "render"}
 SCENARIO = {"scenario", "test:PhysicsPlayground"}
-STAGE = {"content", "script:stage_cuts"}
+EDITOR = {"script:editor_document", "script:editor_play", "script:editor_dock",
+          "script:editor_modes"}
 RENDER = {"render", "test:Playground"}
 
 # (pattern, checks): the first match decides, so a narrow row stands above
 # the wide one it is cut from
 RULES = [
     (r"Engine/Physics/Sample/Puzzle/", SCENARIO),
-    (r"Engine/(Render/Sample/Stage|Scene/Sample/Backlot/)", STAGE | APP),
+    (r"Engine/Scene/Sample/Backlot/", APP | {"content"}),
     # `unit`, which every run has, is all a unit test can change
-    (r"Engine/.+/(Test|TestSupport)/", set()),
-    (r"Engine/Render/Sample/Golden/StageEditor", STAGE),
+    (r"(Engine/.+|Runtime/Editor)/(Test|TestSupport)/", set()),
     # the window path
     (r"Engine/(RHI|DX12RHI|MetalRHI)/.*(Swapchain|FramePacer)", DEVICE | APP),
     # compiled into every executable
     (r"Engine/Platform/Entry/", DEVICE | APP),
     (r"Engine/Platform/", APP | {"script:input_checks"}),
     (r"Engine/App/.*Input", APP | {"script:input_checks"}),
+    (r"Engine/App/.*FrameHost", APP | {"script:editor_document"}),
+    (r"Engine/UI/.*UIRenderer", APP | {"script:editor_dock"}),
     (r"Engine/(App|UI|Remote)/", APP),
+    (r"Runtime/Editor/", APP | EDITOR),
     (r"Runtime/", APP),
+    (r"Engine/Editor/.*SceneViewEditor",
+     {"script:editor_play", "script:editor_modes"}),
     # the device
     (r"Engine/(RHI|DX12RHI|MetalRHI|Shader)/", DEVICE),
     (r"Engine/Render/Sample/Physics", SCENARIO),
@@ -85,15 +90,16 @@ RULES = [
     ),
     # a link or an option reaches every executable
     (r"(Engine/)?CMakeLists\.txt$|cmake/|CMakePresets\.json$", APP),
-    (r"Content/Backlot/", STAGE),
+    (r"Content/Backlot/", {"content"}),
     (r"Content/", APP),
     # scripts
     (r"Tools/(verify|Test/verify_test)\.py$", {"script:verify_test"}),
-    (r"Tools/port\.", {"script:input_checks", "script:playground_edit"}),
+    (r"Tools/port\.",
+     EDITOR | {"script:input_checks", "script:playground_edit"}),
     (r"Tools/smoke_run\.", DEVICE | APP),
     (r"Tools/(build|format_check)\.", set()),
     (
-        r"Tools/(?P<script>input_checks|playground_edit|stage_cuts|stage_task)\.",
+        r"Tools/(?P<script>input_checks|playground_edit|editor_\w+)\.",
         {"script:{script}"},
     ),
     (r"Tools/", {"hand:run {path}"}),
@@ -126,7 +132,7 @@ CRITERION_FILES = [
     (r".*/Golden/", "golden or baseline"),
     (r"Engine/Content/.*ImageCompare", "how pictures are compared"),
     (r"Tools/verify\.py$", "which checks run"),
-    (r"Tools/(smoke_run|format_check|stage_cuts)\.", "how a check judges"),
+    (r"Tools/(smoke_run|format_check)\.", "how a check judges"),
     (r"\.clang-format$", "the format rules"),
 ]
 # Lines that weaken a check when they appear.

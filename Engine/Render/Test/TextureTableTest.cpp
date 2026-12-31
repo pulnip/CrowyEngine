@@ -126,17 +126,13 @@ TEST(TextureTable, RowDefaultsSampleTheWholeMapAndReceiveShadows) {
     EXPECT_EQ(row.flags, 0u);
 }
 
-// Clear drops the extracted rows and keeps the uploads, which only a
-// retire through the device frees
-TEST(TextureTable, ClearKeepsTexturesAndRetireDefersTheirRelease) {
+// the uploads are freed only by a retire through the device
+TEST(TextureTable, RetireDefersTheReleaseOfTheUploads) {
     Fixture f;
     f.AddTexture(TextureSampler::NearestClamp);
     f.AddTexture(TextureSampler::LinearClamp);
     f.AddMaterial({});
-
-    f.scene.Clear();
     EXPECT_EQ(f.scene.Textures().Count(), 2u);
-    EXPECT_TRUE(f.scene.Materials().IsEmpty());
 
     f.scene.RetireTextures(f.device);
     EXPECT_TRUE(f.scene.Textures().IsEmpty());

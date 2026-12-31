@@ -80,8 +80,8 @@ build/bin/Debug/BlackholeSimulation
 ctest --test-dir build -C Debug -L unit -j 8
 ```
 
-영화 세트 샘플(`StageEditor`)은 비공개 콘텐츠 repo `Backlot`가 옆에 있어야 한다.
-없으면 그 샘플과 `content` 테스트만 skip되고(종료 코드 77), 빌드와 나머지는 그대로 돈다.
+영화 세트 임포터(`ImportBacklot`)와 그 원본 검사는 비공개 콘텐츠 repo `Backlot`가 옆에 있어야 한다.
+없으면 `content` 테스트의 원본 검사만 skip되고(종료 코드 77), 빌드와 나머지는 그대로 돈다.
 
 ## 모듈 구성
 

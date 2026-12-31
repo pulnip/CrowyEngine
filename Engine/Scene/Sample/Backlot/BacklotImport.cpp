@@ -85,7 +85,7 @@ namespace Crowy
             return *found;
         }
 
-        // the row's image on a material, drawn as Stage draws it; `glow`
+        // the row's image on a material, `glow`
         // makes the image also the emission, at that value
         MaterialDesc texturedMaterial(
             const StageMaterial& row,
@@ -232,11 +232,7 @@ namespace Crowy
                   key(document.lightingKeys.at(
                       stageKeyIndex(document, document.defaultKey)
                   )),
-                  plan(planStageMaterials(
-                      document,
-                      document.models,
-                      stage.models
-                  )) {
+                  plan(planStageMaterials(stage)) {
                 world.Provide(scene);
                 result.root = document.root;
             }
@@ -251,10 +247,7 @@ namespace Crowy
                 addCopies();
                 world.Frame(0.0);
 
-                result.texts.emplace(
-                    BacklotSceneFile,
-                    emitJson(saveScene(world), JsonStyle::Pretty) + "\n"
-                );
+                result.texts.emplace(BacklotSceneFile, saveSceneText(world));
                 result.report = reportOf();
 
                 return std::move(result);

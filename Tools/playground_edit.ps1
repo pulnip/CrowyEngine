@@ -38,8 +38,8 @@ $null = New-Item -ItemType Directory -Force -Path $Out
 $Out = (Resolve-Path $Out).Path
 
 # dielectric-2-sphere's middle in the Scene View's image at launch, viewport
-# points (measured on Metal)
-$spherePoint = @(312, 183)
+# points (measured on Metal; the Editor's viewport fills its 1280x720 window)
+$spherePoint = if ($isEditor) { @(630, 364) } else { @(312, 183) }
 $sphere = "dielectric-2-sphere"
 
 function Assert-That([bool]$Condition, [string]$What) {
@@ -133,9 +133,16 @@ function Start-App {
 }
 
 function Stop-App($Process) {
+    # the loop let run, then the edits dropped: the Editor refuses to quit
+    # with them, and the Playground has no such verb
     try {
-        $null = Invoke-Port quit
         $null = Invoke-Port run
+        try {
+            $null = Invoke-Port discard
+        }
+        catch {
+        }
+        $null = Invoke-Port quit
     }
     catch {
     }
@@ -153,6 +160,11 @@ $process = $null
 try {
     $process = Start-App
     Step-Frames 3
+    # the Editor starts in Panel; the clicks below are on a full-window viewport
+    if ($isEditor) {
+        $null = Invoke-Port set_mode @{ mode = "Explore" }
+        Step-Frames 5
+    }
 
     # 1. a click on the sphere
     Step-Frames 1
@@ -236,9 +248,28 @@ try {
         & $game $sceneFile --capture-frame 60 $gameCapture --exit-after-frame 60 | Out-Null
         $smoked = $LASTEXITCODE
         if ($smoked -eq 0) {
+            # held, to take Explore (the Game's picture) before the frame is captured
             [Environment]::SetEnvironmentVariable("CROWY_DEBUG", '{"sceneView":false,"showPanel":false}')
-            & $Exe $sceneFile --capture-frame 60 $fresh --exit-after-frame 60 | Out-Null
-            $smoked = $LASTEXITCODE
+            $env:CROWY_COMMAND_PORT = "$Port"
+            $freshProcess = Start-Process -FilePath $Exe -ArgumentList @($sceneFile, "--hold", "--capture-frame", "60", $fresh, "--exit-after-frame", "60") -PassThru -WorkingDirectory $repoRoot
+            $null = $freshProcess.Handle
+            try {
+                $null = Wait-Port 120
+                Step-Frames 3
+                $null = Invoke-Port set_mode @{ mode = "Explore" }
+                Step-Frames 5
+                $null = Invoke-Port run
+                if (-not $freshProcess.WaitForExit(30000)) {
+                    $freshProcess.Kill()
+                }
+            }
+            finally {
+                $env:CROWY_COMMAND_PORT = "0"
+                if (-not $freshProcess.HasExited) {
+                    $freshProcess.Kill()
+                }
+            }
+            $smoked = if ($freshProcess.HasExited) { $freshProcess.ExitCode } else { 1 }
         }
         if ($smoked -eq 0) {
             & $tool --convert $gameCapture $baseline | Out-Null
@@ -263,7 +294,10 @@ if ($smoked -ne 0) {
     Write-Host "FAIL: the fresh run captured frame 60"
     exit 1
 }
-& $tool ([IO.Path]::ChangeExtension($fresh, ".png")) $baseline --tolerance 0 | Out-Null
+# the port's status chip is the one thing the Game does not draw: it covers
+# x 1213..1269, y 676..709 of the 1280x720 capture
+$compare = if ($isEditor) { @("--tolerance", "0", "--ignore", "1200,660,80,60") } else { @("--tolerance", "0") }
+& $tool ([IO.Path]::ChangeExtension($fresh, ".png")) $baseline @compare | Out-Null
 if ($LASTEXITCODE -ne 0) {
     Write-Host "FAIL: the fresh run draws $baseline"
     exit 1

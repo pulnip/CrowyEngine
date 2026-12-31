@@ -27,12 +27,6 @@ namespace Crowy
     // roughness 0, 0.25, 0.5, 0.75, 1 from left to right
     inline constexpr u32 PlaygroundChartColumns = 5;
 
-    struct UIContext {
-        // a value changed behind the panel's widgets, which seed only when
-        // they are built
-        bool panelDirty = false;
-    };
-
     // a named camera pose per station; Free leaves the camera where it is
     enum class CameraBookmark : u32 {
         Free,
@@ -138,7 +132,9 @@ namespace Crowy
         std::optional<SceneViewEditor> sceneView;
 
         RAII<UIRenderer> uiRenderer;
-        UIContext uiContext;
+        // a value changed behind the panel's widgets, which seed only when
+        // they are built
+        bool panelDirty = false;
         Widget panel = Column({});
         std::vector<InspectedTarget> inspected;
         // what the panel's debug section was built from

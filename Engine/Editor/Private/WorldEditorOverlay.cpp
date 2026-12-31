@@ -2,11 +2,15 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
+#include <numbers>
 
 #include <imgui.h>
 
+#include "CameraComponent.hpp"
 #include "Geometry/Overlap3D.hpp"
 #include "Geometry/Projection.hpp"
+#include "LightComponent.hpp"
 
 namespace Crowy
 {
@@ -31,6 +35,56 @@ namespace Crowy
             }
         };
 
+        // inside the radius a click on the marker takes
+        constexpr f32 IconHalf = WorldEditor::MarkerRadius - 1.0f;
+
+        void drawCameraIcon(ImDrawList& draw, ImVec2 at) {
+            const auto body = IconHalf * 0.7f;
+            draw.AddRectFilled(
+                ImVec2(at.x - IconHalf, at.y - body),
+                ImVec2(at.x + 1.0f, at.y + body),
+                MarkerColor,
+                1.5f
+            );
+            draw.AddTriangleFilled(
+                ImVec2(at.x + 1.0f, at.y),
+                ImVec2(at.x + IconHalf, at.y - body),
+                ImVec2(at.x + IconHalf, at.y + body),
+                MarkerColor
+            );
+        }
+
+        void drawLightIcon(ImDrawList& draw, ImVec2 at) {
+            draw.AddCircleFilled(at, IconHalf * 0.5f, MarkerColor);
+            constexpr u32 Rays = 8;
+            for(u32 i = 0; i < Rays; ++i) {
+                const auto angle =
+                    2.0f * std::numbers::pi_v<f32> * static_cast<f32>(i) / Rays;
+                const ImVec2 way(std::cos(angle), std::sin(angle));
+                draw.AddLine(
+                    ImVec2(
+                        at.x + way.x * IconHalf * 0.7f,
+                        at.y + way.y * IconHalf * 0.7f
+                    ),
+                    ImVec2(at.x + way.x * IconHalf, at.y + way.y * IconHalf),
+                    MarkerColor,
+                    1.5f
+                );
+            }
+        }
+
+        void drawEmptyIcon(ImDrawList& draw, ImVec2 at) {
+            draw.AddQuad(
+                ImVec2(at.x, at.y - IconHalf),
+                ImVec2(at.x + IconHalf, at.y),
+                ImVec2(at.x, at.y + IconHalf),
+                ImVec2(at.x - IconHalf, at.y),
+                MarkerColor,
+                1.5f
+            );
+            draw.AddCircleFilled(at, 1.5f, MarkerColor);
+        }
+
         void drawMarkers(
             const OverlayView& view,
             const WorldEditor& editor,
@@ -42,9 +96,16 @@ namespace Crowy
                     world.WorldPosition(actor),
                     view.size
                 );
-                if(at)
-                    view.draw
-                        ->AddCircleFilled(view.Window(*at), 4.0f, MarkerColor);
+                if(!at)
+                    continue;
+
+                const auto center = view.Window(*at);
+                if(world.Get<CameraComponent>(actor) != nullptr)
+                    drawCameraIcon(*view.draw, center);
+                else if(world.Get<LightComponent>(actor) != nullptr)
+                    drawLightIcon(*view.draw, center);
+                else
+                    drawEmptyIcon(*view.draw, center);
             }
         }
 
@@ -201,11 +262,13 @@ namespace Crowy
         const World& world,
         const RenderScene& scene,
         const EditorCamera& camera,
+        ImDrawList& draw,
         Vec2 origin,
-        Vec2 size
+        Vec2 size,
+        OverlayShow show
     ) {
         const OverlayView view{
-            .draw = ImGui::GetForegroundDrawList(),
+            .draw = &draw,
             .origin = origin,
             .size = size,
             .viewProj = camera.ViewProj(size.x / size.y)
@@ -218,7 +281,8 @@ namespace Crowy
         );
         drawMarkers(view, editor, world);
         drawSelection(view, editor, world, scene);
-        drawGizmo(view, editor);
+        if(show.gizmo)
+            drawGizmo(view, editor);
         view.draw->PopClipRect();
     }
 }

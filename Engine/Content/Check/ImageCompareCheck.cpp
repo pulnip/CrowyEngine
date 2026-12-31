@@ -1,3 +1,4 @@
+#include <algorithm>
 #include <array>
 #include <cstdio>
 #include <exception>
@@ -22,6 +23,13 @@ namespace Crowy
     {
         enum class Mode : u8 { Compare, Convert, Edges, Help };
 
+        struct IgnoredRect {
+            u32 x = 0;
+            u32 y = 0;
+            u32 width = 0;
+            u32 height = 0;
+        };
+
         struct Args {
             Mode mode = Mode::Compare;
             std::vector<Str> paths;
@@ -29,6 +37,7 @@ namespace Crowy
             Str diff;
             EdgeOptions edges;
             Str overlay;
+            std::vector<IgnoredRect> ignored;
         };
 
         Str usage() {
@@ -39,6 +48,7 @@ namespace Crowy
                 "usage: ImageCompareCheck <a> <b> [--tolerance N]\n"
                 "                         [--max-fail F] [--max-local F]\n"
                 "                         [--alpha] [--diff <out.png|.bmp>]\n"
+                "                         [--ignore x,y,w,h]...\n"
                 "       ImageCompareCheck --convert <in> <out.png|.bmp>\n"
                 "       ImageCompareCheck --edges <a> <b> [--radius N]\n"
                 "                         [--density F] [--lenience F]\n"
@@ -50,6 +60,8 @@ namespace Crowy
                 "  --max-local  fraction of the worst tile's pixels that may "
                 "fail, the tiles a 10 x 10 grid (default {})\n"
                 "  --alpha      compare alpha too\n"
+                "  --ignore     leave the pixel rectangle x,y,w,h out of the "
+                "comparison, both pictures alike; repeatable\n"
                 "  --edges      where the two pictures' thinned luma edges "
                 "agree, a measure of placement that ignores tone\n"
                 "  --radius     pixels within which an edge finds the "
@@ -90,6 +102,55 @@ namespace Crowy
             }
 
             return *value;
+        }
+
+        IgnoredRect parseIgnored(StrView text) {
+            std::array<u32, 4> parts{};
+            auto rest = text;
+            bool valid = true;
+            for(usize i = 0; i < parts.size() && valid; ++i) {
+                const auto comma = rest.find(',');
+                const auto last = i + 1 == parts.size();
+                valid = last == (comma == StrView::npos);
+                if(!valid)
+                    break;
+
+                const auto number = parseNumber<u32>(rest.substr(0, comma));
+                valid = number.has_value();
+                if(valid)
+                    parts[i] = *number;
+                rest = last ? StrView{} : rest.substr(comma + 1);
+            }
+            if(!valid) {
+                throw std::runtime_error(
+                    std::format(
+                        "'--ignore' takes x,y,w,h, not '{}'\n{}",
+                        text,
+                        usage()
+                    )
+                );
+            }
+
+            return {parts[0], parts[1], parts[2], parts[3]};
+        }
+
+        void blank(ImageData& image, const IgnoredRect& rect) {
+            const auto rowPitch = static_cast<usize>(image.width) * 4;
+            const auto x1 = static_cast<u32>(
+                std::min<u64>(image.width, u64{rect.x} + rect.width)
+            );
+            const auto y1 = static_cast<u32>(
+                std::min<u64>(image.height, u64{rect.y} + rect.height)
+            );
+            for(auto y = rect.y; y < y1; ++y) {
+                for(auto x = rect.x; x < x1; ++x) {
+                    std::fill_n(
+                        image.blob.begin() + y * rowPitch + x * 4,
+                        4,
+                        u8{0}
+                    );
+                }
+            }
         }
 
         Args parseArgs(std::span<char* const> args) {
@@ -178,6 +239,11 @@ namespace Crowy
                 if(arg == "--max-local") {
                     parsed.tolerance.maxLocalFail =
                         parseFlag(arg, value(), 0.0, 1.0);
+                    compareFlags = true;
+                    continue;
+                }
+                if(arg == "--ignore") {
+                    parsed.ignored.push_back(parseIgnored(value()));
                     compareFlags = true;
                     continue;
                 }
@@ -337,8 +403,12 @@ namespace Crowy
         int compareFiles(const Args& args) {
             const auto& pathA = args.paths[0];
             const auto& pathB = args.paths[1];
-            const auto a = LoadImage(toPath(pathA.c_str()));
-            const auto b = LoadImage(toPath(pathB.c_str()));
+            auto a = LoadImage(toPath(pathA.c_str()));
+            auto b = LoadImage(toPath(pathB.c_str()));
+            for(const auto& rect: args.ignored) {
+                blank(a, rect);
+                blank(b, rect);
+            }
             const auto comparison =
                 compareImages(viewRgba8(a), viewRgba8(b), args.tolerance);
 
@@ -361,7 +431,6 @@ namespace Crowy
             return comparison.similar ? 0 : 1;
         }
 
-        // Tools/stage_cuts.ps1 and .sh read the row's columns by position
         int compareEdgeFiles(const Args& args) {
             const auto& pathA = args.paths[0];
             const auto& pathB = args.paths[1];

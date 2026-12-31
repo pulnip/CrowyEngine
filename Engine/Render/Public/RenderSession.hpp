@@ -3,22 +3,20 @@
 #include "AssetRoots.hpp"
 #include "GeometryPool.hpp"
 #include "MaterialAsset.hpp"
-#include "MeshAsset.hpp"
 #include "RHIFWD.hpp"
+#include "RenderAssets.hpp"
 #include "RenderScene.hpp"
 #include "Semantics.hpp"
-#include "TextureAsset.hpp"
 
 namespace Crowy
 {
-    // The scene and the stores that fill it, destroyed together. It must die
-    // before the device it retires into and the pool its meshes free into.
+    // The scene and the material store that fills it, over a RenderAssets it
+    // owns or borrows; it must die before the assets it borrows.
     class RenderSession {
     private:
-        // after the pool it frees into, before the scene whose rows hold it
-        MeshStore meshes;
-        // after the device it retires into, before the materials that hold it
-        TextureStore textures;
+        // before everything that holds a handle into it
+        RAII<RenderAssets> ownedAssets;
+        RenderAssets& assets;
         RenderScene scene;
         // after the scene whose material rows it removes
         MaterialStore materials;
@@ -32,14 +30,18 @@ namespace Crowy
             GeometryPool& pool,
             const AssetRoots& roots
         );
+        RenderSession(RenderAssets& shared, const AssetRoots& roots);
 
         // what the scene's own Sync let go leaves with this call
         void Collect();
 
-        auto& Meshes() noexcept { return meshes; }
-        auto& Textures() noexcept { return textures; }
+        auto& Meshes() noexcept { return assets.Meshes(); }
+        auto& Textures() noexcept { return assets.Textures(); }
         auto& Materials() noexcept { return materials; }
         auto& Scene() noexcept { return scene; }
         const auto& Scene() const noexcept { return scene; }
+
+    private:
+        MaterialStore makeMaterials(const AssetRoots& roots);
     };
 }

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <format>
+#include <stdexcept>
 #include <utility>
 
 #include "ClassRegistry.hpp"
@@ -82,14 +83,19 @@ namespace Crowy
             applyPickAt();
         else if(state.selected != applied.selected && !applySelected())
             state.selected = applied.selected;
-        if(state.cancel)
-            applyCancel();
-        if(state.handle != Held())
-            applyHandle();
-        if(state.grab != EditorNoPick)
-            applyGrab();
-        if(state.drag != EditorNoPick)
-            applyDrag();
+        if(!readOnlyReason.empty()) {
+            refuseGizmoWrites();
+        }
+        else {
+            if(state.cancel)
+                applyCancel();
+            if(state.handle != Held())
+                applyHandle();
+            if(state.grab != EditorNoPick)
+                applyGrab();
+            if(state.drag != EditorNoPick)
+                applyDrag();
+        }
         refreshGizmo();
         applied = state;
     }
@@ -110,6 +116,24 @@ namespace Crowy
     void WorldEditor::PickAt(Vec2 point) {
         state.pickAt = point;
         Sync();
+    }
+
+    std::optional<ActorId> WorldEditor::ActorAt(Vec2 point) const {
+        if(!inView(point))
+            return std::nullopt;
+        if(const auto marked = markerAt(point))
+            return marked;
+
+        const auto ray = rayThroughPixel(camera, point, *viewport);
+        if(!ray)
+            return std::nullopt;
+
+        const auto hit =
+            pickScene(scene, *ray, [this](PrimitiveHandle primitive) {
+                return meshesOf(primitive);
+            });
+
+        return hit ? primitives.ActorOf(hit->primitive) : std::nullopt;
     }
 
     bool WorldEditor::Grab(Vec2 point) {
@@ -140,11 +164,19 @@ namespace Crowy
         applied.status = state.status;
     }
 
-    Str WorldEditor::DisplayName(ActorId actor) const {
-        const auto& name = world.Name(actor);
+    void WorldEditor::SetReadOnly(Str reason) {
+        if(reason == readOnlyReason)
+            return;
 
-        return name.empty() ? std::format("actor-{}", world.FileId(actor))
-                            : name;
+        readOnlyReason = std::move(reason);
+        if(!readOnlyReason.empty())
+            release();
+        inspectorDirty = true;
+        Report(readOnlyReason);
+    }
+
+    Str WorldEditor::DisplayName(ActorId actor) const {
+        return world.DisplayName(actor);
     }
 
     std::optional<GizmoLayout> WorldEditor::SelectionGizmo() const {
@@ -223,13 +255,16 @@ namespace Crowy
         state.selected = actor ? DisplayName(*actor) : Str{};
         applied.selected = state.selected;
         if(actor) {
-            sections.push_back({"transform", world.TransformTarget(*actor)});
+            sections.push_back(
+                {"transform", guarded(world.TransformTarget(*actor))}
+            );
             world.EachComponent(
                 *actor,
                 [&](const ComponentInfo& info, const void*) {
                     if(!info.desc->PropertiesInChain().empty())
                         sections.push_back(
-                            {info.desc->name, world.Target(*actor, *info.desc)}
+                            {info.desc->name,
+                             guarded(world.Target(*actor, *info.desc))}
                         );
                 }
             );
@@ -252,6 +287,33 @@ namespace Crowy
             actor ? std::format("selected {}", state.selected)
                   : Str("nothing selected")
         );
+    }
+
+    PropertyTarget WorldEditor::guarded(PropertyTarget target) {
+        const auto& desc = target.Desc();
+
+        return PropertyTarget(
+            [target]() -> const void* { return target.Read(); },
+            [this, target]() -> void* {
+                if(!readOnlyReason.empty())
+                    throw std::runtime_error(readOnlyReason);
+
+                return target.Write();
+            },
+            desc
+        );
+    }
+
+    void WorldEditor::refuseGizmoWrites() {
+        const auto asked = state.grab != EditorNoPick ||
+                           state.drag != EditorNoPick ||
+                           state.handle != Held() || state.cancel;
+        state.grab = EditorNoPick;
+        state.drag = EditorNoPick;
+        state.handle = Held();
+        state.cancel = false;
+        if(asked)
+            Report(readOnlyReason);
     }
 
     bool WorldEditor::applySelected() {
@@ -290,21 +352,7 @@ namespace Crowy
             Report(std::format("{}, {} is outside the view", point.x, point.y));
             return;
         }
-        if(const auto marked = markerAt(point)) {
-            select(marked);
-            return;
-        }
-
-        std::optional<ActorId> actor;
-        if(const auto ray = rayThroughPixel(camera, point, *viewport)) {
-            const auto hit =
-                pickScene(scene, *ray, [this](PrimitiveHandle primitive) {
-                    return meshesOf(primitive);
-                });
-            if(hit)
-                actor = primitives.ActorOf(hit->primitive);
-        }
-        select(actor);
+        select(ActorAt(point));
     }
 
     void WorldEditor::applyGrab() {

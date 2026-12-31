@@ -6,9 +6,9 @@
 #
 #   . Tools/port.sh
 #   port_wait
-#   port_set editor cut street
+#   port_set editor snap true
 #   port_get camera position
-#   port_snap captures/street.bmp
+#   port_snap captures/frame.bmp
 #   port_rpc quit '{}'
 #
 # Every function returns nonzero when the port answers with an error or

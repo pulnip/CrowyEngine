@@ -263,3 +263,30 @@ TEST(Scene, AFileReadsBackAsTheSameScene) {
 
     EXPECT_EQ(emitJson(saveScene(loaded)), StageText);
 }
+
+TEST(Scene, AFailedSaveLeavesTheOldFileAndNoTemporary) {
+    World world;
+    buildStage(world);
+    const auto folder =
+        std::filesystem::temp_directory_path() / "CrowySceneSaveFailure";
+    std::filesystem::remove_all(folder);
+    std::filesystem::create_directories(folder);
+    const auto path = folder / "old.scene.json";
+    saveSceneFile(world, path);
+    const auto old = readFileAsString(path);
+
+    world.SetName(world.Spawn(), "added");
+    world.Frame(0.0);
+    std::filesystem::permissions(
+        path,
+        std::filesystem::perms::owner_read,
+        std::filesystem::perm_options::replace
+    );
+
+    EXPECT_THROW(saveSceneFile(world, path), std::runtime_error);
+    EXPECT_EQ(readFileAsString(path), old);
+    EXPECT_FALSE(std::filesystem::exists(folder / "old.scene.json.tmp"));
+    EXPECT_NE(saveSceneText(world), old);
+
+    std::filesystem::remove_all(folder);
+}

@@ -58,12 +58,17 @@ class Rows(unittest.TestCase):
                 {"scenario", "test:PhysicsPlayground"},
             "Engine/Physics/Sample/Puzzle/PuzzlePins.cpp":
                 {"scenario", "test:PhysicsPlayground"},
-            "Engine/App/Private/FrameHost.cpp": {"app"},
-            "Engine/UI/Private/UIRenderer.cpp": {"app"},
+            "Engine/App/Private/FrameHost.cpp":
+                {"app", "script:editor_document"},
+            "Engine/UI/Private/UIRenderer.cpp":
+                {"app", "script:editor_dock"},
             "Engine/Platform/Private/SDLInputProvider.cpp":
                 {"app", "script:input_checks"},
-            "Engine/Render/Sample/Stage/StageLoader.cpp":
-                {"app", "content", "script:stage_cuts"},
+            "Engine/Scene/Sample/Backlot/StageLoad.cpp": {"app", "content"},
+            "Runtime/Editor/Private/SceneDocument.cpp": {
+                "app", "script:editor_document", "script:editor_play",
+                "script:editor_dock", "script:editor_modes"},
+            "Runtime/Editor/Test/SceneDocumentTest.cpp": set(),
             "Engine/World/CMakeLists.txt": {"app", "script:verify_test"},
             "CMakeLists.txt": {"app", "script:verify_test"},
             "cmake/config.cmake": {"app"},
@@ -206,8 +211,8 @@ class Results(unittest.TestCase):
         self.assertEqual(verify.verdict([], [], [])[0], 0)
 
     def test_every_result_but_a_failure_names_what_did_not_run(self):
-        self.assertIn("StageEditor", verify.verdict([], ["b"], ["StageEditor"])[1])
-        self.assertIn("StageEditor", verify.verdict([], [], ["StageEditor"])[1])
+        self.assertIn("Playground", verify.verdict([], ["b"], ["Playground"])[1])
+        self.assertIn("Playground", verify.verdict([], [], ["Playground"])[1])
 
 
 class Progress(unittest.TestCase):

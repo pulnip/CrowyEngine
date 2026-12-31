@@ -15,8 +15,8 @@
 
 namespace Crowy
 {
-    FramePort::FramePort(const FrameCaptures& captures)
-        : captures(captures) {}
+    FramePort::FramePort(const FrameCaptures& captures, QuitAsk quitRefusal)
+        : captures(captures), quitRefusal(std::move(quitRefusal)) {}
 
     FrameClock& FramePort::clock() const {
         return OS::Get()->Clock();
@@ -44,6 +44,11 @@ namespace Crowy
             reply.Ok(std::move(result));
         });
         port->RegisterVerb("quit", {}, [this](const DOM::Value&, Reply reply) {
+            if(const auto why = quitRefusal(); !why.empty()) {
+                reply.Error(why);
+
+                return;
+            }
             clock().RequestQuit();
             reply.Ok(DOM::Value(DOM::Table{}));
         });

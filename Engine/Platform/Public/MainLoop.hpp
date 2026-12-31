@@ -41,6 +41,14 @@ namespace Crowy
 
         void Resize(u32 width, u32 height) { resize(width, height); }
 
+        // why the loop may not end now, empty to let it; asked of a window
+        // close and of the quit verb, not of a counted run's end
+        Str QuitRefusal() { return quitRefusal(); }
+
+        // a window close that QuitRefusal turned down, for a loop that asks
+        // the person what to do
+        void WindowCloseRefused() { windowCloseRefused(); }
+
     private:
         virtual void init(RHIDevice&, RHISwapchain& swapchain) {}
 
@@ -73,5 +81,9 @@ namespace Crowy
         virtual void finalize() {}
 
         virtual void resize(u32 width, u32 height) {}
+
+        virtual Str quitRefusal() { return {}; }
+
+        virtual void windowCloseRefused() {}
     };
 }

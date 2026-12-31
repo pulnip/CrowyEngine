@@ -83,7 +83,7 @@ namespace
         const DirtyCallback& onDirty,
         F write
     ) {
-        return [target, onDirty, write](UIContext&, V v) {
+        return [target, onDirty, write](V v) {
             auto member = target.write();
             if(member == nullptr)
                 return;
@@ -124,7 +124,7 @@ namespace
     ) {
         return TextButton{
             .label = std::move(label),
-            .onPressed = [target, &ops, step, onDirty](UIContext&) {
+            .onPressed = [target, &ops, step, onDirty]() {
                 auto items = target.write();
                 if(items == nullptr)
                     return;

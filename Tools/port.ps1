@@ -4,9 +4,9 @@
 #
 #   . Tools/port.ps1
 #   Wait-Port
-#   Set-PortProperty editor cut street
+#   Set-PortProperty editor snap true
 #   Get-PortProperty camera position
-#   Save-PortFrame captures/street.bmp
+#   Save-PortFrame captures/frame.bmp
 #   Invoke-Port quit
 #
 # Every function throws when the port answers with an error. GET / lists the
@@ -15,7 +15,7 @@
 # An app launched with --port-input hears no mouse or keyboard and never takes
 # the focus: push_input feeds it, and read_input reports what it saw. --hold
 # launches it paused. Apps running at the same time each need their own port:
-# StageEditor's scripts use 27520, input_checks 27530, playground_edit 27540.
+# the scripts that launch one each default to another.
 
 # the port does not answer .NET's Expect: 100-continue
 [System.Net.ServicePointManager]::Expect100Continue = $false
