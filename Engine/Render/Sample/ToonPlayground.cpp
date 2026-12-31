@@ -18,11 +18,9 @@ namespace Crowy
         constexpr CStr OutlineShader = "Engine/Render/Sample/Outline.slang";
         constexpr CStr PosterizeShader = "Engine/Render/Sample/Posterize.slang";
 
-        // a jump in depth relative to the view depth, and the length of a
-        // jump between unit normals, past which the outline draws
+        // relative to the view depth, and between unit normals
         constexpr f32 OutlineDepthThreshold = 0.05f;
         constexpr f32 OutlineNormalThreshold = 0.4f;
-        // the steps each display channel snaps to
         constexpr f32 PosterizeLevels = 6.0f;
 
         FrameTargetID targetNamed(const FrameGraphDesc& desc, StrView name) {
@@ -50,8 +48,6 @@ namespace Crowy
             return found;
         }
 
-        // the tone map, then the posterize on its display values; the UI
-        // rides the posterize
         std::vector<PostPassDesc> toonPost() {
             return {
                 tonemapPass(),
@@ -64,8 +60,7 @@ namespace Crowy
             };
         }
 
-        // multiplied into scene color: a line keeps the hue under it, the pass
-        // never reads what it writes, and the destination's alpha is kept
+        // multiplied into scene color, so the pass never reads what it writes
         PassDesc outlinePass(
             FrameTargetID sceneColor,
             FrameTargetID sceneDepth,
@@ -103,8 +98,6 @@ namespace Crowy
             };
         }
 
-        // links Toon and writes its lanes; its terminator band is as wide as
-        // the roughness, so a hard terminator is a low roughness
         void restyle(
             RenderScene& scene,
             const MaterialAssetHandle& handle,
@@ -120,7 +113,6 @@ namespace Crowy
         }
     }
 
-    // composed from the engine's public pieces only
     class ToonPlayground final: public PlaygroundScene {
     public:
         ToonPlayground()
@@ -131,13 +123,10 @@ namespace Crowy
             const StandardFrameConfig& config
         ) override {
             auto desc = describeStandardFrame(config);
-            // a data view, a wireframe, Overdraw or debug.depthPrepass off:
-            // the standard list, as Playground draws it
             if(!config.depthPrepass || config.post != toonPost())
                 return desc;
 
             const auto sceneDepth = targetNamed(desc, "SceneDepth");
-            // cleared to a zero vector, encoded
             desc.targets.push_back(
                 FrameTargetDesc{
                     .name = "Normals",
@@ -149,7 +138,6 @@ namespace Crowy
             const auto normals =
                 static_cast<FrameTargetID>(desc.targets.size());
 
-            // the same depths from the same vertex stage, plus the normal
             auto& prepass = *passNamed(desc, "DepthPrepass");
             prepass.name = "NormalsPrepass";
             prepass.colors = {ColorTargetUse{.target = normals}};
@@ -160,8 +148,6 @@ namespace Crowy
             };
             state.linksShading = false;
 
-            // before the glass, so glass gets no lines and what stands
-            // behind it keeps its own
             const auto camera = MakeCamera();
             desc.passes.insert(
                 passNamed(desc, "Translucent"),
@@ -182,7 +168,6 @@ namespace Crowy
             const PlaygroundMaterials& materials,
             PlaygroundShading& shading
         ) override {
-            // warm bases under a cool blue shadow, no highlight, no rim
             constexpr ToonLanes Room{
                 .highlightSize = 0.0f,
                 .rimStrength = 0.0f,
@@ -208,8 +193,6 @@ namespace Crowy
                     UnlitShadingModule;
             }
 
-            // the band widens along the chart's roughness row; metals get a
-            // larger disc and a stronger rim over a hue-shifted shade
             constexpr ToonLanes Dielectric{
                 .highlightSize = 0.06f,
                 .rimStrength = 0.3f,

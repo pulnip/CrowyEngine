@@ -8,8 +8,7 @@ struct VertexOut{
 
 static const uint3 GRID = uint3(BLOCK_GRID_X, BLOCK_GRID_Y, BLOCK_GRID_Z);
 
-// Minecraft-style fixed brightness per face direction;
-// keep constants so the capture check can predict exact pixel values
+// the capture check predicts exact pixel values from these
 float FaceBrightness(float3 n){
     if(n.y > 0.5)       return 1.0;
     if(n.y < -0.5)      return 0.5;
@@ -27,8 +26,7 @@ VertexOut vs_main(
 
     float4 posWorld = mul(d.world, float4(input.position, 1.0));
 
-    // objectID, not drawID: culling compacts the visible list,
-    // so drawID is a position in it rather than a lattice index.
+    // objectID, not drawID: culling compacts the visible list
     uint objectID = d.objectID;
     uint gx = objectID % GRID.x;
     uint gy = (objectID / GRID.x) % GRID.y;

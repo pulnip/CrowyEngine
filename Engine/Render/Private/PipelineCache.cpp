@@ -16,7 +16,6 @@
 
 namespace
 {
-    // a key's shaders, as a failed rebuild names them
     Crowy::Str describeShaders(
         const Crowy::RHIGraphicsPipelineStateDesc& desc
     ) {
@@ -69,13 +68,11 @@ namespace Crowy
         );
 
         RHIGraphicsPipelineStateDesc desc{
-            // no vertex layout: vertices are pulled by SV_VertexID, so
-            // a mesh's attribute set never reaches the pipeline key
             .topology = material.topology,
             .vertexShader = material.vertexShader,
             .rasterizer = material.rasterizer,
-            // always present, even when the pass overrides it: without it
-            // Metal loses the depth format and D3D12 gets DSVFormat UNKNOWN
+            // without it Metal loses the depth format and D3D12 gets DSVFormat
+            // UNKNOWN
             .depthStencil =
                 RHIDepthStencilState{
                     .format = pass.depthFormat,
@@ -160,8 +157,8 @@ namespace Crowy
             }
         }
 
-        // one in-order queue: every list that bound an old state was
-        // submitted before the next frame, which binds only new ones
+        // one in-order queue: every list that bound an old state was submitted
+        // before the next frame
         std::swap(states, rebuilt);
         for(auto& [_, old]: rebuilt)
             device.Retire(std::move(old));

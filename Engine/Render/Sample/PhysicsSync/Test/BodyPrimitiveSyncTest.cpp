@@ -12,7 +12,6 @@ using namespace Crowy;
 
 namespace
 {
-    // (1, 2, 3, 4) normalized: every component non-zero
     constexpr Vec4 Tilted{0.18257418f, 0.36514837f, 0.54772256f, 0.73029674f};
     constexpr Vec3 Placement{-3.5f, 0.5f, 1.0f};
 
@@ -33,7 +32,6 @@ namespace
         HingeHandle hinge;
     };
 
-    // a bob hung off center from a pivot, turning about z
     Pendulum hangPendulum(PhysicsWorld& world, Vec3 pivot) {
         const auto bob = world.CreateBody(
             BodyDesc{
@@ -70,7 +68,6 @@ TEST(BodyPrimitiveSync, WritesThePoseThroughThePlacement) {
     );
     const auto primitive = scene.Primitives().Add(PrimitiveSnapshot{});
     BodyPrimitiveSync sync(Placement);
-    // off center, so bounds that ignored the binding's would show
     auto binding = bindingOf(world, body, primitive);
     binding.localBounds = AABB3D{
         .center = {0.0f, 0.5f, 0.0f},
@@ -91,7 +88,6 @@ TEST(BodyPrimitiveSync, WritesThePoseThroughThePlacement) {
         Placement + pose.position
     );
 
-    // the bounds come from the same matrix, so they agree to the bit
     const auto bounds = transformAABB3D(expected, binding.localBounds);
     EXPECT_EQ(written.worldBounds.center, bounds.center);
     EXPECT_EQ(written.worldBounds.halfScale, bounds.halfScale);
@@ -154,7 +150,6 @@ TEST(BodyPrimitiveSync, SphereBoundsDoNotTurn) {
     PhysicsRuntime runtime;
     PhysicsWorld world(runtime);
     RenderScene scene;
-    // an eighth of a turn about z, which would grow a box's bounds by 1.41
     const auto ball = world.CreateBody(
         BodyDesc{
             .shape = SphereShape{0.15f},
@@ -241,7 +236,6 @@ TEST(BodyPrimitiveSync, CompoundPartsFollowTheirBody) {
     const auto& written = scene.Primitives().GetRef(primitive);
     for(usize column = 0; column < 4; ++column)
         EXPECT_EQ(written.localToWorld[column], expected[column]);
-    // the part's center, carried by the body's turn
     EXPECT_EQ(
         written.worldBounds.center,
         static_cast<Vec3>(expected * Vec4{0.0f, 0.0f, 0.0f, 1.0f})
@@ -272,13 +266,11 @@ TEST(BodyPrimitiveSync, TetherSpansAnchorToBody) {
     sync.Sync(world, scene);
     const auto end = world.PoseOf(bob).position;
     const auto& written = scene.Primitives().GetRef(primitive);
-    // the unit box's height runs from the pivot to the bob
     EXPECT_EQ(static_cast<Vec3>(written.localToWorld[1]), end - Pivot);
     EXPECT_EQ(
         static_cast<Vec3>(written.localToWorld[3]),
         Placement + (Pivot + end) * 0.5f
     );
-    // three centimeters across and along the axis, whatever the rod's length
     const auto across = static_cast<Vec3>(written.localToWorld[0]);
     EXPECT_NEAR(norm(across), 0.03f, 1.0e-6f);
     EXPECT_NEAR(dot(across, end - Pivot), 0.0f, 1.0e-6f);
@@ -294,7 +286,6 @@ TEST(BodyPrimitiveSync, TetherSpansAnchorToBody) {
         written.flags,
         combine(PrimitiveFlags::Visible, PrimitiveFlags::CastShadow)
     );
-    // still on its circle, so the rod has the hinge's length
     EXPECT_NEAR(norm(end - Pivot), 1.0f, 1.0e-3f);
 }
 

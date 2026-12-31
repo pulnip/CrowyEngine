@@ -20,7 +20,6 @@ namespace
 {
     using Log = FakeCommandList::Log;
 
-    // a render pass whose begin acquires `releases`, as a hook pass does
     void readInRenderPass(
         FakeCommandList& cmdList,
         FakeTexture& color,
@@ -40,7 +39,6 @@ namespace
         cmdList.EndRenderPass();
     }
 
-    // a kernel's push as the effects lay it out: the field, then parameters
     struct StepPush {
         u64 field = 0;
         u32 count = 0;
@@ -89,8 +87,6 @@ TEST(FieldBuffer, RefusesEmptyUnalignedOrHugeFields) {
     EXPECT_TRUE(device.bufferCreates.empty());
 }
 
-// the first write acquires from Undefined; after a release, every write
-// acquires across submissions from the reader
 TEST(FieldBuffer, AcquiresFromUndefinedOnceThenAcrossSubmissions) {
     FakeDevice device;
     FieldBuffer field(device, 64, 16, "field");
@@ -134,8 +130,6 @@ TEST(FieldBuffer, AcquiresFromUndefinedOnceThenAcrossSubmissions) {
     );
 }
 
-// a fresh field: acquired from Undefined, cleared word by word, stepped
-// behind a barrier, released into the pass that draws it
 TEST(FieldPass, AFreshFieldIsClearedThenSteppedThenReleased) {
     Fixture f;
     FieldBuffer field(f.device, 512, 32, "embers");
@@ -197,8 +191,6 @@ TEST(FieldPass, AFreshFieldIsClearedThenSteppedThenReleased) {
     EXPECT_EQ(recorded.bufferReleases[0], releases[0]);
 }
 
-// a barrier only where a dispatch touches a field an earlier one touched
-// since that field's last barrier
 TEST(FieldPass, BarriersFollowWhatEachDispatchTouches) {
     Fixture f;
     FieldBuffer a(f.device, 64, 16, "a");
@@ -229,8 +221,6 @@ TEST(FieldPass, BarriersFollowWhatEachDispatchTouches) {
     EXPECT_EQ(releases.size(), 2u);
 }
 
-// the second frame's pass acquires what the first released, across the
-// submission
 TEST(FieldPass, TheSecondFrameAcquiresAcrossSubmissions) {
     Fixture f;
     FieldBuffer field(f.device, 64, 16, "field");
@@ -256,7 +246,6 @@ TEST(FieldPass, TheSecondFrameAcquiresAcrossSubmissions) {
     EXPECT_TRUE(second.dispatchBarriers.empty());
 }
 
-// the CPU twin of Random.slang against the reference permutation
 TEST(EffectRandom, MatchesThePCGReference) {
     EXPECT_EQ(pcgHash(1), 0xa8beea3cu);
     EXPECT_EQ(pcgHash(0xffffffffu), 0xe62a4902u);
@@ -268,8 +257,6 @@ TEST(EffectRandom, MatchesThePCGReference) {
     );
 }
 
-// a field past one dimension's dispatch limit is cleared by fewer threads,
-// each striding over several words
 TEST(FieldPass, AClearStaysInsideTheDispatchLimit) {
     Fixture f;
     FieldBuffer field(f.device, 262144, 64, "wide");

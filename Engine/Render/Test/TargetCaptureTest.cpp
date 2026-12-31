@@ -16,7 +16,6 @@ namespace
 {
     using Bytes = std::vector<u8>;
 
-    // the little-endian bytes of these values, one after another
     template<typename T>
     Bytes BytesOf(std::initializer_list<T> values) {
         Bytes bytes(values.size() * sizeof(T));
@@ -40,7 +39,6 @@ namespace
         return rgba;
     }
 
-    // a 2 x 1 RGBA8 target in a row padded to 256 bytes
     TargetReadback Readback(u64 requested, u64 recorded, Str path) {
         auto buffer = std::make_unique<FakeBuffer>(256);
         const std::array<u8, 8> texels{1, 2, 3, 4, 5, 6, 7, 8};
@@ -64,7 +62,6 @@ namespace
 
 TEST(TargetCapture, Rgba8PassesThroughWithoutItsPadding) {
     constexpr u8 Pad = 0xEE;
-    // 2 x 2, rows of 8 bytes in a pitch of 12
     const Bytes bytes{
         1, 2,  3,  4,  5,  6,  7,  8,  Pad, Pad, Pad, Pad,
         9, 10, 11, 12, 13, 14, 15, 16, Pad, Pad, Pad, Pad,
@@ -139,7 +136,6 @@ TEST(TargetCapture, AFormatCaptureCannotConvertIsRefused) {
 }
 
 TEST(TargetCaptureQueue, ATakenTargetOrPathIsQueued) {
-    // a directory that does not exist, so the write fails and leaves nothing
     constexpr StrView Path = "no-such-directory/a.bmp";
 
     FakeDevice device;
@@ -150,18 +146,15 @@ TEST(TargetCaptureQueue, ATakenTargetOrPathIsQueued) {
     EXPECT_TRUE(queue.IsQueued(11, "SceneDepth", Path));
     EXPECT_FALSE(queue.IsQueued(10, "SceneDepth", "b.bmp"));
     EXPECT_FALSE(queue.IsQueued(11, "SceneColor", "b.bmp"));
-    // no target: the back buffer's form asks about the path alone
     EXPECT_TRUE(queue.IsQueued(10, {}, Path));
     EXPECT_FALSE(queue.IsQueued(10, {}, "b.bmp"));
 
-    // a copy in flight keeps both
     const auto due = queue.TakeDue(10);
     ASSERT_EQ(due.size(), 1u);
     queue.AddInFlight(Readback(10, 10, due[0].path));
     EXPECT_TRUE(queue.IsQueued(10, "SceneColor", "b.bmp"));
     EXPECT_TRUE(queue.IsQueued(12, "SceneDepth", Path));
 
-    // an outcome not yet taken keeps the path
     queue.Collect(10);
     EXPECT_FALSE(queue.IsQueued(10, "SceneColor", "b.bmp"));
     EXPECT_TRUE(queue.IsQueued(12, "SceneDepth", Path));
@@ -189,7 +182,6 @@ TEST(TargetCaptureQueue, DueRequestsAreTakenInFrameOrder) {
     EXPECT_EQ(first[0].path, "a.bmp");
     EXPECT_EQ(first[1].path, "c.bmp");
 
-    // a frame that recorded nothing passes its requests on
     const auto second = queue.TakeDue(25);
     ASSERT_EQ(second.size(), 1u);
     EXPECT_EQ(second[0].path, "b.bmp");
@@ -213,7 +205,6 @@ TEST(TargetCaptureQueue, CollectWritesOnlyCompletedFramesAndRetires) {
             .string();
     std::filesystem::remove(path);
 
-    // asked for frame 5, recorded in 6: a frame that recorded nothing
     queue.AddInFlight(Readback(5, 6, path));
 
     queue.Collect(5);
@@ -230,7 +221,6 @@ TEST(TargetCaptureQueue, CollectWritesOnlyCompletedFramesAndRetires) {
     EXPECT_EQ(outcomes[0].path, path);
     EXPECT_TRUE(outcomes[0].written);
     EXPECT_EQ(queue.Pending(), 0u);
-    // a 54-byte header and two 32-bit pixels
     ASSERT_TRUE(std::filesystem::exists(path));
     EXPECT_EQ(std::filesystem::file_size(path), 54u + 2 * 4);
     EXPECT_EQ(device.deferred.size(), 1u);

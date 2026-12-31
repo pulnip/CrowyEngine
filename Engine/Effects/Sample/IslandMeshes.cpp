@@ -21,7 +21,6 @@ namespace Crowy
             Vec3 normal,
             Vec2 texCoord
         ) {
-            // around y for the sides, along x for the caps
             const auto tangent = std::abs(normal.y) > 0.9f
                                      ? unitX()
                                      : normalize(cross(unitY(), normal));
@@ -37,7 +36,6 @@ namespace Crowy
             return static_cast<u32>(mesh.vertices.size() - 1);
         }
 
-        // a triangle wound so it fronts `outward`
         void addTriangle(MeshData& mesh, u32 a, u32 b, u32 c, Vec3 outward) {
             const auto& pa = mesh.vertices[a].position;
             const auto& pb = mesh.vertices[b].position;
@@ -47,7 +45,6 @@ namespace Crowy
             mesh.indices.insert(mesh.indices.end(), {a, b, c});
         }
 
-        // a flat quad over four corners in order around it
         void addQuad(
             MeshData& mesh,
             const std::array<Vec3, 4>& corners,
@@ -137,8 +134,6 @@ namespace Crowy
         constexpr auto TwoPi = 2.0f * std::numbers::pi_v<f32>;
         constexpr auto FacetAngle =
             TwoPi / static_cast<f32>(ISLAND_TIPI_FACETS);
-        // how far up the poles, from the base to their crossing, the canvas
-        // reaches
         constexpr auto Reach = (ISLAND_TIPI_CANVAS_TOP_Y - ISLAND_TIPI_BASE_Y) /
                                (ISLAND_TIPI_APEX_Y - ISLAND_TIPI_BASE_Y);
         constexpr auto Middle =

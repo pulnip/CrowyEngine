@@ -1,12 +1,9 @@
-// The built-in first write of a fresh field: every 32-bit word to zero.
-
 #include "EffectConstants.h"
 
 struct ClearPush {
     DescriptorHandle<RWStructuredBuffer<uint>> words;
     uint count;
-    // the threads dispatched; a field over D3D12's one-dimension limit takes
-    // several words a thread
+    // a field over D3D12's one-dimension limit takes several words a thread
     uint stride;
 };
 

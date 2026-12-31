@@ -69,8 +69,6 @@ namespace Crowy
             };
         }
 
-        // the first actor of that name; the file names each one the code
-        // reaches
         ActorId findActor(const World& world, StrView name) {
             auto found = ActorId::InvalidHandle();
             world.EachActor([&](ActorId actor, ActorId) {
@@ -134,7 +132,6 @@ namespace Crowy
         world.Provide(Materials());
         world.Provide(primitiveActors);
         world.Provide(static_cast<SnapshotCamera&>(Camera()).Snapshot());
-        // Godot's editor-preview sky and ground colors, decoded to linear
         scene.Environment() = EnvironmentSnapshot{
             .skyAmbient = {0.123f, 0.174f, 0.262f},
             .groundAmbient = {0.033f, 0.024f, 0.016f}
@@ -148,7 +145,6 @@ namespace Crowy
         );
         materials = loadMaterials(Materials());
         restyleMaterials(scene, materials, shading);
-        // the actors' rows land, so the panel and the port find them
         world.Frame(0.0);
 
         const auto start = MakeCamera();
@@ -170,7 +166,6 @@ namespace Crowy
         sceneView->Camera().lookSensitivity = start.lookSensitivity;
         sceneView->Camera().moveSpeed = start.moveSpeed;
 
-        // the lamp is off in the file, so the baseline never sees it
         inspect(scene, findActor(world, "sun"), findActor(world, "lamp"));
         shownDebug = Debug();
         panel = buildPanel();
@@ -186,7 +181,6 @@ namespace Crowy
         }
 
         const auto viewRuns = SceneViewID() != 0;
-        // the cursor hides while it turns, so a look never meets a screen edge
         const auto looking = sceneView->PollInput(input, viewRuns);
         if(viewRuns) {
             if(looking)
@@ -204,7 +198,6 @@ namespace Crowy
             static_cast<ViewCamera&>(Camera()),
             sceneViewRuns
         );
-        // a still camera writes nothing, so nothing is extracted for it
         if(!sceneViewRuns && fly.Moving()) {
             world.SetLocalTransform(
                 cameraActor,
@@ -234,7 +227,6 @@ namespace Crowy
     std::span<const RHITextureBarrier> PlaygroundScene::prepareUI(
         RHICommandList& cmdList
     ) {
-        // their own windows, closed before the SetNextWindow* below land
         if(auto* port = Port()) {
             drawPortStatusChip(port->Status());
         }
@@ -243,17 +235,15 @@ namespace Crowy
             statsOverlay.Draw(LastFrameStats());
         }
 
-        // the port, the keys or the panel itself may have moved it
         if(debug != shownDebug) {
             shownDebug = debug;
             panelDirty = true;
         }
-        // here, before Prepare: a callback runs inside the tree's submit
-        // and may only raise the flag
+        // here, before Prepare: a callback runs inside the tree's submit and
+        // may only raise the flag
         if(std::exchange(panelDirty, false))
             panel = buildPanel();
 
-        // the running list's, not debug's, which the panel may flip mid-frame
         if(const auto size = sceneView->DrawWindow(SceneViewID())) {
             SetSceneViewSize(size->x, size->y);
         }
@@ -261,8 +251,8 @@ namespace Crowy
             panelDirty = true;
 
         if(debug.showPanel) {
-            // the shared "Crowy" window's saved rect may have been left
-            // collapsed or off-screen by another sample
+            // another sample may have left the shared "Crowy" window collapsed
+            // or off-screen
             ImGui::SetNextWindowPos(ImVec2(8.0f, 8.0f), ImGuiCond_Appearing);
             ImGui::SetNextWindowSize(
                 ImVec2(360.0f, 640.0f),
@@ -340,7 +330,6 @@ namespace Crowy
     }
 
     Widget PlaygroundScene::buildPanel() {
-        // one row can show in two sections, whose fields each write it whole
         const auto refreshing = [this](const DirtyCallback& apply) {
             return DirtyCallback([this, apply] {
                 if(apply)
@@ -367,7 +356,6 @@ namespace Crowy
     }
 
     Widget PlaygroundScene::debugSection() {
-        // Record reads it every frame; no dirty consumer
         return buildPropertyTree(
             "debug",
             &Debug(),
@@ -383,8 +371,6 @@ namespace Crowy
     ) {
         constexpr auto Columns = PlaygroundChartColumns;
         constexpr auto Last = Columns - 1;
-        // the World extracts what changed, and the draw lists and BeginFrame
-        // re-read the rest every frame
         const DirtyCallback none = [] {
         };
 
@@ -407,8 +393,6 @@ namespace Crowy
                 world.Target<CameraComponent>(cameraActor),
                 none
             },
-            // a rotation written here lasts until the next mouse look, which
-            // turns from `camera.look`
             InspectedTarget{
                 "camera.transform",
                 "camera transform",
@@ -460,7 +444,6 @@ namespace Crowy
              std::pair{"rough-metal", materials.chart[Columns + Last]->row},
              std::pair{"double-sided", materials.doubleSided->row},
              std::pair{"translucent", materials.translucent->row},
-             // the middle panel, at 4
              std::pair{"emissive", materials.emissive[1]->row}}) {
             inspected.push_back(
                 InspectedTarget{

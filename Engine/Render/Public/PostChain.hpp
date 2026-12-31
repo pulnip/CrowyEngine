@@ -7,13 +7,10 @@
 #include "Primitives.hpp"
 #include "RHIDefinitions.hpp"
 
-// The fullscreen entries after the scene passes, as data: each reads the
-// color the chain has so far, and the last one writes the output.
 namespace Crowy
 {
     struct PostPassDesc;
 
-    // which side of the tone map an entry's output lies on
     enum class PostOutput : u8 {
         // linear radiance, in scene color's format
         Scene,
@@ -21,8 +18,8 @@ namespace Crowy
         Display,
     };
 
-    // entry i reads the previous output, or scene color, and writes `output`
-    // if last; a refused list throws and leaves desc as it was
+    // entry i reads the previous output, or scene color; a refused list throws
+    // and leaves desc as it was
     void appendPostChain(
         FrameGraphDesc& desc,
         FrameTargetID sceneColor,
@@ -30,10 +27,9 @@ namespace Crowy
         FrameTargetID output = BackBufferTarget
     );
 
-    // Engine/Render/Shader/Tonemap.slang: linear radiance in, display out
+    // linear radiance in, display values out
     PostPassDesc tonemapPass();
-    // Engine/Render/Shader/Present.slang: an exact copy, for a scene already
-    // in display values
+    // an exact copy, for a scene already in display values
     PostPassDesc presentPass();
 
     struct PostPassDesc {

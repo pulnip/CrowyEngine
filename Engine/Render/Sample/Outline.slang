@@ -1,10 +1,8 @@
-// lines multiply the scene color so they keep the hue under them
 // params = (depthThreshold, normalThreshold, near, far)
 #include "Fullscreen.slang"
 
 static const float LineDarkness = 0.35;
 
-// a cleared texel decodes to zero
 float3 decodeNormal(float4 texel) {
     return texel.xyz * 2.0 - 1.0;
 }

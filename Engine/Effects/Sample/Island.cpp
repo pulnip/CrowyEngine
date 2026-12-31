@@ -33,10 +33,7 @@
 
 namespace Crowy
 {
-    // A night island whose effects draw in a hook pass before the glass,
-    // stepped by the World's fixed ticks.
     class Island final: public RenderApp {
-        // the sky's draw: the camera's basis scaled to the frame, the moon
         struct SkyPush {
             Vec4 right;
             Vec4 up;
@@ -48,11 +45,9 @@ namespace Crowy
         static constexpr Vec3 FirePosition{ISLAND_FIRE};
         static constexpr f32 FireIntensity = 5.0f;
         static constexpr Vec3 ToMoon{ISLAND_TO_MOON};
-        // the canvas's glow from the fire behind it, before the breath
         static constexpr Vec3 CanvasGlow{0.075f, 0.032f, 0.008f};
         static constexpr f32 PoleRadius = 0.035f;
         static constexpr f32 LogRadius = 0.045f;
-        // drawn and casting, as every mesh but the sea
         static constexpr auto Solid =
             combine(PrimitiveFlags::Visible, PrimitiveFlags::CastShadow);
 
@@ -65,11 +60,10 @@ namespace Crowy
         MaterialHandle canvasMaterial{};
         RAII<EffectSystem> effects;
         World world;
-        // what the fire's bed, logs, light and effects ride
         ActorId fire;
         ActorId cameraActor;
         FlyState fly;
-        // last, so the port lets go of the members above before they go
+        // last, so the port lets go of the members above first
         PortExposures exposures;
 
     public:
@@ -81,7 +75,6 @@ namespace Crowy
 
     private:
         void buildGeometry(GeometryPool& pool) override {
-            // from under the sand out to where it has faded into the far sea
             const auto seaMesh = makeSeaGrid(3.5f, 280.0f, 256);
             const auto islandMesh = makeEllipsoid(IslandRadii);
             const auto boxMesh = MakeBox(1.0f);
@@ -121,8 +114,7 @@ namespace Crowy
                 }
             );
 
-            // the moon's light travels along its actor's +Z, away from it;
-            // it lands first, so it is the shadow's caster
+            // along its actor's +Z; it lands first, so it casts the shadow
             const auto moon =
                 world.Spawn(Transform{.rotation = turnTo(unitZ(), -ToMoon)});
             world.Add(
@@ -156,7 +148,6 @@ namespace Crowy
                  .emissive = {6.0f, 2.2f, 0.5f},
                  .roughness = 0.9f}
             );
-            // both sides: moonlit outside, firelit inside
             canvasMaterial = scene.Materials().Add(
                 MaterialResource{
                     .data =
@@ -170,8 +161,6 @@ namespace Crowy
                 }
             );
 
-            // the sea's material reads the world's step and the moon from its
-            // lanes; casting nothing, it stays out of the shadow's fit
             const auto seaMaterial = scene.Materials().Add(
                 MaterialResource{
                     .data = {.custom1 = toVec4(ToMoon, 0.0f)},
@@ -197,7 +186,6 @@ namespace Crowy
                         static_cast<f32>(stepOf(time) % LoopSteps);
                 }}
             );
-            // an ellipsoid whose crown is the fire's ground
             add(scene,
                 sand,
                 island,
@@ -214,20 +202,16 @@ namespace Crowy
             effects->Add(embersDesc());
             world.Provide(*effects);
             addFire(scene, charcoal, coals);
-            // the actors' rows land before the first frame records, so the
-            // port finds them
             world.Frame(0.0);
             exposures = PortExposures(Port());
             exposures.Expose(
                 "camera",
                 world.Target<CameraComponent>(cameraActor)
             );
-            // a rotation written here lasts until the next mouse look
             exposures.Expose(
                 "camera.transform",
                 world.TransformTarget(cameraActor)
             );
-            // the embers keep to the tipi wherever the fire goes
             exposures.Expose("fire.transform", world.TransformTarget(fire));
         }
 
@@ -235,8 +219,6 @@ namespace Crowy
             const StandardFrameConfig& config
         ) override {
             auto desc = describeStandardFrame(config);
-            // a data view is the standard list: it shows the scene's data
-            // alone, and FindHook then records no simulation
             if(config.post != std::vector<PostPassDesc>{tonemapPass()})
                 return desc;
 
@@ -250,8 +232,6 @@ namespace Crowy
             if(translucent == desc.passes.end() || depth == desc.targets.end())
                 return desc;
 
-            // the glass blends over the effects, which test against the
-            // opaque scene's depth and keep it
             const auto sceneDepth =
                 static_cast<FrameTargetID>(depth - desc.targets.begin() + 1);
             desc.passes.insert(
@@ -280,7 +260,6 @@ namespace Crowy
         }
 
         void updateScene(f64 deltaTime) override {
-            // a still camera writes nothing, so nothing is extracted for it
             if(fly.Moving()) {
                 world.SetLocalTransform(
                     cameraActor,
@@ -294,7 +273,6 @@ namespace Crowy
             world.Frame(deltaTime);
         }
 
-        // the effects' steps too, so spawn and update reload with the draws
         usize reloadShaders() override { return effects->ReloadKernels(); }
 
         std::vector<PassHook> recordSimulation(
@@ -342,8 +320,6 @@ namespace Crowy
             };
         }
 
-        // over the shallows, looking a little up: the tipi's opening ahead,
-        // the moon and its path on the water to the right
         static FlyCamera::Config makeCamera() {
             return FlyCamera::Config{
                 .position = {0.3f, 1.8f, -9.5f},
@@ -354,7 +330,6 @@ namespace Crowy
             };
         }
 
-        // the sea's own stages: the grid lifted by its waves, shaded per pixel
         static MaterialPipelineDesc oceanPipeline() {
             constexpr CStr Ocean = "Engine/Effects/Sample/Island/Ocean.slang";
 
@@ -377,7 +352,6 @@ namespace Crowy
             );
         }
 
-        // the tipi's poles: from the base, through the crossing, and on
         static f32 poleLength() {
             constexpr auto Overhang = 1.0f;
 
@@ -385,7 +359,6 @@ namespace Crowy
             return std::hypot(ISLAND_TIPI_RADIUS, rise) + Overhang;
         }
 
-        // the tripod's logs: from the bed, through the crossing, and on
         static f32 logLength() {
             constexpr auto Overhang = 0.12f;
 
@@ -393,7 +366,6 @@ namespace Crowy
             return std::hypot(ISLAND_LOG_CIRCLE, rise) + Overhang;
         }
 
-        // the rotation that turns the unit `from` onto the unit `to`
         static Vec4 turnTo(Vec3 from, Vec3 to) {
             const auto axis = normalize(cross(from, to));
 
@@ -424,8 +396,6 @@ namespace Crowy
             return desc;
         }
 
-        // a mesh at an actor placed by `local` under `parent`; `localHalf` is
-        // its half extent around its origin
         ActorId add(
             RenderScene& scene,
             MaterialHandle material,
@@ -489,8 +459,6 @@ namespace Crowy
                 parent);
         }
 
-        // the canvas over all but the open facets, and the poles crossing
-        // above it
         void addTipi(RenderScene& scene, MaterialHandle wood) {
             constexpr auto Middle =
                 0.5f * (ISLAND_TIPI_BASE_Y + ISLAND_TIPI_CANVAS_TOP_Y);
@@ -523,8 +491,6 @@ namespace Crowy
             }
         }
 
-        // the glowing bed, three logs leaning into a tripod over it, the light
-        // and the flames and embers, all placed from the fire's actor
         void addFire(
             RenderScene& scene,
             MaterialHandle charcoal,
@@ -566,7 +532,6 @@ namespace Crowy
                     fire
                 );
             }
-            // where the effects' own descriptions put them
             for(const auto* name: {"flames", "embers"}) {
                 const auto origin = effects->Origin(name);
                 world.Add(
@@ -578,8 +543,6 @@ namespace Crowy
                 );
             }
 
-            // the fire breathes on the world's loop, and its glow through the
-            // canvas with it
             const Vec3 lightPosition{ISLAND_FIRE_LIGHT};
             const auto light = world.Spawn(
                 Transform{.position = lightPosition - FirePosition},
@@ -611,7 +574,6 @@ namespace Crowy
             );
         }
 
-        // the night sky first, where the scene left the depth clear
         void drawSky(RHICommandList& cmdList, const HookPassContext& context) {
             const auto view = Camera().View();
             const auto projection = Camera().Projection(Aspect());
@@ -629,7 +591,6 @@ namespace Crowy
             cmdList.Draw(3, 1);
         }
 
-        // the step the effects and the scene share; the loops divide its wrap
         static u32 stepOf(const FrameTime& time) {
             return static_cast<u32>(time.tick);
         }

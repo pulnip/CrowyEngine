@@ -11,16 +11,14 @@
 
 namespace Crowy
 {
-    // groups never touch, a pair's members aside, and nothing touches the
-    // floor, so no two groups can tie on a contact line
+    // groups never touch, a pair's members aside, so no two can tie on a
+    // contact line
     class PrepassEqualSpike: public RenderApp {
         static constexpr u32 PairCount = 6;
         static constexpr u32 DenseSphereCount = 8;
         static constexpr u32 BoxRowCount = 3;
         static constexpr u32 BoxRowLength = 4;
-        // z from -5 to 480: from under the camera to the horizon
         static constexpr Vec2 FloorHalf{700.0f, 242.5f};
-        // y from -200 to 600, past every edge of the frame
         static constexpr Vec2 WallHalf{700.0f, 400.0f};
 
         struct FarObject {
@@ -45,7 +43,6 @@ namespace Crowy
     private:
         void buildGeometry(GeometryPool& pool) override {
             const auto sphereMesh = MakeSphere(1.0f, 48, 24);
-            // most of its triangles cover less than a pixel
             const auto denseSphereMesh = MakeSphere(1.0f, 96, 48);
             const auto floorMesh = MakePlane(FloorHalf);
             const auto wallMesh =
@@ -71,8 +68,6 @@ namespace Crowy
             addBoxRows(scene);
             addFarObjects(scene);
 
-            // the floor ends before the wall, and the wall reaches below the
-            // floor, so the two never touch
             addPrimitive(
                 scene,
                 addGroup(scene),
@@ -91,7 +86,6 @@ namespace Crowy
 
         static Config makeConfig() {
             return Config{
-                // the shader writes display values: kept as bytes, copied out
                 .sceneColorFormat = RHIPixelFormat::RGBA8_UNORM,
                 .clearColor = Colors::Magenta,
                 .post = {presentPass()},
@@ -103,8 +97,8 @@ namespace Crowy
             };
         }
 
-        // every object in frame and the whole backdrop nearer than the far
-        // plane, where a fragment passes Equal against the clear but not Less
+        // the backdrop is nearer than the far plane, where a fragment passes
+        // Equal against the clear but not Less
         static FlyCamera::Config makeCamera() {
             return FlyCamera::Config{
                 .position = {0.0f, 2.0f, -6.0f},
@@ -127,12 +121,10 @@ namespace Crowy
             };
         }
 
-        // hues from red to blue in golden-ratio steps, never near the
-        // magenta clear; brightness alternates between neighbours
+        // never near the magenta clear
         static Vec3 groupColor(u32 group) {
             constexpr auto GoldenRatio = 0.618034f;
 
-            // four of the hue circle's six sextants: red to blue
             const auto hue =
                 4.0f * std::fmod(static_cast<f32>(group) * GoldenRatio, 1.0f);
             const auto value = group % 2 == 0 ? 0.9f : 0.6f;
@@ -155,8 +147,6 @@ namespace Crowy
             }
         }
 
-        // a box around the origin through any rotation and scale: the world
-        // half extents are |R·S| times the local ones
         static AABB3D worldBoundsOf(const Mat4& localToWorld, Vec3 localHalf) {
             const auto reach = [](Vec4 axis, f32 half) {
                 return half * Vec3{
@@ -174,7 +164,6 @@ namespace Crowy
             };
         }
 
-        // one material row per group, which only carries its color
         static MaterialHandle addGroup(RenderScene& scene) {
             const auto group = static_cast<u32>(scene.Materials().Count());
 
@@ -267,8 +256,6 @@ namespace Crowy
             );
         }
 
-        // box·box, box·sphere, sphere·sphere, twice each; the members of a
-        // pair cut into each other and share a group
         void addPairs(RenderScene& scene) const {
             for(u32 i = 0; i < PairCount; ++i) {
                 const auto group = addGroup(scene);
@@ -279,7 +266,6 @@ namespace Crowy
                 };
 
                 for(u32 member = 0; member < members.size(); ++member) {
-                    // kind 0 is two boxes, 1 a box and a sphere, 2 two spheres
                     const auto kind = i % 3;
                     const bool isBox = member == 0 ? kind < 2 : kind == 0;
                     if(!isBox) {
@@ -314,12 +300,10 @@ namespace Crowy
             }
         }
 
-        // three rows at 10, 20 and 34 m, rotated and scaled unevenly
         void addBoxRows(RenderScene& scene) const {
             struct BoxRow {
                 f32 z = 0.0f;
                 f32 spacing = 1.0f;
-                // in spacings, so no box hides behind a dense sphere
                 f32 shift = 0.0f;
                 f32 baseY = 0.0f;
                 f32 size = 1.0f;
@@ -380,8 +364,6 @@ namespace Crowy
             }
         }
 
-        // near the far plane, where D32 depths are coarsest; a box's radius
-        // is its half diagonal
         void addFarObjects(RenderScene& scene) const {
             constexpr std::array objects = {
                 FarObject{

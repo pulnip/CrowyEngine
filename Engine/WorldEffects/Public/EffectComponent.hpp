@@ -4,8 +4,8 @@
 
 namespace Crowy
 {
-    // names an effect its owner added to the EffectSystem the World provides;
-    // the actor's world position becomes its origin, and it outlives this
+    // the effect of this name in the EffectSystem follows the actor, and
+    // outlives this
     struct EffectComponent {
         Str effect;
     };

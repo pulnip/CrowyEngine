@@ -24,19 +24,17 @@ namespace Crowy
     using ViewRecords = std::vector<ViewData>;
 
     struct SceneRendererDesc {
-        // a reserve: the rows are transient, so the scratch grows
+        // a reserve; the scratch grows
         u32 materialCapacity = 256;
         u32 viewCount = 1;
     };
 
-    // What every pass of a frame shares, and one cull per view.
     class SceneRenderer {
     public:
-        // the view row BeginFrame fits the shadow into, when it has a map
+        // the row BeginFrame fits the shadow into, when it has a map
         static constexpr u32 ShadowView = 1;
 
     private:
-        // a view's cull, kept until the next BeginFrame
         struct ViewCull {
             VisibleSet visible;
             bool culled = false;
@@ -47,11 +45,11 @@ namespace Crowy
     private:
         RHIDevice& device;
 
-        // this frame's transient slices, refreshed by Upload()
+        // this frame's slices, refreshed by Upload()
         RHIBufferSlice materialSlice;
         RHIBufferSlice lightSlice;
         RHIBufferSlice textureSlice;
-        // one CbAlign record per view, selected by offset
+        // one CbAlign record per view
         RHIBufferSlice viewSlice;
 
         PipelineCache pipelines;
@@ -61,11 +59,9 @@ namespace Crowy
         TextureRows textureScratch;
         ViewRecords views;
         ViewCulls culls;
-        // what BeginFrame was given, and what Visible culls
         const RenderScene* frameScene = nullptr;
 
         bool uploaded = false;
-        // each logs once per run
         bool loggedFit = false;
         bool loggedUnservedShadow = false;
 
@@ -87,17 +83,14 @@ namespace Crowy
         PipelineRebuild ReloadPipelines() { return pipelines.Rebuild(); }
         auto& Pipelines(this auto& self) noexcept { return self.pipelines; }
 
-        // packs every row once for all lists and, given a map size, fits the
-        // shadow into row ShadowView; forgets last frame's culls
+        // a map size fits the shadow into row ShadowView; forgets last frame's
+        // culls
         void BeginFrame(const RenderScene& scene, u32 shadowMapSize = 0);
         const VisibleSet& Visible(u32 viewIndex);
-        // the materials, the textures, the lights and the views
         void Upload();
-        // the materials, the textures and the lights; a list adds its rows,
-        // the caller the vertices
+        // a list adds its rows, the caller the vertices
         ScenePush FramePush() const;
 
-        // what BeginFrame packed
         std::span<const LightData> LightRows() const noexcept {
             return lightScratch;
         }

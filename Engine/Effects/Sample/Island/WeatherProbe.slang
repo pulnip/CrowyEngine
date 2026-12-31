@@ -1,12 +1,8 @@
-// Probes of the weather for IslandCheck: each slot evaluates the wind and
-// the sea at its own place and world step, for the CPU to hold against.
-
 #include "Effect.slang"
 #include "Sea.slang"
 #include "Weather.slang"
 
 static const uint ProbeSide = 64u;
-// the world steps probed: wrapped ones below 0 and the loop's edge among them
 static const uint ProbeSteps[10] = {
     0xFFFFFF89u, 0xFFFFFF10u, 0xFFFFFFFFu, 0u, 1u,
     60u, 300u, 4095u, 4096u, 0x80000005u
@@ -25,7 +21,6 @@ Particle spawn(uint slot, uint generation) {
     p.velocity = float3(wind.x, 0.0, wind.y);
     p.lifeSteps = EventLife;
     p.generation = generation;
-    // the step, bit for bit, and the sea there
     p.custom = float4(asfloat(step), sea, 0.0, 0.0);
     return p;
 }

@@ -20,30 +20,29 @@ namespace Crowy
     using MaterialHandle = GenericHandle<MaterialResource>;
     using MaterialTable = PackedTable<MaterialResource>;
 
-    // glTF 2.0 metallic-roughness.
+    // glTF 2.0 metallic-roughness
     struct MaterialData {
         Vec3 albedo = ones();
         f32 metallic = 0.0f;
         Vec3 emissive = zeros();
         f32 roughness = 0.5f;
 
-        // 1 + a row of the frame's texture table, 0 for none; the renderer
-        // writes the albedo and emissive ones from MaterialResource::maps
+        // 1 + a row of the frame's texture table, 0 for none; written from
+        // MaterialResource::maps
         u32 albedoMapID = 0;
         u32 normalMapID = 0;
         u32 mrMapID = 0;
-        // what the translucent pass blends with, times the albedo texel's
-        // alpha; the opaque one writes 1
+        // times the albedo texel's alpha; only the translucent pass blends with
+        // it
         f32 opacity = 1.0f;
 
-        // two lanes the engine never reads; each shading model documents
-        // its reading
+        // the engine never reads these; each shading model gives them a meaning
         Vec4 custom0{};
         Vec4 custom1{};
 
         // uv' = uv * xy + zw before any map is read
         Vec4 uvScaleOffset{1.0f, 1.0f, 0.0f, 0.0f};
-        // the emission is `emissive` times this map's texel
+        // multiplies `emissive`
         u32 emissiveMapID = 0;
         // a Masked material cuts where its opacity falls below it
         f32 alphaCutoff = 0.5f;
@@ -63,22 +62,18 @@ namespace Crowy
     static_assert(offsetof(MaterialData, flags) == 104);
     static_assert(std::is_trivially_copyable_v<MaterialData>);
 
-    // MaterialData::flags
     enum class MaterialFlags : u32 { CROWY_MATERIAL_FLAGS(CROWY_ENUMERATOR) };
 
-    // the textures a material samples; the renderer turns them into the
-    // row's map IDs each frame, so a removed texture reads as none
     struct MaterialMaps {
         TextureHandle albedo;
         TextureHandle emissive;
     };
 
-    // which passes draw a material; a DrawFilter admits a mask of these
+    // a DrawFilter admits a mask of these
     enum class MaterialDomain : u32 {
         Opaque = 1u << 0,
         Translucent = 1u << 1,
-        // opaque where opacity reaches alphaCutoff, cut elsewhere; in depth
-        // too, where the depth-only passes run its maskShader
+        // opaque where opacity reaches alphaCutoff, cut elsewhere, in depth too
         Masked = 1u << 2,
     };
 
@@ -90,7 +85,6 @@ namespace Crowy
     CROWY_ENUM_END()
     // clang-format on
 
-    // The slice of a pipeline state a material owns. Depth state is the pass's.
     struct MaterialPipelineDesc {
         RHIShaderDesc vertexShader{.entryPoint = "vs_main"};
         RHIShaderDesc fragmentShader{.entryPoint = "fs_main"};

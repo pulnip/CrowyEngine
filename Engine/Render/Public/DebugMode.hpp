@@ -6,8 +6,6 @@
 
 namespace Crowy
 {
-    // what a view shows instead of the plain lit picture, carried as
-    // ViewData::debugMode
     enum class DebugMode : u32 { CROWY_DEBUG_MODES(CROWY_ENUMERATOR) };
 
     // clang-format off

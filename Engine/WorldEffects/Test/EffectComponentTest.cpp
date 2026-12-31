@@ -42,8 +42,6 @@ namespace
     };
 }
 
-// nothing here names a symbol of EffectComponent.cpp, so only linking the
-// module whole keeps its component and its extraction
 TEST(EffectComponent, RegistersWithoutAReference) {
     const auto* desc = ClassRegistry::FindType("EffectComponent");
     ASSERT_TRUE(desc != nullptr);

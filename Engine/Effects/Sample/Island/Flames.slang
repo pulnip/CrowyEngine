@@ -1,6 +1,3 @@
-// Flames inside the log tripod: short tongues rising off the coals, drawn
-// in toward the logs' crossing, white-yellow to orange to a dull red.
-
 #include "Effect.slang"
 #include "Weather.slang"
 
@@ -10,7 +7,6 @@ float riseMin() { return effect.params[0].x; }
 float riseMax() { return effect.params[0].y; }
 float lift() { return effect.params[0].z; }
 float drag() { return effect.params[0].w; }
-// how far above the coals the logs cross
 float crossing() { return effect.params[1].x; }
 float pull() { return effect.params[1].y; }
 float2 halfSizes() { return effect.params[1].zw; }
@@ -40,7 +36,6 @@ Particle spawn(uint slot, uint generation) {
         halfSizes().y,
         particleRandom(slot, generation, 7u)
     );
-    // the flicker's phase and rate
     p.custom = float4(
         6.2831853 * particleRandom(slot, generation, 8u),
         lerp(18.0, 30.0, particleRandom(slot, generation, 9u)),
@@ -55,7 +50,6 @@ void update(inout Particle p, uint slot) {
     float height = p.position.y - bedCenter().y;
     float2 offset = p.position.xz - bedCenter().xz;
     float2 inward = -offset * pull() * saturate(height / crossing());
-    // the tipi shelters the fire, so the wind only leans it a little
     float2 wind = windAt(p.position.xz, effect.worldStep) * 0.12;
     float3 air = float3(wind.x, 0.0, wind.y);
     float3 accel =
@@ -70,7 +64,6 @@ struct FlameVertex {
     float3 color : TEXCOORD1;
 };
 
-// a camera-facing tongue stretched along its rise, shrinking as it burns
 [shader("vertex")]
 FlameVertex vs_flames(uint vertexID: SV_VertexID, uint slot: SV_InstanceID) {
     Particle p = loadParticle(slot);

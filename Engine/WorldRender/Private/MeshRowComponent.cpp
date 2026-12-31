@@ -31,8 +31,6 @@ namespace Crowy
         }
 
         void extractMeshRows(World& world, const FrameTime&) {
-            // asked for on the first mesh, so a World without one needs no
-            // RenderScene
             RenderScene* scene = nullptr;
             world.EachChanged<MeshRowComponent>(
                 [&](ActorId actor, const MeshRowComponent& mesh) {

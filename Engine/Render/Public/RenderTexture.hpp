@@ -16,7 +16,7 @@ namespace Crowy
     using TextureHandle = GenericHandle<TextureResource>;
     using TextureTable = PackedTable<TextureResource>;
 
-    // one of StaticSamplers, in its order; sampleMap mirrors it
+    // StaticSamplers' order; sampleMap mirrors it
     enum class TextureSampler : u32 {
         LinearWrap,
         LinearClamp,
@@ -50,16 +50,15 @@ namespace Crowy
         return sampler >= TextureSampler::NearestWrap;
     }
 
-    // One table row: a texture as one slot reads it. A caller that owns the
-    // texture puts it in `texture`; a slot of an asset's texture leaves
-    // that empty and gives the id of its view in `readable`.
+    // `texture` when the caller owns it; `readable`, the id of a view, when an
+    // asset does
     struct TextureResource {
         RHITextureRAII texture;
         TextureSampler sampler = TextureSampler::LinearClamp;
         u64 readable = 0;
     };
 
-    // One table row as the forward program reads it.
+    // as the forward program reads it
     struct TextureData {
         // DescriptorHandle<Texture2D>
         u64 texture = 0;

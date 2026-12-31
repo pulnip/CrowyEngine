@@ -11,8 +11,8 @@ namespace Crowy
 {
     namespace
     {
-        // never initialData: a buffer created with it can no longer be
-        // acquired from Undefined
+        // a buffer created with initialData can no longer be acquired from
+        // Undefined
         RHIBufferRAII createField(
             RHIDevice& device,
             u32 count,

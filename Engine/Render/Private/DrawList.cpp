@@ -113,8 +113,8 @@ namespace Crowy
                 RHIDrawIndexedArgs{
                     .indexCount = draw.geometry.indexCount,
                     .firstIndex = draw.geometry.firstIndex,
-                    // the pool offset rides in vbIndex instead, because
-                    // SV_VertexID picks this up on Metal but not on D3D12
+                    // in vbIndex instead: SV_VertexID picks this up on Metal
+                    // but not on D3D12
                     .baseVertex = 0,
                     .baseInstance = slot
                 }
@@ -147,8 +147,6 @@ namespace Crowy
 
         constexpr auto drawStride = static_cast<u32>(sizeof(DrawData));
 
-        // one descriptor spans the whole transient buffer; the base index is
-        // what points the shader at this list's rows inside it
         frame.draws =
             rows.empty() ? 0 : rowSlice.buffer->GetReadableID(drawStride);
         frame.drawBase = rows.empty() ? 0 : rowSlice.offset / drawStride;

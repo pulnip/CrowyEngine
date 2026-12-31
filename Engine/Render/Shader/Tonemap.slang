@@ -1,5 +1,4 @@
-// The linear-to-display boundary: the post list's first entry, and every
-// entry after it works in display values.
+// The linear-to-display boundary: every later entry works in display values.
 
 #include "Fullscreen.slang"
 #include "SRGB.slang"
@@ -13,6 +12,5 @@ float3 toDisplay(float3 color) {
 float4 fs_main(FullscreenVertexOut input) : SV_Target {
     float4 radiance = loadTexel(fullscreen.source, input.position);
 
-    // alpha passes through, so a blended surface keeps its coverage
     return float4(toDisplay(radiance.rgb), radiance.a);
 }

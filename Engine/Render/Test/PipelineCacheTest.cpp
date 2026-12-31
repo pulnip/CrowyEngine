@@ -15,8 +15,6 @@ namespace
 {
     constexpr std::array Formats = {RHIPixelFormat::RGBA8_UNORM};
 
-    // one file and one pair of entry points, so every key names the same
-    // shaders and a failure's message does not depend on the map's order
     MaterialPipelineDesc OpaqueMaterial() {
         return MaterialPipelineDesc{
             .vertexShader =
@@ -53,8 +51,6 @@ namespace
     }
 }
 
-// The swap happens only after every key built, and the old states go to the
-// device's retire queue rather than dying while a frame may still bind them.
 TEST(PipelineCache, RebuildRecreatesEveryKeyAndRetiresTheOld) {
     FakeDevice device;
     PipelineCache cache(device);
@@ -79,7 +75,6 @@ TEST(PipelineCache, RebuildKeepsTheOldStatesWhenOneFails) {
     FakeDevice device;
     PipelineCache cache(device);
     const auto before = ResolveAll(cache);
-    // the rebuild's second create
     device.failAt = device.creates + 2;
 
     EXPECT_THAT(
@@ -95,8 +90,6 @@ TEST(PipelineCache, RebuildKeepsTheOldStatesWhenOneFails) {
     EXPECT_EQ(cache.Count(), 3u);
     EXPECT_EQ(after, before);
     EXPECT_TRUE(device.deferred.empty());
-    // the one state built before the failure was never bound, so it is
-    // dropped at once rather than retired
     EXPECT_EQ(device.destroyed, 1u);
 }
 
@@ -111,8 +104,6 @@ TEST(PipelineCache, RebuildOfAnEmptyCacheCreatesNothing) {
     EXPECT_TRUE(device.deferred.empty());
 }
 
-// A debug view's override keys every material apart from its plain state, so
-// the cache holds both variants side by side and toggling back costs nothing.
 TEST(PipelineCache, AnOverriddenPassResolvesItsOwnVariants) {
     FakeDevice device;
     PipelineCache cache(device);
@@ -132,8 +123,6 @@ TEST(PipelineCache, AnOverriddenPassResolvesItsOwnVariants) {
     EXPECT_EQ(device.creates, 6u);
 }
 
-// Playground's prepass: grid, opaque and double-sided materials rasterize
-// in two ways, so the depth-only pass compiles two pipelines, not three.
 TEST(PipelineCache, ADepthOnlyPassSharesKeysAcrossFragmentShaders) {
     FakeDevice device;
     PipelineCache cache(device);
@@ -153,7 +142,6 @@ TEST(PipelineCache, ADepthOnlyPassSharesKeysAcrossFragmentShaders) {
     EXPECT_EQ(&gridState, &opaqueState);
 }
 
-// masked materials share their cut's depth pipeline whatever they shade with
 TEST(PipelineCache, MaskedMaterialsShareOneDepthPipeline) {
     FakeDevice device;
     PipelineCache cache(device);
@@ -187,8 +175,6 @@ TEST(PipelineCache, MaskedMaterialsShareOneDepthPipeline) {
     EXPECT_EQ(device.creates, 3u);
 }
 
-// A fullscreen pass's desc names no material: the cache keys it by value,
-// shares a key with an equal composed desc, and a reload rebuilds it too.
 TEST(PipelineCache, ARawDescIsKeyedAndRebuiltLikeAComposedOne) {
     FakeDevice device;
     PipelineCache cache(device);
@@ -213,14 +199,12 @@ TEST(PipelineCache, ARawDescIsKeyedAndRebuiltLikeAComposedOne) {
     EXPECT_EQ(device.creates, 4u);
 }
 
-// the module is where a model's error lies, so a failed rebuild names it
 TEST(PipelineCache, RebuildNamesTheLinkedModule) {
     FakeDevice device;
     PipelineCache cache(device);
     auto toon = OpaqueMaterial();
     toon.shadingModule = "Engine/Shader/Toon.slang";
     cache.Resolve(toon, BasePass());
-    // the rebuild's first create
     device.failAt = device.creates + 1;
 
     EXPECT_THAT(
@@ -232,8 +216,6 @@ TEST(PipelineCache, RebuildNamesTheLinkedModule) {
     );
 }
 
-// Every model shares the prepass's and the shadow's pipeline, and each keys
-// its own in a color pass.
 TEST(PipelineCache, ModelsShareTheDepthOnlyPipeline) {
     FakeDevice device;
     PipelineCache cache(device);

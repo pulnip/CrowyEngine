@@ -44,11 +44,8 @@ namespace
         FakeBuffer view{256};
         PipelineCache pipelines{device};
         EffectSystem effects{device};
-        // the world step the last frame showed
         u32 worldStep = 0;
 
-        // a frame of `steps` steps: the simulation, then a pass drawing the
-        // effects the way a hook pass does, after view 0; returns the draws
         u32 Frame(u32 steps = 1) {
             static constexpr std::array ColorFormats{
                 RHIPixelFormat::RGBA16_FLOAT
@@ -111,8 +108,6 @@ TEST(EffectSystem, RefusesUnnamedEmptyDuplicateOrOversizedEffects) {
     EXPECT_EQ(device.computeCreates[1].computeShader.entryPoint, "cs_step");
 }
 
-// the first frame steps each effect through its prewarm behind barriers;
-// the second steps each once, acquiring across the submission
 TEST(EffectSystem, TheFirstFrameRunsThePrewarm) {
     Fixture f;
     f.effects.Add(desc("a", 256, 3));
@@ -153,8 +148,6 @@ TEST(EffectSystem, TheFirstFrameRunsThePrewarm) {
     EXPECT_EQ(f.effects.Steps("b"), 2u);
 }
 
-// each draw is a strip per particle, depth-tested without writing, blended
-// as its desc says, with the step it shows
 TEST(EffectSystem, DrawsAStripPerParticle) {
     Fixture f;
     auto twoDraws = desc("glints", 64);
@@ -190,13 +183,10 @@ TEST(EffectSystem, DrawsAStripPerParticle) {
     EXPECT_EQ(alpha.srcBlend, RHIBlend::SrcAlpha);
     EXPECT_EQ(alpha.dstBlend, RHIBlend::InvSrcAlpha);
 
-    // a second frame resolves the same two pipelines
     f.Frame();
     EXPECT_EQ(f.device.pipelineCreates.size(), 2u);
 }
 
-// the prewarm counts back from the frame's world step, and the draws carry
-// it, paused or not
 TEST(EffectSystem, PushesCarryTheWorldStep) {
     Fixture f;
     f.effects.Add(desc("a", 32, 3));
@@ -220,8 +210,6 @@ TEST(EffectSystem, PushesCarryTheWorldStep) {
         EXPECT_EQ(pushOf(push).worldStep, 2u);
 }
 
-// a moved origin reaches the next frame's steps and draws, and only its
-// own effect's; the size stays
 TEST(EffectSystem, AMovedOriginReachesTheNextStepsAndDraws) {
     Fixture f;
     auto sized = desc("a", 32);
@@ -255,8 +243,6 @@ TEST(EffectSystem, AnOriginIsReachedOnlyByAnEffectsName) {
     EXPECT_THROW(f.effects.SetOrigin("b", Vec3{}), std::invalid_argument);
 }
 
-// a frame takes the steps its clock owes: two up to the world step, or none
-// while the draws still show it
 TEST(EffectSystem, AFrameTakesTheStepsItsClockOwes) {
     Fixture f;
     f.effects.Add(desc("a", 32));
@@ -276,7 +262,6 @@ TEST(EffectSystem, AFrameTakesTheStepsItsClockOwes) {
     EXPECT_EQ(f.effects.Steps("a"), 3u);
 }
 
-// paused, a started system records no step and no acquire for the draws
 TEST(EffectSystem, APausedSystemStepsNothingOnceStarted) {
     Fixture f;
     f.effects.Add(desc("a", 32));
@@ -291,7 +276,6 @@ TEST(EffectSystem, APausedSystemStepsNothingOnceStarted) {
     EXPECT_EQ(f.effects.Steps("a"), 1u);
 }
 
-// the basis FlyCamera's rotation gives its right and up
 TEST(EffectView, IsTheCameraRotationsRightAndUp) {
     const auto expectNear = [](Vec3 actual, Vec3 expected) {
         EXPECT_NEAR(actual.x, expected.x, 1e-5f);
@@ -312,7 +296,6 @@ TEST(EffectView, IsTheCameraRotationsRightAndUp) {
     expectNear(turned.up, static_cast<Vec3>(basis[1]));
 }
 
-// a reload swaps every effect's step for a fresh one, or none when one fails
 TEST(EffectSystem, AReloadSwapsEveryKernelOrNone) {
     Fixture f;
     f.effects.Add(desc("a", 32));
@@ -321,7 +304,6 @@ TEST(EffectSystem, AReloadSwapsEveryKernelOrNone) {
     const auto* before =
         f.cmdList.computePasses.at(0).dispatches.at(0).pipeline;
 
-    // the second rebuild fails and the first is thrown away unused
     f.device.failAt = f.device.creates + 2;
     EXPECT_THROW(f.effects.ReloadKernels(), std::runtime_error);
     EXPECT_TRUE(f.device.deferred.empty());
@@ -339,8 +321,6 @@ TEST(EffectSystem, AReloadSwapsEveryKernelOrNone) {
     EXPECT_EQ(f.device.computeDestroyed, 3u);
 }
 
-// an effect added while paused runs its first frame, and the paused ones
-// stay where they are
 TEST(EffectSystem, AnEffectAddedWhilePausedStartsAlone) {
     Fixture f;
     f.effects.Add(desc("a", 32));

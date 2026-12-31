@@ -47,7 +47,6 @@ namespace Crowy
         void buildGeometry(GeometryPool& pool) override {
             const auto boxMesh = MakeBox(BlockHalfSize);
             const auto sphereMesh = MakeSphere(BlockHalfSize, 16, 8);
-            // single-sided quad facing the start camera
             const auto planeMesh = MakePlane(-unitZ(), unitX(), BlockHalfSize);
 
             geometry[0] =
@@ -59,8 +58,6 @@ namespace Crowy
         }
 
         void extractScene(RenderScene& scene) override {
-            // the shader colors by objectID and ignores the material,
-            // so one row covers the whole lattice
             material = scene.Materials().Add(
                 MaterialResource{
                     .pipeline = MaterialPipelineDesc{
@@ -106,7 +103,7 @@ namespace Crowy
 
         static Config makeConfig() {
             return Config{
-                // the shader writes display values: kept as bytes, copied out
+                // the shader writes display values
                 .sceneColorFormat = RHIPixelFormat::RGBA8_UNORM,
                 .clearColor = SkyColor,
                 .post = {presentPass()},

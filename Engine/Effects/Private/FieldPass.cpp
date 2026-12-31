@@ -10,11 +10,9 @@ namespace Crowy
 {
     namespace
     {
-        // the words of FieldClear.slang's push
         struct ClearPush {
             u64 words = 0;
             u32 count = 0;
-            // the threads dispatched, each striding over the words by it
             u32 stride = 0;
         };
         static_assert(sizeof(ClearPush) == 16);

@@ -22,7 +22,6 @@ namespace
 
     constexpr std::array ColorFormats = {RHIPixelFormat::RGBA8_UNORM};
 
-    // keeps what a list submits; nothing stands behind it
     class RecordingCommandList final: public RHICommandList {
     public:
         Batches batches;
@@ -36,7 +35,6 @@ namespace
         }
     };
 
-    // a fragment entry per pipeline, so two entries key two pipelines
     MaterialPipelineDesc Pipeline(
         CStr fragmentEntry,
         MaterialDomain domain = MaterialDomain::Opaque
@@ -57,7 +55,6 @@ namespace
         return PassPipelineDesc{.renderTargetFormats = ColorFormats};
     }
 
-    // a list over a scene whose primitives each draw one submesh
     class Fixture {
     public:
         FakeDevice device;
@@ -74,7 +71,6 @@ namespace
             );
         }
 
-        // returns the primitive's row
         u32 AddPrimitive(MaterialHandle material, i32 baseVertex = 0) {
             const auto mesh = scene.Meshes().Add(
                 MeshResource{
@@ -92,7 +88,6 @@ namespace
             return static_cast<u32>(scene.Primitives().Count() - 1);
         }
 
-        // the primitive's only submesh, as a cull would have kept it
         VisibleDraw Draw(
             u32 primitive,
             f32 depth,
@@ -135,7 +130,6 @@ namespace
             cmdList.EndRenderPass();
         }
 
-        // the list's rows as the GPU would read them
         Rows UploadedRows() {
             list.Upload();
             const auto push = list.Push(ScenePush{});
@@ -171,7 +165,6 @@ TEST(DrawList, OrderedKeepsFloatOrder) {
     }
 }
 
-// a shadow list admits opaque casters only; the domain mask can hold several
 TEST(DrawList, FilterAdmitsDomainsAndRequiredFlags) {
     Fixture f;
     const auto opaque = f.AddMaterial("fs_opaque");
@@ -215,7 +208,6 @@ TEST(DrawList, FilterAdmitsDomainsAndRequiredFlags) {
     EXPECT_EQ(f.list.DrawCount(), 3u);
 }
 
-// what writes depth admits Masked beside Opaque, in a run of its own
 TEST(DrawList, ACombinedFilterAdmitsMasked) {
     Fixture f;
     const auto opaque = f.AddMaterial("fs_opaque");
@@ -246,7 +238,6 @@ TEST(DrawList, ACombinedFilterAdmitsMasked) {
     EXPECT_EQ(f.DrawnObjects(), std::vector<u32>{wall});
 }
 
-// pipelines in material-row order, then near first inside each
 TEST(DrawList, OpaqueRunsPipelineFirstThenNearFirst) {
     Fixture f;
     const auto a = f.AddMaterial("fs_a");
@@ -301,7 +292,6 @@ TEST(DrawList, TranslucentDrawsFarFirst) {
     EXPECT_EQ(f.list.RunCount(), 1u);
 }
 
-// depth order beats pipeline order, so a run breaks where the pipeline changes
 TEST(DrawList, AlternatingPipelinesMakeThreeRuns) {
     Fixture f;
     const auto a = f.AddMaterial("fs_a", MaterialDomain::Translucent);
@@ -331,10 +321,8 @@ TEST(DrawList, AlternatingPipelinesMakeThreeRuns) {
         EXPECT_EQ(batch.drawCount, 1u);
 }
 
-// baseInstance counts from the list's own slice, which drawBase names
 TEST(DrawList, RowsAndArgsAddressTheListSlice) {
     Fixture f;
-    // something else in the ring first, so the list's slice starts past 0
     f.device.AllocateTransient(100, 16);
     const auto a = f.AddMaterial("fs_a");
     const auto b = f.AddMaterial("fs_b");
@@ -359,7 +347,6 @@ TEST(DrawList, RowsAndArgsAddressTheListSlice) {
 
     EXPECT_EQ(push.draws, FakeBuffer::ReadableID);
     EXPECT_NE(push.drawBase, 0u);
-    // the frame's fields pass through
     EXPECT_EQ(push.materials, 7u);
     EXPECT_EQ(push.vertices, 9u);
     EXPECT_EQ(push.materialBase, 5u);
@@ -390,14 +377,11 @@ TEST(DrawList, RowsAndArgsAddressTheListSlice) {
     }
 }
 
-// Equal depths fall back to the handle slot, which a Remove never moves,
-// while the unrelated removal swaps the last row to the front.
 TEST(DrawList, TranslucentOrderSurvivesARemove) {
     FakeDevice device;
     SceneRenderer renderer(device, SceneRendererDesc{});
     RenderScene scene;
     DrawList list(device, 8);
-    // clip space is world space: x and y within 1, z within 0 and 1
     renderer.View(0).viewProj = unitMat();
 
     const auto addPrimitive = [&scene](MaterialDomain domain) {
@@ -480,7 +464,6 @@ TEST(DrawList, AnEmptyListAllocatesNothing) {
     EXPECT_TRUE(cmdList.batches.empty());
 }
 
-// pipelines compile on the first frame even for what that frame cannot see
 TEST(DrawList, AdmittedMaterialsResolveWithNothingVisible) {
     Fixture f;
     f.AddMaterial("fs_a");
@@ -497,12 +480,10 @@ TEST(DrawList, AdmittedMaterialsResolveWithNothingVisible) {
     EXPECT_EQ(f.device.creates, 2u);
 }
 
-// every list of a frame reads one cull per view, and the next frame culls anew
 TEST(SceneRenderer, CullsOncePerViewPerFrame) {
     FakeDevice device;
     SceneRenderer renderer(device, SceneRendererDesc{.viewCount = 2});
     RenderScene scene;
-    // clip space is world space for view 0; view 1 looks far to the side
     renderer.View(0).viewProj = unitMat();
     renderer.View(1).viewProj = translateMat({10.0f, 0.0f, 0.0f});
 
@@ -532,7 +513,6 @@ TEST(SceneRenderer, CullsOncePerViewPerFrame) {
     EXPECT_EQ(culled.draws[0].depth, 0.5f);
     EXPECT_EQ(culled.draws[0].identity, primitive.GetIndex());
 
-    // hidden after the cull: the frame keeps what it culled
     scene.Primitives().GetRef(primitive).flags = PrimitiveFlags::None;
     EXPECT_EQ(&renderer.Visible(0), &culled);
     EXPECT_EQ(renderer.Visible(0).primitiveCount, 1u);

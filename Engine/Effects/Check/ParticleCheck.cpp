@@ -7,20 +7,16 @@
 #include "ParticleRun.hpp"
 #include "RHIDevice.hpp"
 
-// Runs a particle effect and replays its lifecycle on the CPU, slot by slot.
-
 namespace
 {
     using namespace Crowy;
 
-    // ParticleCheck.slang's life, which the CPU replays
     constexpr u32 ReplaySeed = 7;
 
     u32 lifeOf(u32 slot, u32 generation) {
         return 20 + effectHash(ReplaySeed, slot, generation, 1) % 40;
     }
 
-    // ParticleKernel.slang's step, `steps` times from step 0
     EffectParticle replay(u32 slot, u32 steps) {
         EffectParticle p{.lifeSteps = lifeOf(slot, 0)};
         p.ageSteps =
@@ -51,7 +47,6 @@ namespace
                gpu.position.z == cpu.position.z;
     }
 
-    // every slot's age, life, generation and history equal the CPU's
     bool checkReplay(RHIDevice& device) {
         constexpr u32 Count = 2048;
         constexpr u32 ReplayPrewarm = 3;

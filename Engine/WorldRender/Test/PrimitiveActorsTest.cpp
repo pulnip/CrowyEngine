@@ -18,7 +18,6 @@ namespace
         return AssetRef::Parse(text).value();
     }
 
-    // every built-in is one slot of a unit box
     MeshStore::Loaded loadFakeMesh(const AssetRef& ref) {
         StrView path = ref.Path();
         if(ref.Mount() != AssetMount::Engine ||
@@ -98,8 +97,6 @@ TEST_F(PrimitiveActorsTest, AMeshComponentsPrimitiveNamesItsActor) {
     EXPECT_EQ(actors.ActorOf(*row), actor);
 }
 
-// a gone actor's row is dropped, and the slot the next row reuses names only
-// the newcomer
 TEST_F(PrimitiveActorsTest, ARemovedActorsSlotReusedByAnotherIsNotMistaken) {
     const auto mesh = unitMesh();
     const auto first = world.Spawn();

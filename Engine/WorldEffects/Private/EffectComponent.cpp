@@ -9,14 +9,11 @@ namespace Crowy
 {
     namespace
     {
-        // a name no effect has throws here, where the actor gets it
         void requireEffect(World& world, ActorId, EffectComponent& component) {
             world.Service<EffectSystem>().Origin(component.effect);
         }
 
         void extractEffects(World& world, const FrameTime&) {
-            // asked for on the first changed row, so a World without one
-            // needs no EffectSystem
             EffectSystem* effects = nullptr;
             world.EachChanged<EffectComponent>(
                 [&](ActorId actor, const EffectComponent& component) {

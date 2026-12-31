@@ -5,13 +5,11 @@
 
 namespace Crowy
 {
-    // the environment of the RenderScene the World provides, one per World;
-    // its sun is a directional LightComponent on the same actor. Colors are
-    // linear.
+    // one per World, its sun a directional LightComponent on the same actor;
+    // colors are linear
     struct EnvironmentComponent {
         Vec3 skyAmbient = zeros();
         Vec3 groundAmbient = zeros();
-        // what the frame clears to
         Vec3 skyColor = zeros();
     };
 }

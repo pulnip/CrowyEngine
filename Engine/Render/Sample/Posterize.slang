@@ -1,5 +1,3 @@
-// Each channel snapped to params.x levels, on the display values the tone
-// map wrote; the last entry, so the UI rides its pass.
 #include "Fullscreen.slang"
 
 [shader("fragment")]

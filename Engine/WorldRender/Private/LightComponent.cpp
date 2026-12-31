@@ -23,8 +23,6 @@ namespace Crowy
         }
 
         void extractLights(World& world, const FrameTime&) {
-            // asked for on the first light, so a World without one needs no
-            // RenderScene
             RenderScene* scene = nullptr;
             world.EachChanged<LightComponent>([&](ActorId actor,
                                                   const LightComponent& light) {

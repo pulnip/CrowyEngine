@@ -14,9 +14,6 @@
 #include "RHICommandList.hpp"
 #include "RHIDevice.hpp"
 
-// Steps fields on the device and holds them against the CPU: the clear, a
-// field written across submissions, the hash effects draw from.
-
 namespace
 {
     using namespace Crowy;
@@ -26,7 +23,6 @@ namespace
     constexpr CStr CheckShader = "Engine/Effects/Check/FieldCheck.slang";
     constexpr u32 Count = 4096;
 
-    // the frames this program submits, each drained before the next
     void submitAndWait(RHIDevice& device, RHICommandList& cmdList) {
         static u64 frame = 0;
         RHICommandList* lists[] = {&cmdList};
@@ -34,12 +30,10 @@ namespace
         device.WaitFrame(frame);
     }
 
-    // a u32 field whose readers copy it out
     FieldBuffer wordField(RHIDevice& device, u32 count, StrView name) {
         return FieldBuffer(device, count, 4, name, RHIResourceUsage::CopySrc);
     }
 
-    // a blit pass taking the field pass's releases, copying each field out
     void recordReadback(
         RHICommandList& cmdList,
         std::span<const RHIBufferBarrier> releases,
@@ -71,7 +65,6 @@ namespace
         return passed;
     }
 
-    // FieldCheck.slang's push
     struct CheckPush {
         u64 words = 0;
         u32 count = 0;
@@ -96,7 +89,6 @@ namespace
               add(device, {.path = CheckShader, .entryPoint = "cs_add"}),
               hash(device, {.path = CheckShader, .entryPoint = "cs_hash"}) {}
 
-        // one field filled then cleared, one only filled, in one pass
         bool Clear() {
             constexpr u32 Filler = 0xDEADBEEFu;
             auto cleared = wordField(device, Count, "FieldCheck.cleared");
@@ -144,8 +136,6 @@ namespace
             );
         }
 
-        // two adds a frame over seven frames, each frame's acquire across
-        // the submission before it
         bool Accumulate() {
             constexpr u32 Frames = 7;
             constexpr u32 Slots = 1000;
@@ -181,7 +171,6 @@ namespace
             );
         }
 
-        // the GPU's effectHash against the CPU's, bit for bit
         bool Hash() {
             constexpr u32 Seed = 1;
             auto field = wordField(device, Count, "FieldCheck.hashed");

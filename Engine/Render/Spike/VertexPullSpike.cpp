@@ -13,7 +13,7 @@
 namespace Crowy
 {
     class VertexPullSpike: public RenderApp {
-        // keep in sync with VertexPullSpike.slang
+        // mirrored in VertexPullSpike.slang
         static constexpr u32 SlotCount = 4;
         static constexpr u32 FirstSideCount = 3;
 
@@ -43,7 +43,6 @@ namespace Crowy
         }
 
         void extractScene(RenderScene& scene) override {
-            // the shader colors by objectID, so one row covers every slot
             const auto material = scene.Materials().Add(
                 MaterialResource{.pipeline = makePipeline()}
             );
@@ -77,8 +76,6 @@ namespace Crowy
             }
         }
 
-        // a fullscreen pass between opaque and translucent that reads depth and
-        // blends alpha 0 must leave the same bytes (FullscreenProof.slang)
         FrameGraphDesc describePipeline(
             const StandardFrameConfig& config
         ) override {
@@ -87,7 +84,6 @@ namespace Crowy
 
             auto desc = describeStandardFrame(config);
 
-            // every destination channel kept, alpha included
             RHIBlendState keep{};
             keep.renderTargets[0] = RHIRenderTargetBlendState{
                 .blendEnable = true,
@@ -123,7 +119,6 @@ namespace Crowy
 
         static Config makeConfig() {
             return Config{
-                // the shader writes display values: kept as bytes, copied out
                 .sceneColorFormat = RHIPixelFormat::RGBA8_UNORM,
                 .clearColor = SkyColor,
                 .post = {presentPass()},
@@ -144,8 +139,6 @@ namespace Crowy
             };
         }
 
-        // nothing here depends on winding, and a spike that can fail by
-        // facing the wrong way is a worse spike
         static MaterialPipelineDesc makePipeline() {
             return MaterialPipelineDesc{
                 .vertexShader =
@@ -158,8 +151,6 @@ namespace Crowy
             };
         }
 
-        // A regular polygon facing the camera, as a fan from its first vertex,
-        // so the vertex count is the side count exactly.
         static MeshData makePolygon(u32 sideCount) {
             constexpr auto Turn = 2 * std::numbers::pi_v<f32>;
 

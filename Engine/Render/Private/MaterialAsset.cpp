@@ -43,7 +43,6 @@ namespace
                  .domain = Crowy::MaterialDomain::Masked
              };
          }},
-        // magenta emission over black, so it reads under any light
         {"Missing", [] {
              return Crowy::MaterialDesc{
                  .data =
@@ -95,7 +94,6 @@ namespace
         return ref;
     }
 
-    // a ref the data wrote: a failure is told and sampled as Missing
     Crowy::MaterialTextureAsset loadSlot(
         Crowy::RenderScene& scene,
         Crowy::TextureStore& textures,
@@ -269,7 +267,6 @@ namespace Crowy
         );
         scene.Materials().Remove(asset.row);
 
-        // a retire of the textures may have taken the rows already
         for(const auto row: {asset.albedo.row, asset.emissive.row}) {
             if(scene.Textures().IsValid(row))
                 scene.Textures().Remove(row);

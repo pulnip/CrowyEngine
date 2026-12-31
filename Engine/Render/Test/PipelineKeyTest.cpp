@@ -11,8 +11,8 @@ using namespace Crowy;
 
 namespace
 {
-    // Deliberately built from separate literals: the point of every test here
-    // is that the key compares what strings say, not where they live.
+    // Built from separate literals: the key compares what strings say, not
+    // where they live.
     MaterialPipelineDesc OpaqueMaterial() {
         return MaterialPipelineDesc{
             .vertexShader =
@@ -43,8 +43,6 @@ TEST(PipelineKey, SameMaterialAndPassCompareEqual) {
     );
 }
 
-// The reason MaterialPipelineDesc carries no render target state: the same
-// material in two passes has to key to two pipelines.
 TEST(PipelineKey, PassStateSeparatesTheSameMaterial) {
     const std::array base = {RHIPixelFormat::RGBA8_UNORM};
     const std::array hdr = {RHIPixelFormat::RGBA16_FLOAT};
@@ -77,8 +75,6 @@ TEST(PipelineKey, MaterialStateSeparatesPipelines) {
     EXPECT_NE(opaque, Compose(translucent, BasePass(formats)));
 }
 
-// The overdraw view's shape: every material, the translucent one included,
-// adds without testing or writing depth, whatever it or the pass asked for.
 TEST(PipelineKey, PassOverridesReplaceTheMaterialState) {
     const std::array formats = {RHIPixelFormat::RGBA8_UNORM};
 
@@ -98,7 +94,6 @@ TEST(PipelineKey, PassOverridesReplaceTheMaterialState) {
         .srcBlend = RHIBlend::One,
         .dstBlend = RHIBlend::One
     };
-    // the opaque pass after a prepass, which the override still beats
     auto overdraw = BasePass(formats);
     overdraw.state.depthFunc = RHIComparisonFunc::Equal;
     overdraw.state.depthWrite = false;
@@ -125,7 +120,6 @@ TEST(PipelineKey, PassOverridesReplaceTheMaterialState) {
     }
 }
 
-// the material's rasterizer and blend, the pass's depth
 TEST(PipelineKey, APassWithoutOverridesKeepsTheMaterialState) {
     const std::array formats = {RHIPixelFormat::RGBA8_UNORM};
 
@@ -146,8 +140,6 @@ TEST(PipelineKey, APassWithoutOverridesKeepsTheMaterialState) {
     EXPECT_FALSE(desc.depthStencil->depthWriteEnable);
 }
 
-// A masked depth pass keeps its fragment stage and an opaque one drops it;
-// with no render targets on either side, only the stage keys them apart.
 TEST(PipelineKey, AnAbsentFragmentStageKeysApart) {
     const auto withoutStage = Compose(OpaqueMaterial(), BasePass({}));
     auto withStage = withoutStage;
@@ -170,7 +162,6 @@ TEST(PipelineKey, AbsentFragmentStagesCompareAndHashAlike) {
     EXPECT_EQ(hash(lhs), hash(rhs));
 }
 
-// a pass with render targets and no fragment override draws the material's
 TEST(PipelineKey, ComposeKeepsTheMaterialFragmentShader) {
     const std::array formats = {RHIPixelFormat::RGBA8_UNORM};
 
@@ -180,8 +171,6 @@ TEST(PipelineKey, ComposeKeepsTheMaterialFragmentShader) {
     EXPECT_EQ(*desc.fragmentShader, OpaqueMaterial().fragmentShader);
 }
 
-// The split the prepass needs: one material, a depth-only pass writing depth
-// and a color pass testing Equal against it, two pipelines.
 TEST(PipelineKey, OneMaterialKeysApartInTwoPasses) {
     const std::array formats = {RHIPixelFormat::RGBA8_UNORM};
 
@@ -204,8 +193,6 @@ TEST(PipelineKey, OneMaterialKeysApartInTwoPasses) {
     EXPECT_TRUE(opaqueDesc.fragmentShader.has_value());
 }
 
-// materials differing only in fragment shader or blend, as Playground's: a
-// depth-only pass keys neither, and ignores a debug override
 TEST(PipelineKey, APassWithoutTargetsHasNoFragmentStage) {
     const auto hash = std::hash<RHIGraphicsPipelineStateDesc>{};
 
@@ -243,7 +230,6 @@ TEST(PipelineKey, APassFragmentShaderReplacesTheMaterials) {
     EXPECT_NE(desc, Compose(OpaqueMaterial(), BasePass(formats)));
 }
 
-// the shadow pass's bias, in either kind of pass
 TEST(PipelineKey, PassDepthBiasReplacesTheMaterialsBias) {
     const std::array formats = {RHIPixelFormat::RGBA8_UNORM};
 
@@ -264,8 +250,6 @@ TEST(PipelineKey, PassDepthBiasReplacesTheMaterialsBias) {
     }
 }
 
-// the model path compares by value: naming the default links what naming
-// nothing links, and another model keys apart
 TEST(PipelineKey, ShadingModuleKeysByValue) {
     const std::array formats = {RHIPixelFormat::RGBA8_UNORM};
     const auto hash = std::hash<RHIGraphicsPipelineStateDesc>{};
@@ -292,8 +276,6 @@ TEST(PipelineKey, ShadingModuleKeysByValue) {
     );
 }
 
-// A depth-only program has no fragment stage to call a model from, so a Toon
-// and a PBR material that rasterize alike share its one key.
 TEST(PipelineKey, ADepthOnlyPassDropsTheModule) {
     const auto hash = std::hash<RHIGraphicsPipelineStateDesc>{};
 
@@ -308,8 +290,6 @@ TEST(PipelineKey, ADepthOnlyPassDropsTheModule) {
     EXPECT_EQ(hash(pbrDesc), hash(toonDesc));
 }
 
-// an empty path links nothing, and neither does a color pass whose fragment
-// override never calls the model, as a normals prepass's
 TEST(PipelineKey, AMaterialWithoutAModuleLinksNothing) {
     const std::array formats = {RHIPixelFormat::RGBA8_UNORM};
 
@@ -330,7 +310,6 @@ TEST(PipelineKey, AMaterialWithoutAModuleLinksNothing) {
     EXPECT_EQ(desc.fragmentShader->entryPoint, "fs_normals");
 }
 
-// the depth-only passes run a Masked material's cut and nothing of its color
 TEST(PipelineKey, AMaskedMaterialRunsItsMaskEntryInADepthOnlyPass) {
     auto masked = OpaqueMaterial();
     masked.domain = MaterialDomain::Masked;
@@ -352,12 +331,10 @@ TEST(PipelineKey, AMaskedMaterialRunsItsMaskEntryInADepthOnlyPass) {
     EXPECT_EQ(desc.depthStencil->depthFunc, RHIComparisonFunc::Less);
     EXPECT_NE(desc, Compose(OpaqueMaterial(), prepass));
 
-    // debug overrides never reach a depth-only pass
     prepass.debug.fillMode = RHIFillMode::Wireframe;
     EXPECT_EQ(Compose(masked, prepass), desc);
 }
 
-// an Opaque material's mask entry reaches no key, so no existing key moves
 TEST(PipelineKey, AnOpaqueMaterialNeverRunsItsMaskEntry) {
     const auto hash = std::hash<RHIGraphicsPipelineStateDesc>{};
     const std::array formats = {RHIPixelFormat::RGBA8_UNORM};
@@ -376,8 +353,6 @@ TEST(PipelineKey, AnOpaqueMaterialNeverRunsItsMaskEntry) {
     }
 }
 
-// in a color pass a Masked material draws its own entry, shaded like any;
-// a pass override replaces it, cut and all
 TEST(PipelineKey, AMaskedMaterialDrawsItsOwnEntryInAColorPass) {
     const std::array formats = {RHIPixelFormat::RGBA8_UNORM};
     auto masked = OpaqueMaterial();

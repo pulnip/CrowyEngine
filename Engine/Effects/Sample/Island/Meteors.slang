@@ -1,16 +1,10 @@
-// A meteor shower: every meteor runs straight away from one radiant off the
-// upper left, flashing where it ignites, may pop; some fly in volleys.
-
 #include "Effect.slang"
 #include "IslandScene.h"
 
-// the last four slots fly as one volley behind the first of them
 static const uint VolleySlots = 4u;
-// the steps a meteor waits inside its flash, and the flash's whole life
 static const float LaunchStep = 6.0;
 static const float FlashSteps = 18.0;
 static const float PopChance = 0.5;
-// a trail's hue at the head and at the tail: ice, green, gold
 static const float3 HeadTints[3] = {
     float3(0.70, 0.90, 1.00),
     float3(0.65, 1.00, 0.85),
@@ -23,7 +17,7 @@ static const float3 TailTints[3] = {
 };
 static const float3 WhiteHot = float3(1.0, 0.97, 0.92);
 
-// a direction from its azimuth (from +z toward +x) and elevation
+// azimuth from +z toward +x
 float3 skyDirection(float azimuth, float elevation) {
     return float3(
         sin(azimuth) * cos(elevation),
@@ -36,16 +30,13 @@ float3 radiant() {
     return skyDirection(effect.params[3].x, effect.params[3].y);
 }
 float shellRadius() { return effect.size; }
-// the sine of the elevation no meteor ends below
 float lowestSine() { return effect.params[3].z; }
-// where meteors ignite: x and y over z in front of the island
 float4 startWindow() { return effect.params[0]; }
 // radians a meteor sweeps, and its mean speed in radians a second
 float2 sweeps() { return effect.params[1].xy; }
 float2 speeds() { return effect.params[1].zw; }
 float headPeak() { return effect.params[2].x; }
 float flashOverHead() { return effect.params[2].y; }
-// the steps the trail's tail runs behind the head
 float trailLag() { return effect.params[2].z; }
 float fireballChance() { return effect.params[2].w; }
 
@@ -57,7 +48,6 @@ Particle spawn(uint slot, uint generation) {
     uint leader = effect.count - VolleySlots;
     uint member = slot > leader ? slot - leader : 0u;
     uint owner = member > 0u ? leader : slot;
-    // eight cells over the sky, each slot's meteors taking them in turn
     uint cell = (owner * 3u + generation * 5u) % 8u;
     float2 inCell = float2(
         particleRandom(owner, generation, 1u),
@@ -72,7 +62,6 @@ Particle spawn(uint slot, uint generation) {
         1.0
     ));
     float3 heading = awayFromRadiant(start);
-    // a volley's members ignite beside their leader, as near parallel
     if(member > 0u) {
         float side = (member & 1u) != 0u ? 1.0 : -1.0;
         float along = lerp(-40.0, 80.0, particleRandom(slot, generation, 3u));
@@ -83,7 +72,6 @@ Particle spawn(uint slot, uint generation) {
         heading = awayFromRadiant(start);
     }
 
-    // near the radiant a meteor runs shorter and slower
     float spread = 0.6 + 0.4 * length(cross(start, radiant()));
     float fireballs = slot == leader ? 0.3 : fireballChance();
     bool fireball =
@@ -92,7 +80,6 @@ Particle spawn(uint slot, uint generation) {
     float sweepPick = particleRandom(slot, generation, 8u);
     float sweep = lerp(sweeps().x, sweeps().y, sweepPick) * spread *
                   (fireball ? 1.3 : 1.0);
-    // no further than where its circle comes down to the lowest elevation
     float lift = length(float2(start.y, heading.y));
     float reach = atan2(heading.y, start.y) +
                   acos(saturate(lowestSine() / lift));
@@ -113,7 +100,6 @@ Particle spawn(uint slot, uint generation) {
     p.velocity = heading;
     // its sweep, its travel's steps, its scale, its palette and whether it pops
     p.custom = float4(sweep, travel, scale, float(palette + (pops ? 4u : 0u)));
-    // its brightness: none for a member the volley leaves out
     p.size = member < volley ? 1.0 - 0.15 * float(member) : 0.0;
     p.lifeSteps = member > 0u
         ? EventLife
@@ -122,10 +108,8 @@ Particle spawn(uint slot, uint generation) {
     return p;
 }
 
-// it moves as a function of its age, not by steps
 void update(inout Particle p, uint slot) {}
 
-// fast off the mark, slowing as it burns out
 float eased(float u) { return u * (1.6 - 0.6 * u); }
 
 float angleAt(Particle p, float age) {
@@ -142,7 +126,6 @@ float3 headingAt(Particle p, float angle) {
 
 float overSea(float3 dir) { return smoothstep(0.0349, 0.0785, dir.y); }
 
-// a volley's member follows its leader's generation, a gap behind per place
 Particle meteor(uint slot, out float age) {
     Particle p = loadParticle(slot);
     age = float(p.ageSteps);
@@ -157,7 +140,6 @@ Particle meteor(uint slot, out float age) {
     return p;
 }
 
-// `pixels` across and along `heading` from `dir`, on the shell
 float3 shellCorner(float3 dir, float3 heading, float2 pixels) {
     float3 offset = cross(dir, heading) * pixels.x + heading * pixels.y;
     return cameraPosition.xyz +
@@ -166,11 +148,9 @@ float3 shellCorner(float3 dir, float3 heading, float2 pixels) {
 
 struct TrailVertex {
     float4 position : SV_Position;
-    // pixels across, and from the tail (0) to the head (1)
     float2 place : TEXCOORD0;
     float glow : TEXCOORD1;
     nointerpolation float palette : TEXCOORD2;
-    // the trail's length in pixels
     nointerpolation float span : TEXCOORD3;
 };
 
@@ -187,7 +167,6 @@ TrailVertex vs_trails(uint vertexID: SV_VertexID, uint slot: SV_InstanceID) {
     float3 dir = pointAt(p, angle);
     bool showing = age >= 0.0 && headAngle > tailAngle;
     float halfPixels = showing ? 6.0 * scale : 0.0;
-    // the head's light lingers on the trail as it draws in
     float dying = exp(-max(age - LaunchStep - p.custom.y, 0.0) / 5.0);
     float2 across = float2(corner.x * halfPixels, 0.0);
 
@@ -200,7 +179,6 @@ TrailVertex vs_trails(uint vertexID: SV_VertexID, uint slot: SV_InstanceID) {
     return o;
 }
 
-// a white core in a tinted halo, bright just behind the head, long and faint
 [shader("fragment")]
 float4 fs_trails(TrailVertex v) : SV_Target {
     float a = v.place.y;
@@ -211,7 +189,6 @@ float4 fs_trails(TrailVertex v) : SV_Target {
     float halo = 0.25 * exp(-d * d / (haloWidth * haloWidth)) *
                  (1.0 - d * d / 36.0);
     float wake = 0.55 * exp(-9.0 * (1.0 - a)) + 0.45 * exp(-2.2 * (1.0 - a));
-    // the last pixels round off, so a trail drawing in has no square end
     wake *= saturate((1.0 - a) * v.span / 3.0);
     uint palette = uint(v.palette) & 3u;
     float3 tint = lerp(TailTints[palette], HeadTints[palette], a * a);
@@ -222,7 +199,6 @@ float4 fs_trails(TrailVertex v) : SV_Target {
 
 struct GlintVertex {
     float4 position : SV_Position;
-    // pixels from the center, x along the motion
     float2 place : TEXCOORD0;
     // core radius, ray length, quad half size, the core's stretch along x
     nointerpolation float4 shape : TEXCOORD1;
@@ -231,7 +207,6 @@ struct GlintVertex {
     nointerpolation float3 tint : TEXCOORD3;
 };
 
-// a four-point star as (white core, tinted halo and rays), its x ray longer
 float2 glint(float2 q, float4 shape) {
     float r2 = dot(q, q);
     float2 c = float2(q.x / shape.w, q.y) / shape.x;
@@ -245,7 +220,6 @@ float2 glint(float2 q, float4 shape) {
 
 float4 glintColor(GlintVertex v) {
     float2 light = glint(v.place, v.shape) * v.light.x;
-    // a pop's rays sit between the head's
     float2 turned =
         float2(v.place.x + v.place.y, v.place.y - v.place.x) * 0.7071;
     float4 popShape =
@@ -254,7 +228,6 @@ float4 glintColor(GlintVertex v) {
     return float4(WhiteHot * light.x + v.tint * light.y, 1.0);
 }
 
-// the head: still inside its flash, then smeared along its run
 [shader("vertex")]
 GlintVertex vs_heads(uint vertexID: SV_VertexID, uint slot: SV_InstanceID) {
     float age;
@@ -299,8 +272,6 @@ GlintVertex vs_heads(uint vertexID: SV_VertexID, uint slot: SV_InstanceID) {
 [shader("fragment")]
 float4 fs_heads(GlintVertex v) : SV_Target { return glintColor(v); }
 
-// the flash, where it ignites: up in three steps, then dying in place as the
-// head shoots off; its long ray points the way it will go
 [shader("vertex")]
 GlintVertex vs_flashes(uint vertexID: SV_VertexID, uint slot: SV_InstanceID) {
     float age;

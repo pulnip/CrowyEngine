@@ -18,7 +18,7 @@ namespace Crowy
 {
     namespace
     {
-        // mirror of the depth view's curve, DebugView.slang
+        // mirrors the depth view's curve in DebugView.slang
         constexpr f32 DepthViewExponent = 100.0f;
 
         template<typename Convert>
@@ -186,7 +186,6 @@ namespace Crowy
     }
 
     TargetCaptureRequests TargetCaptureQueue::TakeDue(u64 frame) {
-        // at or before, so a frame that recorded nothing passes its requests on
         const auto due = std::ranges::upper_bound(
             requests,
             frame,

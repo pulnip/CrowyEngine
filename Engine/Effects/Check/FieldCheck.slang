@@ -1,4 +1,4 @@
-// FieldCheck's kernels: one push struct for every entry, which Metal needs.
+// one push struct for every entry, which Metal needs
 
 #include "Random.slang"
 
@@ -29,7 +29,6 @@ void cs_add(uint id: SV_DispatchThreadID) {
     check.words[id] = check.words[id] + check.value;
 }
 
-// word i is the draw an effect seeded with the value makes for slot i
 [shader("compute")]
 [numthreads(64, 1, 1)]
 void cs_hash(uint id: SV_DispatchThreadID) {

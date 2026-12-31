@@ -76,7 +76,6 @@ TEST_F(MeshAssetTest, AnUnknownBuiltInIsAnError) {
     );
 }
 
-// the Builtin folder is reserved under the engine mount only
 TEST_F(MeshAssetTest, TheContentMountReadsBuiltinAsAFolder) {
     EXPECT_FALSE(loadMeshAsset(pool, roots, parsed("Builtin/Box")).has_value());
 }
@@ -110,7 +109,6 @@ TEST(MeshAsset, ASlotThatDoesNotFitGivesBackTheOnesThatDid) {
     model.slots.push_back(
         ModelSlot{.material = "large", .mesh = MakeSphere(0.5f, 32, 16)}
     );
-    // the box's 36 indices fit, the sphere's 2880 do not
     FakeDevice device;
     GeometryPool pool{device, 8192, 1024};
 
@@ -144,7 +142,6 @@ TEST_F(MeshAssetTest, AReleaseFreesEverySlotOnceTheGPUIsDone) {
 
 namespace
 {
-    // the store goes after the scene, whose rows hold its handles
     class MeshRowTest: public testing::Test {
     protected:
         FakeDevice device;

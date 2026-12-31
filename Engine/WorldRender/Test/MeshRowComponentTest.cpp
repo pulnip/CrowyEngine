@@ -23,8 +23,6 @@ namespace
     }
 }
 
-// nothing here names a symbol of MeshRowComponent.cpp, so only linking the
-// module whole keeps its component and its extraction
 TEST(MeshRowComponent, RegistersWithoutAReference) {
     const auto* desc = ClassRegistry::FindType("MeshRowComponent");
     ASSERT_TRUE(desc != nullptr);
@@ -102,7 +100,6 @@ TEST(MeshRowComponent, ADestroyedActorTakesItsRow) {
     EXPECT_EQ(scene.Primitives().Count(), 2u);
 }
 
-// what a sample that placed its rows by hand wrote, to the bit
 TEST(MeshRowComponent, ATranslatedActorWritesTheRowATranslationWould) {
     RenderScene scene;
     const auto mesh = addUnitMesh(scene);
@@ -120,8 +117,6 @@ TEST(MeshRowComponent, ATranslatedActorWritesTheRowATranslationWould) {
 
 namespace
 {
-    // a row Extract owns, overwritten by hand to see whether Extract writes
-    // it again
     void poison(RenderScene& scene, u32 index) {
         scene.Primitives().GetRef(scene.Primitives().HandleAt(index)).flags =
             PrimitiveFlags::None;

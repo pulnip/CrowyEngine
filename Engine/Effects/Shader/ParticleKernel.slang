@@ -1,5 +1,5 @@
-// The step every particle effect runs; an effect's file includes it last,
-// after its spawn(slot, generation) and update(inout p, slot).
+// Include it last, after the effect's spawn(slot, generation) and update(inout
+// p, slot).
 
 [shader("compute")]
 [numthreads(CROWY_EFFECT_GROUP_WIDTH, 1, 1)]
@@ -9,7 +9,6 @@ void cs_step(uint slot: SV_DispatchThreadID) {
 
     RWStructuredBuffer<Particle> particles = effect.particlesRW;
     if(effect.step == 0u) {
-        // born at once they would rise as one wave: each starts at its own age
         Particle born = spawn(slot, 0u);
         if(born.lifeSteps != EventLife) {
             born.ageSteps =

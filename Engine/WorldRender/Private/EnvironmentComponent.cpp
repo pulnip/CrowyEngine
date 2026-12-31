@@ -12,7 +12,6 @@ namespace Crowy
 {
     namespace
     {
-        // two environments would leave the scene to whichever changed last
         void requireOneEnvironment(
             World& world,
             ActorId,
@@ -44,7 +43,7 @@ namespace Crowy
                             .skyAmbient = environment.skyAmbient,
                             .groundAmbient = environment.groundAmbient,
                             .sky = environment.skyColor
-                        };
+                    };
                 }
             );
         }

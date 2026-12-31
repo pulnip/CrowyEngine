@@ -2,8 +2,6 @@ if(CROWY_ENABLE_PHYSICS)
     add_subdirectory(PhysicsSync)
 endif()
 
-# the sample class every windowed render sample, spike and the Island derive,
-# and the cameras they share
 crowy_declare_sample_library(RenderApp
     TEST_DIRECTORY Test
     TEST_LABELS "unit"
@@ -62,8 +60,6 @@ DEPENDS
 )
 
 if(CROWY_ENABLE_PHYSICS)
-    # the physics puzzles on a floor of their own, drawn one way through the
-    # PhysicsSync glue
     crowy_declare_example(PhysicsPlayground
         TEST app
         # past the 90-frame lead-in, so the run steps the puzzles too

@@ -12,7 +12,6 @@ struct VertexOut {
     float4 posProj : SV_Position;
     float3 posWorld : POSITION;
     float3 normal : NORMAL;
-    // flat, because one draw is one material
     nointerpolation uint materialIndex : MATERIALINDEX;
 };
 
@@ -29,8 +28,7 @@ VertexOut vs_main(
     VertexOut output;
     output.posProj = mul(viewProj, posWorld);
     output.posWorld = posWorld.xyz;
-    // the scene only translates its objects, so the upper 3x3 is orthonormal
-    // and normals come through unchanged
+    // the scene only translates its objects, so normals come through unchanged
     output.normal = mul((float3x3)d.world, input.normal);
     output.materialIndex = d.materialIndex;
 
@@ -56,13 +54,11 @@ float4 fs_main(VertexOut input) : SV_Target {
     float3 N = normalize(input.normal);
     float3 V = normalize(cameraPos - input.posWorld);
 
-    // the area light collapses to its center, weighted by its area: wrong only
-    // close to the light, and deliberately not a path tracer
+    // the area light collapses to its center: wrong only close to the light
     float3 toLight = lightCenter - input.posWorld;
     float dist2 = max(dot(toLight, toLight), 1e-4);
     float3 L = toLight * rsqrt(dist2);
 
-    // emission leaves one face only, so nothing above the ceiling is lit
     float lightFacing = saturate(dot(-L, lightNormal));
     float3 radiance = lightRadiance * lightArea * lightFacing / dist2;
 
@@ -81,13 +77,10 @@ float4 fs_main(VertexOut input) : SV_Target {
     float3 diffuse = (1.0 - F) * (1.0 - metallic) * albedo / PI;
 
     float3 color = (diffuse + specular) * radiance * NoL;
-    // there is no bounce lighting here, so a flat term stands in for it and
-    // keeps the unlit walls from going pure black
     color += ambient * albedo;
     color += emissive;
 
-    // Reinhard, so the light quad does not blow out everything around it
     color = color / (1.0 + color);
-    // the swapchain RTV is UNORM rather than sRGB, so encode by hand
+    // the swapchain RTV is UNORM rather than sRGB
     return float4(pow(color, 1.0 / 2.2), 1.0);
 }

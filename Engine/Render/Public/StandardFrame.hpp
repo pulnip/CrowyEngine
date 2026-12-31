@@ -18,8 +18,7 @@ namespace Crowy
         "Engine/Render/Shader/StandardForward.slang";
 
     FrameGraphDesc describeStandardFrame(const StandardFrameConfig& config);
-    // StandardForwardShader's entries for one domain; Translucent blends by
-    // the surface's alpha
+    // Translucent blends by the surface's alpha
     MaterialPipelineDesc standardMaterial(
         MaterialDomain domain,
         RHICullMode cull = RHICullMode::Back
@@ -27,16 +26,14 @@ namespace Crowy
 
     struct StandardFrameConfig {
         RHIPixelFormat depthFormat = RHIPixelFormat::D32_FLOAT;
-        // what the color passes write; RGBA8_UNORM for a scene already in
-        // display values
+        // RGBA8_UNORM for a scene already in display values
         RHIPixelFormat sceneColorFormat = RHIPixelFormat::RGBA16_FLOAT;
-        // the scene color's clear at creation; the walker clears with
-        // FrameInputs::sceneClear
+        // at creation; the walker clears with FrameInputs::sceneClear
         Color clearColor = Colors::Black;
-        // each mesh pass's list reserve
+        // a reserve
         u32 drawCapacity = 256;
         bool depthPrepass = true;
-        // the directional shadow map's side
+        // the map's side
         u32 shadowMapSize = 2048;
         std::vector<PostPassDesc> post{tonemapPass()};
         bool sceneView = false;

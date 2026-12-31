@@ -5,8 +5,6 @@
 
 namespace Crowy
 {
-    // What extraction writes for the camera a view is drawn through; the
-    // projection waits for the aspect of the target it is drawn into.
     struct CameraSnapshot {
         Mat4 view = unitMat();
         Vec3 position = zeros();

@@ -27,7 +27,6 @@ namespace
          [] {
              return Crowy::MakePlane(-Crowy::unitZ(), Crowy::unitX(), 0.5f);
          }},
-        // what a reference that fails to load draws instead
         {"Missing", [] { return Crowy::MakeBox(0.5f); }},
     }};
 

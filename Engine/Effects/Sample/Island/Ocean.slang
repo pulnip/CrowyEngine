@@ -1,5 +1,4 @@
-// The sea's material: a grid lifted by the longer waves, shaded by as many as
-// a pixel resolves; lanes: custom0.x the loop's step, custom1.xyz the moon.
+// custom0.x is the loop's step, custom1.xyz the direction to the moon
 
 #include "ForwardShading.slang"
 #include "NightSky.slang"
@@ -11,7 +10,6 @@ static const float3 Foam = float3(0.55, 0.6, 0.65);
 
 uint seaStep(MaterialData m) { return uint(m.custom0.x); }
 
-// smooth noise on the integer hash, one draw a unit cell
 float latticeNoise(float2 p) {
     float2 cell = floor(p);
     float2 f = p - cell;
@@ -25,7 +23,6 @@ float latticeNoise(float2 p) {
     return lerp(lerp(n00, n10, f.x), lerp(n01, n11, f.x), f.y);
 }
 
-// the standard vertex lifted by the sea's grid waves; normals come per pixel
 [shader("vertex")]
 VertexOut vs_ocean(
     uint vertexID : SV_VertexID,
@@ -58,7 +55,6 @@ float4 fs_ocean(VertexOut v, bool frontFace : SV_IsFrontFace) : SV_Target {
     float3 toCamera = cameraPosition.xyz - v.posWorld;
     float away = length(toCamera);
     float3 V = toCamera / away;
-    // a pixel's width on the water here, and the waves still wider than four
     float footprint = away * ISLAND_PIXEL_ANGLE / max(V.y, 0.1);
     uint count = SEA_WAVE_COUNT;
     for(uint i = 0u; i < SEA_WAVE_COUNT; ++i) {
@@ -76,7 +72,6 @@ float4 fs_ocean(VertexOut v, bool frontFace : SV_IsFrontFace) : SV_Target {
         float3(-(east - height) / eps, 1.0, -(north - height) / eps)
     );
 
-    // the waves too fine to draw here roughen the surface instead
     float dropped = float(SEA_WAVE_COUNT - count) / float(SEA_WAVE_COUNT);
     s.normal = N;
     s.metallic = 0.0;
@@ -87,7 +82,6 @@ float4 fs_ocean(VertexOut v, bool frontFace : SV_IsFrontFace) : SV_Target {
     float fresnel = 0.04 + 0.96 * pow(1.0 - saturate(dot(N, V)), 5.0);
     s.emissive = fresnel * nightSky(normalize(R), m.custom1.xyz, false);
 
-    // foam where the sea runs thin over the sand, in lines that run up it
     float over = height - islandCrown(xz);
     float band = 1.0 - smoothstep(0.0, 0.25, over);
     float still = -islandCrown(xz);
@@ -99,8 +93,6 @@ float4 fs_ocean(VertexOut v, bool frontFace : SV_IsFrontFace) : SV_Target {
     s.emissive *= 1.0 - foam;
 
     float3 color = sceneColor(s, v);
-    // near the horizon and toward the grid's rim, the sea meets the far sea
-    // the sky draws under the horizon
     if(debugMode == DebugModeLit) {
         float nearHorizon = 1.0 - smoothstep(0.004, 0.012, V.y);
         float rim = smoothstep(200.0, 280.0, length(xz));

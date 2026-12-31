@@ -2,8 +2,7 @@
 
 #include "Primitives.hpp"
 
-// The CPU twin of Random.slang, bit for bit, so a check can hold the GPU's
-// draws against it.
+// The CPU twin of Random.slang, bit for bit.
 namespace Crowy
 {
     // PCG's output permutation over 32 bits (Jarzynski and Olano, 2020)
@@ -15,8 +14,6 @@ namespace Crowy
         return (word >> 22u) ^ word;
     }
 
-    // one draw of an effect's particle: its seed, slot, generation and the
-    // draw's index within that particle's life
     inline constexpr u32 effectHash(u32 seed, u32 slot, u32 generation, u32 k) {
         return pcgHash(seed ^ pcgHash(slot ^ pcgHash(generation ^ pcgHash(k))));
     }

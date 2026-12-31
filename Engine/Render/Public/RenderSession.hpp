@@ -10,8 +10,7 @@
 
 namespace Crowy
 {
-    // The scene and the material store that fills it, over a RenderAssets it
-    // owns or borrows; it must die before the assets it borrows.
+    // Must die before the assets it borrows.
     class RenderSession {
     private:
         // before everything that holds a handle into it

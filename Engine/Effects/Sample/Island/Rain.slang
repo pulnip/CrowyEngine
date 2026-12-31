@@ -1,6 +1,3 @@
-// Rain over the island: drops fall through a box, carried by the wind, and
-// leave spreading rings on the sea and the sand, none under the tipi.
-
 #include "Effect.slang"
 #include "IslandShapes.slang"
 #include "Sea.slang"
@@ -14,17 +11,13 @@ float streakSeconds() { return effect.params[1].y; }
 float streakBrightness() { return effect.params[1].z; }
 float ringOpacity() { return effect.params[1].w; }
 
-// how long a ring spreads
 static const uint RingSteps = 36u;
 
-// the sea's waves as the grid draws them, the sand's crown, or the tipi's
-// pyramid, which stops the rain over its open facets and smoke hole too
 float surfaceHeight(float2 xz, uint step) {
     float sea = seaHeight(xz, step, SEA_VERTEX_WAVES, true);
     return max(max(sea, islandCrown(xz)), tipiRoof(xz));
 }
 
-// a drop in the box: at any height when first born, at the top after
 float3 dropPosition(uint slot, uint generation, bool anywhere) {
     float2 extent = boxHalfExtent();
     float x = (particleRandom(slot, generation, 1u) * 2.0 - 1.0) * extent.x;
@@ -47,7 +40,6 @@ Particle spawn(uint slot, uint generation) {
 }
 
 void update(inout Particle p, uint slot) {
-    // the wind carries it across; it falls at its own speed
     float2 wind = windAt(p.position.xz, effect.worldStep);
     p.velocity = float3(wind.x, -fallSpeed(), wind.y);
     float3 next = p.position + p.velocity * effect.dt;
@@ -57,8 +49,8 @@ void update(inout Particle p, uint slot) {
         return;
     }
 
-    // the landing and the step its fall began, then the drop again at the
-    // box's top; its age from here on is its ring's
+    // where it landed and the step its fall began; its age from here on is its
+    // ring's
     p.custom = float4(next.x, ground, next.z, float(effect.step - p.ageSteps));
     p.generation += 1u;
     p.position = dropPosition(slot, p.generation, false);
@@ -68,13 +60,10 @@ void update(inout Particle p, uint slot) {
 struct RainVertex {
     float4 position : SV_Position;
     float2 corner : TEXCOORD0;
-    // 1 while it shows, 0 when it is gone
     float fade : TEXCOORD1;
-    // a ring's half width, in the quad's units
     float band : TEXCOORD2;
 };
 
-// a thin quad from the drop back along its fall, turned to the camera
 [shader("vertex")]
 RainVertex vs_streaks(uint vertexID: SV_VertexID, uint slot: SV_InstanceID) {
     Particle p = loadParticle(slot);
@@ -84,7 +73,6 @@ RainVertex vs_streaks(uint vertexID: SV_VertexID, uint slot: SV_InstanceID) {
     float away = length(toCamera);
     float3 side = normalize(cross(axis, toCamera));
     float streak = length(p.velocity) * streakSeconds();
-    // never under a pixel wide, dimmed for what it was widened by
     float halfWidth = max(p.size, 0.5 * ISLAND_PIXEL_ANGLE * away);
     float3 world = p.position + side * (corner.x * halfWidth) -
                    axis * ((corner.y * 0.5 + 0.5) * streak);
@@ -92,7 +80,6 @@ RainVertex vs_streaks(uint vertexID: SV_VertexID, uint slot: SV_InstanceID) {
     RainVertex o;
     o.position = toClip(world);
     o.corner = corner;
-    // far drops fade out instead of sparkling over the stars
     o.fade = (1.0 - smoothstep(6.0, 16.0, away)) * p.size / halfWidth;
     o.band = 0.0;
     return o;
@@ -101,18 +88,15 @@ RainVertex vs_streaks(uint vertexID: SV_VertexID, uint slot: SV_InstanceID) {
 [shader("fragment")]
 float4 fs_streaks(RainVertex v) : SV_Target {
     float across = 1.0 - abs(v.corner.x);
-    // bright at the drop, faint at the tail
     float along = 0.5 - 0.5 * v.corner.y;
     float3 color = float3(0.55, 0.62, 0.8) * streakBrightness();
     return float4(color * across * along * v.fade, 1.0);
 }
 
-// a flat quad on the surface where the drop last landed, its ring growing
 [shader("vertex")]
 RainVertex vs_ripples(uint vertexID: SV_VertexID, uint slot: SV_InstanceID) {
     Particle p = loadParticle(slot);
     float t = float(p.ageSteps) / float(RingSteps);
-    // by what the drop met: none on the tipi, a wider one on the sand
     float crown = islandCrown(p.custom.xz);
     float roof = tipiRoof(p.custom.xz);
     bool onTipi = roof > crown && abs(p.custom.y - roof) < 1e-3;
@@ -122,7 +106,6 @@ RainVertex vs_ripples(uint vertexID: SV_VertexID, uint slot: SV_InstanceID) {
     float2 corner = stripCorner(vertexID);
     float3 world = p.custom.xyz +
                    float3(corner.x * radius, 0.012, corner.y * radius);
-    // a ring on the sea rides its waves, one on the sand follows its slope
     if(onSand) {
         world.y = islandCrown(world.xz) + 0.012;
     } else {

@@ -9,15 +9,12 @@
 
 using namespace Crowy;
 
-// nothing here names a symbol of CameraComponent.cpp, so only linking the
-// module whole keeps its component and its extraction
 TEST(CameraComponent, RegistersWithoutAReference) {
     const auto* desc = ClassRegistry::FindType("CameraComponent");
     ASSERT_TRUE(desc != nullptr);
     EXPECT_TRUE(ComponentRegistry::Get().Find(*desc) != nullptr);
 }
 
-// what a camera that kept its own pose computed, to the bit
 TEST(CameraComponent, ARootCameraViewsFromItsPose) {
     CameraSnapshot snapshot;
     World world;
@@ -67,7 +64,6 @@ TEST(CameraComponent, AWorldWithoutACameraNeedsNoSnapshot) {
 
 namespace
 {
-    // a camera the scene file knows as `fileId`
     ActorId addCamera(World& world, i64 fileId, f32 fovY) {
         const auto actor = world.Spawn();
         world.SetFileId(actor, fileId);

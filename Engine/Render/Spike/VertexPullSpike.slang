@@ -1,11 +1,11 @@
 // SV_VertexID on an indexed draw is the raw index on D3D12, while Metal's
-// [[vertex_id]] adds baseVertex, so the pool offset rides in DrawData::vbIndex.
-// PASS: 3, 4, 5, 6 sides left to right - red, green, blue, yellow.
-// FAIL: any other shape - a draw read the pool from row 0.
+// [[vertex_id]] adds baseVertex.
+// PASS: 3, 4, 5, 6 sides left to right - red, green, blue, yellow. FAIL: a draw
+// read the pool from row 0.
 
 #include "SceneData.slang"
 
-// keep in sync with VertexPullSpike.cpp
+// mirrored in VertexPullSpike.cpp
 static const uint SLOT_COUNT = 4;
 
 struct VertexOut{

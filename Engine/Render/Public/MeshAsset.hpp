@@ -31,12 +31,11 @@ namespace Crowy
     );
     void releaseMeshAsset(GeometryPool& pool, MeshAsset asset);
 
-    // the triangles of one material, in the pool and on the CPU
     struct MeshAssetSlot {
-        // kept for picking, as an editor reads triangles on the CPU
+        // kept for picking
         MeshData mesh;
         GeometryAllocation geometry;
-        // as the file names the material; empty for faces that have none
+        // as the file names it; empty for faces that have none
         Str material;
     };
 

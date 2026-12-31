@@ -1,12 +1,9 @@
-# GPU fields, the kernels that step them, and the effects drawn from them;
-# CPU parameters go in, nothing is read back
 crowy_declare_module(Effects
 PUBLIC
     Crowy::Core
     Crowy::RHI
     Crowy::Render
 )
-# EffectConstants.h, which the shaders read too
 target_include_directories(CrowyEffects
 PUBLIC
     ${PROJECT_SOURCE_DIR}/Engine/Effects/Shader

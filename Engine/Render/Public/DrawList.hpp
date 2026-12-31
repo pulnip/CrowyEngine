@@ -22,8 +22,7 @@ namespace Crowy
     using DrawRows = std::vector<DrawData>;
     using DrawRuns = std::vector<DrawRun>;
     using PipelineStatePtrs = std::vector<RHIGraphicsPipelineState*>;
-    // (key, visible index): the index keeps submesh order and makes the
-    // order total
+    // (key, visible index): the index makes the order total
     using SortedDraws = std::vector<std::pair<u64, u32>>;
     using VisibleDraws = std::vector<VisibleDraw>;
 
@@ -52,12 +51,10 @@ namespace Crowy
     };
 
     struct DrawFilter {
-        // a mask of MaterialDomain bits
         MaterialDomain domains = MaterialDomain::Opaque;
         PrimitiveFlags required = PrimitiveFlags::None;
     };
 
-    // one submesh a view's cull kept
     struct VisibleDraw {
         GeometryAllocation geometry{};
         // the primitive's row: DrawData::objectID
@@ -75,14 +72,12 @@ namespace Crowy
         u32 primitiveCount = 0;
     };
 
-    // one ExecuteIndirectIndexed: a maximal span sharing a pipeline
     struct DrawRun {
         RHIGraphicsPipelineState* pso = nullptr;
         u32 firstDraw = 0;
         u32 drawCount = 0;
     };
 
-    // One pass's draws, in the list's own transient slices.
     class DrawList {
     private:
         RHIDevice& device;
@@ -95,10 +90,8 @@ namespace Crowy
         DrawArgs args;
         DrawRuns runs;
         SortedDraws sorted;
-        // one resolved pipeline per material row, null outside the filter
+        // null outside the filter
         PipelineStatePtrs pipelineOfMaterial;
-        // the distinct pipelines in material-row order; a run's index here
-        // is its sort key's most significant part
         PipelineStatePtrs pipelineOrder;
         std::vector<u32> runOfMaterial;
         u64 triangleCount = 0;
@@ -112,7 +105,7 @@ namespace Crowy
         DrawList(RHIDevice& device, u32 drawReserve);
 
         // resolves every material the filter admits, visible or not, so
-        // pipelines compile on the first frame; then keys, sorts and forms runs
+        // pipelines compile on the first frame
         void Build(
             const RenderScene& scene,
             const VisibleSet& visible,
@@ -125,7 +118,6 @@ namespace Crowy
         void Upload();
         // the frame's push with this list's rows
         ScenePush Push(ScenePush frame) const;
-        // one ExecuteIndirectIndexed per run
         void Submit(
             RHICommandList& cmdList,
             const RHIIndexBufferView& indices

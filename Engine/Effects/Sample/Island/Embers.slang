@@ -1,6 +1,3 @@
-// Campfire embers: born at the flames' top, drawn up the tipi's chimney and
-// out of its smoke hole into the wind, cooling from yellow-white to red.
-
 #include "Effect.slang"
 #include "IslandShapes.slang"
 #include "Weather.slang"
@@ -9,13 +6,11 @@ float3 discCenter() { return effect.origin.xyz; }
 float discRadius() { return effect.size; }
 float riseMin() { return effect.params[0].x; }
 float riseMax() { return effect.params[0].y; }
-// the lift under the canvas, where the chimney draws
 float chimneyLift() { return effect.params[0].z; }
 float riseDrag() { return effect.params[0].w; }
 float swirl() { return effect.params[1].x; }
 float halfSize() { return effect.params[1].y; }
 float brightness() { return effect.params[1].z; }
-// the lift in the open air, reached over liftFade meters past the hole
 float openLift() { return effect.params[1].w; }
 float sideDrag() { return effect.params[2].x; }
 float liftFade() { return effect.params[2].y; }
@@ -40,7 +35,6 @@ Particle spawn(uint slot, uint generation) {
         lifeMin() + effectHash(effect.seed, slot, generation, 6u) % lifeSpan();
     p.generation = generation;
     p.size = halfSize() * lerp(0.6, 1.4, particleRandom(slot, generation, 7u));
-    // the swirl's phase
     float phase = 6.2831853 * particleRandom(slot, generation, 8u);
     p.custom = float4(phase, 0.0, 0.0, 0.0);
     return p;
@@ -58,7 +52,6 @@ void update(inout Particle p, uint slot) {
     float above = max(p.position.y - ISLAND_TIPI_CANVAS_TOP_Y, 0.0);
     float lift =
         lerp(chimneyLift(), openLift(), smoothstep(0.0, liftFade(), above));
-    // the canvas shelters it from the wind, which takes it past the hole
     float exposure = smoothstep(
         ISLAND_TIPI_CANVAS_TOP_Y,
         ISLAND_TIPI_APEX_Y + 0.6,
@@ -70,7 +63,6 @@ void update(inout Particle p, uint slot) {
     float3 accel = float3(0.0, lift, 0.0) + sway + (air - p.velocity) * drag;
     p.velocity += accel * dt;
 
-    // under the canvas an ember stays inside the pyramid
     float3 next = p.position + p.velocity * dt;
     if(next.y < ISLAND_TIPI_CANVAS_TOP_Y) {
         uint facet;
@@ -88,7 +80,6 @@ void update(inout Particle p, uint slot) {
 struct EmberVertex {
     float4 position : SV_Position;
     float2 corner : TEXCOORD0;
-    // 1 at birth, 0 at death
     float heat : TEXCOORD1;
 };
 

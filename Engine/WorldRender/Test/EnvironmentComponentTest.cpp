@@ -19,8 +19,6 @@ namespace
     };
 }
 
-// nothing here names a symbol of EnvironmentComponent.cpp, so only linking
-// the module whole keeps its component and its extraction
 TEST(EnvironmentComponent, RegistersWithoutAReference) {
     const auto* desc = ClassRegistry::FindType("EnvironmentComponent");
     ASSERT_TRUE(desc != nullptr);

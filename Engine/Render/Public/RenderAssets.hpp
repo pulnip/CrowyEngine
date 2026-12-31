@@ -9,8 +9,7 @@
 
 namespace Crowy
 {
-    // The meshes and textures that sessions on one pool share; it dies after
-    // every session that borrows it and before the device and pool.
+    // Dies after every session that borrows it and before the device and pool.
     class RenderAssets {
     private:
         // after the pool it frees into

@@ -10,7 +10,6 @@ using namespace Crowy;
 
 namespace
 {
-    // each test breaks one rule and expects exactly that violation
     class Fixture {
     public:
         FakeCommandList cmdList;
@@ -27,7 +26,6 @@ namespace
             return RHIDepthAttachment{.texture = &depth};
         }
 
-        // a depth-only pass with this one acquire and nothing else
         void DepthPass(
             const RHITextureBarrier& acquire,
             std::span<const RHITextureBarrier> releases = {}
@@ -48,7 +46,6 @@ namespace
     };
 }
 
-// an in-list acquire whose release was dropped: Metal asserts, the fake counts
 TEST(FakeCommandList, AnAcquireWithNoReleaseIsUnmatched) {
     Fixture f;
     f.cmdList.Begin();
@@ -70,8 +67,6 @@ TEST(FakeCommandList, AnAcquireWithNoReleaseIsUnmatched) {
     f.cmdList.Close();
     ASSERT_EQ(f.cmdList.violations.size(), 1u);
 
-    // A releases, B consumes and releases nothing, C acquires the same
-    // value: it pairs with A's release, and Metal would order C after A only
     const std::array releases{edge};
     f.cmdList.Begin();
     f.DepthPass(
@@ -91,7 +86,6 @@ TEST(FakeCommandList, AnAcquireWithNoReleaseIsUnmatched) {
     EXPECT_EQ(f.cmdList.violations.back().pass, 2u);
 }
 
-// a reader left out of the chain: the second release makes the first stale
 TEST(FakeCommandList, AReleaseOverAnUnconsumedOneIsStale) {
     Fixture f;
     const auto toRead = makeBarrier(
@@ -127,7 +121,6 @@ TEST(FakeCommandList, AReleaseOverAnUnconsumedOneIsStale) {
     EXPECT_EQ(f.cmdList.unconsumedAtClose.size(), 1u);
 }
 
-// no acquire at all, or one into another usage than the attachment's
 TEST(FakeCommandList, AnAttachmentNeedsItsOwnAcquire) {
     Fixture f;
     const auto colors = f.ColorAttachment();
@@ -151,7 +144,6 @@ TEST(FakeCommandList, AnAttachmentNeedsItsOwnAcquire) {
     EXPECT_EQ(f.cmdList.violations.size(), 2u);
 }
 
-// a cross-submission acquire that keeps contents names the layout it expects
 TEST(FakeCommandList, AnAcquireFromTheWrongLayoutIsCaught) {
     Fixture f;
 
@@ -166,7 +158,6 @@ TEST(FakeCommandList, AnAcquireFromTheWrongLayoutIsCaught) {
     f.ExpectOnly(FakeRule::Layout);
 }
 
-// Metal starts every encoder with no push and no constant buffers
 TEST(FakeCommandList, ADrawNeedsAFreshPushAndView) {
     Fixture f;
     FakeBuffer view{256};
@@ -189,7 +180,6 @@ TEST(FakeCommandList, ADrawNeedsAFreshPushAndView) {
     f.cmdList.EndRenderPass();
     ASSERT_TRUE(f.cmdList.violations.empty());
 
-    // the next pass keeps nothing of the last one's bindings
     f.cmdList.BeginRenderPass(
         RHIRenderPassDesc{.colorAttachments = colors},
         acquires
@@ -222,8 +212,6 @@ TEST(FakeCommandList, ALoadAfterADiscardingAcquireIsCaught) {
     f.ExpectOnly(FakeRule::DiscardedLoad);
 }
 
-// a compute pass's release feeds a render pass that acquires the same edge;
-// what each dispatch ran is recorded
 TEST(FakeCommandList, AComputeReleaseFeedsARenderPass) {
     Fixture f;
     FakeBuffer field{64, 0xB100};
@@ -274,8 +262,6 @@ TEST(FakeCommandList, AComputeReleaseFeedsARenderPass) {
     EXPECT_EQ(pass.bufferReleases.size(), 1u);
 }
 
-// compute halves pair as render halves do: an in-list acquire with no
-// release is unmatched, a second unconsumed release is stale
 TEST(FakeCommandList, ComputeHalvesPairLikeRenderHalves) {
     Fixture f;
     FakeBuffer field{64, 0xB100};
@@ -305,7 +291,6 @@ TEST(FakeCommandList, ComputeHalvesPairLikeRenderHalves) {
     g.ExpectOnly(FakeRule::StaleRelease);
 }
 
-// a UAV hazard between two dispatches of one pass is recorded in place
 TEST(FakeCommandList, ADispatchBarrierIsRecordedInItsPass) {
     Fixture f;
     FakeBuffer field{64, 0xB100};
@@ -333,8 +318,6 @@ TEST(FakeCommandList, ADispatchBarrierIsRecordedInItsPass) {
     );
 }
 
-// compute pipelines are counted, and shader-writable buffers answer
-// writable ids of their own
 TEST(FakeDevice, ComputePipelinesAndWritableBuffers) {
     FakeDevice device;
     const RHIComputePipelineStateDesc desc{

@@ -10,8 +10,7 @@
 #include "LinearAlgebra.hpp"
 #include "Primitives.hpp"
 
-// A particle effect is one .slang file and one ParticleEffectDesc; what the
-// GPU reads is mirrored from Effect.slang.
+// mirrored from Effect.slang
 namespace Crowy
 {
     struct EffectDrawDesc;
@@ -22,9 +21,9 @@ namespace Crowy
     inline constexpr f32 EffectStep = 1.0f / 60.0f;
 
     enum class EffectBlend : u8 {
-        // light added, order-free
         Additive,
-        // over every effect drawn before it, near or far: list it first
+        // blends over every effect drawn before it, near or far, so list it
+        // first
         Alpha,
     };
 
@@ -32,30 +31,23 @@ namespace Crowy
         // vs_<entry> and fs_<entry> in the effect's file
         Str entry;
         EffectBlend blend = EffectBlend::Additive;
-        // a strip per particle
         u32 verticesPerInstance = 4;
     };
 
     struct ParticleEffectDesc {
         Str name;
-        // spawn, update and the draws' entries; it includes
-        // ParticleKernel.slang last, which defines cs_step
+        // includes ParticleKernel.slang last, which defines cs_step
         std::filesystem::path shader;
         u32 count = 0;
         u32 seed = 0;
-        // steps the first frame runs before it shows, so an effect starts
-        // in its steady state
+        // steps the first frame runs before it shows
         u32 prewarmSteps = 0;
-        // where the effect sits and how far it reaches around there; what
-        // moves an effect moves only its origin
         Vec3 origin{};
         f32 size = 0.0f;
-        // the effect's own lanes, named by the accessors atop its file
         std::array<Vec4, 4> params{};
         EffectDrawDescs draws;
     };
 
-    // the camera's basis the billboards face
     struct EffectView {
         Vec3 right = unitX();
         Vec3 up = unitY();
@@ -89,10 +81,8 @@ namespace Crowy
         u32 seed = 0;
         Vec4 cameraRight{};
         Vec4 cameraUp{};
-        // the desc's origin; w is unused
         Vec4 origin{};
         std::array<Vec4, 4> params{};
-        // the world's step this dispatch or draw shows, shared with the scene
         u32 worldStep = 0;
         f32 size = 0.0f;
         u32 _pad0 = 0;
@@ -105,7 +95,6 @@ namespace Crowy
     static_assert(offsetof(EffectPush, worldStep) == 144);
     static_assert(offsetof(EffectPush, size) == 148);
 
-    // the right and up a world-to-view matrix rotates onto x and y
     inline constexpr EffectView effectViewOf(const Mat4& view) {
         return EffectView{
             .right = Vec3{view[0].x, view[1].x, view[2].x},

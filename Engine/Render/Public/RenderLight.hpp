@@ -27,7 +27,6 @@ namespace Crowy
     CROWY_ENUM_END()
     // clang-format on
 
-    // how a receiver reads the shadow map
     enum class ShadowFilter : u32 { CROWY_SHADOW_FILTERS(CROWY_ENUMERATOR) };
 
     // clang-format off
@@ -36,7 +35,6 @@ namespace Crowy
     CROWY_ENUM_END()
     // clang-format on
 
-    // What extraction writes; packed into a LightData row each frame.
     struct LightSnapshot {
         LightKind kind = LightKind::Directional;
         bool enabled = true;
@@ -65,8 +63,7 @@ namespace Crowy
         std::optional<Vec3> sky;
     };
 
-    // One light as the shaders read it. Each Vec3 is followed by a 4-byte
-    // scalar, as in MaterialData.
+    // As the shaders read it: each Vec3 is followed by a 4-byte scalar.
     struct LightData {
         // world to the shadow view's clip space; identity when unshadowed
         Mat4 worldToShadow = unitMat();
@@ -79,8 +76,8 @@ namespace Crowy
         // color x intensity
         Vec3 color = zeros();
         u32 shadowIndex = NoShadow;
-        // glTF's cone as scale and offset on cos; (0, 1) leaves every
-        // direction lit
+        // glTF's cone as scale and offset on cos; (0, 1) leaves every direction
+        // lit
         f32 coneScale = 0.0f;
         f32 coneOffset = 1.0f;
         // metres toward the light

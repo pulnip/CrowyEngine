@@ -25,11 +25,8 @@ namespace
     constexpr FrameTargetID SceneDepth = 1;
     constexpr FrameTargetID SceneColor = 2;
     constexpr FrameTargetID Normals = 3;
-    // the first intermediate a chain adds
     constexpr FrameTargetID FirstAdded = 4;
 
-    // one pass writing scene color and normals over depth; the chain
-    // supplies the back buffer's writer
     FrameGraphDesc SceneShaped() {
         return FrameGraphDesc{
             .targets =
@@ -76,7 +73,6 @@ namespace
         return std::get<FullscreenPassDesc>(pass.kind);
     }
 
-    // the walker takes what the chain made: every read follows its write
     void ExpectWalkable(FrameGraphDesc desc) {
         FakeDevice device;
         try {
@@ -108,12 +104,10 @@ namespace
                 testing::HasSubstr(Str(expected))
             )
         );
-        // a refused list adds nothing
         EXPECT_EQ(desc.targets.size(), 3u) << expected;
         EXPECT_EQ(desc.passes.size(), 1u) << expected;
     }
 
-    // the scene's targets at extent 1, and a display target there or not
     FrameGraphDesc ViewShaped(FrameExtentID viewExtent) {
         auto desc = SceneShaped();
         desc.extents.push_back(FrameExtentDesc{.name = "View"});
@@ -156,7 +150,6 @@ TEST(PostChain, TonemapAloneNeedsNoIntermediate) {
     );
     EXPECT_FALSE(Fullscreen(tonemap).blend.has_value());
 
-    // the other engine entry ends a chain the same way
     const auto present = presentPass();
     EXPECT_EQ(present.name, "Present");
     EXPECT_EQ(present.output, PostOutput::Display);
@@ -186,7 +179,6 @@ TEST(PostChain, TonemapThenADisplayEntryShareOneRgba8Intermediate) {
     const auto& intermediate = desc.targets[PostDisplay0 - 1];
     EXPECT_EQ(intermediate.name, "PostDisplay0");
     EXPECT_EQ(intermediate.format, RHIPixelFormat::RGBA8_UNORM);
-    // swapchain-sized, so a Resize recreates it
     EXPECT_EQ(intermediate.size, FrameTargetSize{BackBufferExtent});
 
     ASSERT_EQ(desc.passes.size(), 3u);
@@ -214,7 +206,6 @@ TEST(PostChain, ThreeSceneEntriesPingPong) {
 
     appendPostChain(desc, SceneColor, post);
 
-    // two in scene color's format, and none of the display class
     ASSERT_EQ(desc.targets.size(), 5u);
     EXPECT_EQ(desc.targets[PostScene0 - 1].name, "PostScene0");
     EXPECT_EQ(desc.targets[PostScene1 - 1].name, "PostScene1");
@@ -258,7 +249,6 @@ TEST(PostChain, InputsBindAfterTheSource) {
     EXPECT_EQ(pass.reads, (Reads{SceneColor, SceneDepth, Normals}));
     EXPECT_EQ(Fullscreen(pass).params, Params);
     EXPECT_EQ(Fullscreen(pass).fragmentShader, outline.fragmentShader);
-    // the inputs ride only the entry that names them
     EXPECT_EQ(desc.passes[2].reads, Reads{FirstAdded});
 
     ExpectWalkable(std::move(desc));
@@ -273,7 +263,6 @@ TEST(PostChain, ALastEntryWritesTheOutputAndIntermediatesFollowSceneColor) {
 
     appendPostChain(desc, SceneColor, post, View);
 
-    // scene color's extent, so a texel load lands on its pixel
     ASSERT_EQ(desc.targets.size(), 5u);
     EXPECT_EQ(desc.targets[PostScene0 - 1].name, "PostScene0");
     EXPECT_EQ(desc.targets[PostScene0 - 1].size, FrameTargetSize{1u});
@@ -282,7 +271,6 @@ TEST(PostChain, ALastEntryWritesTheOutputAndIntermediatesFollowSceneColor) {
     EXPECT_EQ(desc.passes[2].colors[0].target, View);
     EXPECT_EQ(desc.passes[2].reads, Reads{PostScene0});
 
-    // the walker wants a back buffer writer: the UI's own pass
     desc.passes.push_back(
         PassDesc{
             .name = "UI",
@@ -307,7 +295,6 @@ TEST(PostChain, AnOutputSizedApartFromSceneColorIsRefused) {
             testing::HasSubstr(Str(Expected))
         )
     );
-    // a refused output adds nothing
     EXPECT_EQ(desc.targets.size(), 4u);
     EXPECT_EQ(desc.passes.size(), 1u);
 }

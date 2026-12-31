@@ -1,14 +1,12 @@
 #pragma once
 
-// The sea's waves for C++ and Slang: the 1.18 ratio and the 12/36 split are
-// afl_ext's (MIT); heights, directions and deep-water speeds are physics.
+// The 1.18 ratio and the 12/36 split are afl_ext's (MIT); heights, directions
+// and deep-water speeds are physics.
 
 #define SEA_WAVE_COUNT 36u
-// the waves the grid lifts the surface by; the rain lands on them too
 #define SEA_VERTEX_WAVES 12u
 // the mean of exp(sin - 1) over a cycle, so the sea's level stays at 0
 #define SEA_MEAN 0.465760f
-// how far a wave's slope drags the sampling of the shorter ones after it
 #define SEA_DRAG 0.2f
 
 #define SEA_INV_LENGTHS                                                        \

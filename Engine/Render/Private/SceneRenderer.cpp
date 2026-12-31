@@ -20,8 +20,6 @@ namespace Crowy
 {
     namespace
     {
-        // A row as the shaders read it. Each guard keeps a value the port
-        // or the panel may write from reaching the shader as NaN or inf.
         LightData packLight(const LightSnapshot& light) {
             using enum LightKind;
 
@@ -109,7 +107,6 @@ namespace Crowy
         );
 
         const auto& textures = scene.Textures();
-        // 1 + the texture's row this frame, 0 for none or a removed one
         const auto mapID = [&](TextureHandle handle) {
             return textures.IsValid(handle)
                        ? static_cast<u32>(textures.IndexOf(handle) + 1)
@@ -183,7 +180,6 @@ namespace Crowy
         auto& view = views[ShadowView];
         const auto bounds = casterBounds(scene.Primitives());
         if(caster == nullptr || !bounds) {
-            // no pass culls against a stale matrix: the view draws nothing
             auto& cull = culls[ShadowView];
             view.viewProj = unitMat();
             cull.visible.draws.clear();
@@ -200,7 +196,6 @@ namespace Crowy
         light.shadowIndex = 0;
         light.shadowBias = caster->shadowBias;
         light.shadowNormalBias = caster->shadowNormalBias * fit.texelSize;
-        // casters and receivers agree bit for bit
         view.viewProj = fit.worldToShadow;
 
         if(!loggedFit) {
@@ -235,8 +230,6 @@ namespace Crowy
         auto& visible = cull.visible;
         visible.draws.clear();
         visible.primitiveCount = 0;
-        // Linear over a packed array, no acceleration structure:
-        // this loop is what a compute shader replaces
         for(usize i = 0; i < primitives.Count(); ++i) {
             const auto& primitive = primitives.At(i);
 
@@ -246,8 +239,8 @@ namespace Crowy
                 continue;
             ++visible.primitiveCount;
 
-            // before the divide, clip z grows with view z under a perspective
-            // and an orthographic view alike
+            // before the divide, clip z grows with view z in perspective and
+            // orthographic views alike
             const auto depth =
                 (viewProj * toVec4(primitive.worldBounds.center, 1.0f)).z;
             const auto identity =
@@ -309,8 +302,6 @@ namespace Crowy
         constexpr auto lightStride = static_cast<u32>(sizeof(LightData));
         constexpr auto textureStride = static_cast<u32>(sizeof(TextureData));
 
-        // one descriptor spans the whole transient buffer; the base index is
-        // what points the shader at this frame's rows inside it
         return ScenePush{
             .materials =
                 materialScratch.empty()

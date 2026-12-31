@@ -1,7 +1,6 @@
-// Metal promises the same position from two pipelines only under
-// [[invariant]]; the opaque pass's Equal against the prepass measures it.
-// PASS: no magenta; the picture equals the golden, drawn with depthPrepass off.
-// FAIL: magenta pixels, where Equal missed - drift between the pipelines.
+// Metal promises the same position from two pipelines only under [[invariant]].
+// PASS: no magenta, and the golden drawn with depthPrepass off. FAIL: magenta
+// where Equal missed.
 
 #include "ForwardShading.slang"
 

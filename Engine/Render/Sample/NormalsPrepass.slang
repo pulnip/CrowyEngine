@@ -1,5 +1,3 @@
-// The toon list's prepass: the standard depth, plus the world normal
-// makeSurface makes, encoded for the outline to decode.
 #include "ForwardShading.slang"
 
 [shader("fragment")]

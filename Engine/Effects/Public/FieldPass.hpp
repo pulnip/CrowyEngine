@@ -15,8 +15,7 @@ namespace Crowy
 {
     using FieldBuffers = std::span<FieldBuffer* const>;
 
-    // the most threads one dimension of a dispatch reaches on D3D12: 65535
-    // groups
+    // D3D12 dispatches at most 65535 groups in one dimension
     inline constexpr u32 MaxDispatchThreads = 65535u * CROWY_EFFECT_GROUP_WIDTH;
 
     class FieldKernels {
@@ -32,8 +31,6 @@ namespace Crowy
         ComputeKernel& Clear() noexcept { return clear; }
     };
 
-    // One compute pass over fields: their acquires, a dispatch barrier where a
-    // dispatch touches what one before it touched, and their releases.
     class FieldPass {
     private:
         using Fields = std::vector<FieldBuffer*>;
@@ -44,7 +41,6 @@ namespace Crowy
         RHICommandList& cmdList;
         FieldKernels& kernels;
         Fields fields;
-        // per field, touched since its last barrier
         Flags pending;
         Barriers scratch;
         Barriers releases;
@@ -56,7 +52,7 @@ namespace Crowy
 
         FieldPass(RHICommandList& cmdList, FieldKernels& kernels);
 
-        // opens the pass; every field is written in it
+        // every field is written in the pass
         void Begin(FieldBuffers fields);
         void Clear(FieldBuffer& field);
         // `touches`: the fields of this pass the kernel reads or writes
@@ -69,7 +65,7 @@ namespace Crowy
         ) {
             dispatch(kernel, &push, sizeof(Push), threads, touches);
         }
-        // closes the pass; the releases are what the readers acquire
+        // what the readers acquire
         std::span<const RHIBufferBarrier> End();
 
     private:

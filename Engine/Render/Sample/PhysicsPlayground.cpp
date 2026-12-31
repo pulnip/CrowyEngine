@@ -30,17 +30,17 @@
 
 namespace Crowy
 {
-    // exposed as `control.<Kind>`; writing `mode` restarts that puzzle,
-    // even in the mode it already runs
+    // exposed as `control.<Kind>`; writing `mode` restarts that puzzle, even in
+    // the mode it already runs
     struct PuzzleControl {
         PuzzleMode mode = PuzzleMode::Solution;
     };
 
-    // exposed as `status.<Kind>`, refreshed every frame
+    // exposed as `status.<Kind>`
     struct PuzzleStatusMirror {
         PuzzleMode mode = PuzzleMode::Solution;
         u64 tick = 0;
-        // as the pin table spells it: the port's JSON would round a u64
+        // a string: the port's JSON would round a u64
         Str hash;
         bool solved = false;
         u64 solvedAt = 0;
@@ -54,7 +54,6 @@ namespace Crowy
         using RoleMaterials =
             std::array<MaterialHandle, EnumTraits<PieceRole>::entries.size()>;
 
-        // three lanes a row, 3.5 m wide with a metre between them
         inline constexpr usize MaxLanes = 6;
         inline constexpr f32 LaneSpacing = 4.5f;
 
@@ -70,8 +69,6 @@ namespace Crowy
             return Vec3{LaneSpacing * (column - 1.0f), 0.0f, LaneSpacing * row};
         }
 
-        // a floor level with the playground's own is the playground's to
-        // draw
         bool isDrawn(const PuzzleBody& body) {
             const auto* box = std::get_if<BoxShape>(&body.desc.shape);
             return body.role != PieceRole::Ground || box == nullptr ||
@@ -101,7 +98,6 @@ namespace Crowy
             );
         }
 
-        // a static primitive whose bounds come from its matrix
         PrimitiveHandle addStatic(
             RenderScene& scene,
             MeshHandle mesh,
@@ -136,7 +132,6 @@ namespace Crowy
             };
         }
 
-        // a drawn body, or one part of a drawn compound
         struct LaneBody {
             u32 body = 0;
             PrimitiveHandle primitive;
@@ -169,17 +164,14 @@ namespace Crowy
             MaterialHandle tile;
             MaterialHandle tether;
             MaterialHandle water;
-            // a Goal body takes its lane's goal material instead
             RoleMaterials roles{};
         };
 
         class PhysicsPlayground final: public RenderApp {
         private:
             static constexpr Color SkyRadiance{0.139f, 0.212f, 0.356f, 1.0f};
-            // every lane in frame, high enough to see into each one
             static constexpr Vec3 PuzzleViewPosition{0.0f, 7.3f, -3.9f};
             static constexpr f32 PuzzleViewPitch = 0.873f;
-            // a margin round the lanes, no wider: it sets the shadow fit
             static constexpr Vec3 FloorHalf{10.0f, 0.0f, 8.0f};
 
             // before the lanes, whose worlds borrow it
@@ -242,8 +234,8 @@ namespace Crowy
 
             void extractScene(RenderScene& scene) override {
                 addLight(scene);
-                // every row before any address is taken: the table is a
-                // vector, so a later Add could move the rows
+                // every row before any address is taken: a later Add could move
+                // the rows
                 addMaterials(scene);
                 addFloor(scene);
 
@@ -300,8 +292,8 @@ namespace Crowy
             }
 
             void updateScene(f64 seconds) override {
-                // the puzzles hold at tick 0 this many frames, counted, not
-                // timed, so the capture at frame 60 is the same on any machine
+                // counted, not timed, so the capture at frame 60 is the same on
+                // any machine
                 constexpr u64 LeadInFrames = 90;
                 constexpr Vec3 GoalGlow{0.3f, 1.6f, 0.45f};
 
@@ -339,7 +331,6 @@ namespace Crowy
                 );
             }
 
-            // the labels first, so the chip and the stats draw over them
             std::span<const RHITextureBarrier> prepareUI(
                 RHICommandList& cmdList
             ) override {
@@ -388,7 +379,6 @@ namespace Crowy
                 camera.RecomputeView();
             }
 
-            // Godot's editor-preview sun and sky, as Playground lights its map
             void addLight(RenderScene& scene) {
                 scene.Lights().Add(
                     LightSnapshot{
@@ -463,8 +453,6 @@ namespace Crowy
                 }
             }
 
-            // its bounds reach the lanes' ceiling and below the sink, so the
-            // shadow fit, the union of every visible bound, holds still
             void addFloor(RenderScene& scene) {
                 constexpr Vec3 FloorCenter{0.0f, 0.0f, 3.0f};
                 // resting contacts sink up to the 0.02 m slop, landings more
@@ -539,7 +527,6 @@ namespace Crowy
                     lane.origin + Vec3{0.0f, 0.004f, 0.0f},
                     {PuzzleHalfWidth, PuzzleHalfWidth}
                 );
-                // translucent and shadowless, a hair inside its tank
                 for(const auto& water: puzzle.waters) {
                     addStatic(
                         scene,
@@ -633,8 +620,6 @@ namespace Crowy
                 }
             }
 
-            // a new session; both modes build the same bodies in the same
-            // order, so the primitives stay and only the bindings change
             void restart(PuzzleLane& lane, PuzzleMode mode) {
                 lane.session =
                     std::make_unique<PuzzleSession>(runtime, lane.kind, mode);
@@ -646,7 +631,6 @@ namespace Crowy
             }
 
             void tickLane(PuzzleLane& lane) {
-                // a second at rest after the horizon, then the other mode
                 constexpr u64 RestTicks = 60;
 
                 if(lane.session->GetStatus().tick < PuzzleHorizon) {

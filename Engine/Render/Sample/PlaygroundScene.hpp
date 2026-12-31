@@ -21,13 +21,10 @@
 
 namespace Crowy
 {
-    // dielectric in front, metal behind: a real surface is one or the other,
-    // so metallic takes no values between
     inline constexpr u32 PlaygroundChartRows = 2;
-    // roughness 0, 0.25, 0.5, 0.75, 1 from left to right
     inline constexpr u32 PlaygroundChartColumns = 5;
 
-    // a named camera pose per station; Free leaves the camera where it is
+    // Free leaves the camera where it is
     enum class CameraBookmark : u32 {
         Free,
         Overview,
@@ -50,13 +47,12 @@ namespace Crowy
     CROWY_ENUM_END()
     // clang-format on
 
-    // exposed as `bookmarks`; writing `current` snaps the camera, even to
-    // the bookmark it already names
+    // exposed as `bookmarks`; writing `current` snaps the camera, even to the
+    // bookmark it already names
     struct CameraBookmarks {
         CameraBookmark current = CameraBookmark::Overview;
     };
 
-    // the shading model the chart's ten materials link
     enum class ChartShading : u32 {
         PBR,
         Toon,
@@ -76,40 +72,32 @@ namespace Crowy
         ChartShading chart = ChartShading::PBR;
     };
 
-    // the scene file's materials, held so the panel, the port and a restyle
-    // reach the rows every mesh of that file draws
     struct PlaygroundMaterials {
         MaterialAssetHandle floor;
         MaterialAssetHandle wall;
-        // the scale blocks, the chart's step and the emissive niche
         MaterialAssetHandle block;
         // 1, 4 and 16
         std::array<MaterialAssetHandle, 3> emissive;
-        // front row then back row, roughness rising left to right; the lanes
-        // carry Toon's defaults, which PBR ignores
+        // front row then back row, roughness rising left to right
         std::array<
             MaterialAssetHandle,
             PlaygroundChartRows * PlaygroundChartColumns>
             chart;
-        // red, green and blue behind the glass
         std::array<MaterialAssetHandle, 3> bars;
         MaterialAssetHandle doubleSided;
         MaterialAssetHandle translucent;
     };
 
-    // in metres, every box face on the 0.25 m grid the floor draws; nothing
-    // floats
+    // in metres, every box face on the 0.25 m grid the floor draws
     class PlaygroundScene: public RenderApp {
     private:
-        // Godot's editor-preview sky; the tone map gives back its bytes
-        // (98, 116, 140), 0.4 of a step clear of every rounding edge
+        // the tone map gives back the bytes (98, 116, 140), clear of every
+        // rounding edge
         static constexpr Color SkyRadiance{0.139f, 0.212f, 0.356f, 1.0f};
 
         static constexpr auto PanelToggleKey = KeyCode::P;
         static constexpr auto StatsToggleKey = KeyCode::I;
 
-        // a panel section and a port target at once; the port's write also
-        // rebuilds the panel, whose widgets it went behind
         struct InspectedTarget {
             Str portName;
             Str label;
@@ -124,30 +112,24 @@ namespace Crowy
         };
 
     private:
-        // a service of the World below
         PrimitiveActors primitiveActors;
-        // the map's primitives as actors; the RenderScene rows are its
         World world;
         // before the panel, whose rotation fields point into it
         std::optional<SceneViewEditor> sceneView;
 
         RAII<UIRenderer> uiRenderer;
-        // a value changed behind the panel's widgets, which seed only when
-        // they are built
+        // a value changed behind the panel's widgets, which seed only when they
+        // are built
         bool panelDirty = false;
         Widget panel = Column({});
         std::vector<InspectedTarget> inspected;
-        // what the panel's debug section was built from
         RenderDebug shownDebug;
         CameraBookmarks bookmarks;
         PlaygroundShading shading;
-        // the actor the map is seen through, flown by the mouse and the keys
         ActorId cameraActor;
         FlyState fly;
         PlaygroundMaterials materials;
 
-        // shown by debug.showStats, hidden by default like the panel so the
-        // smoke capture matches the panel-less one
         StatsOverlay statsOverlay;
         // last, so the port lets go of the members above before they go
         PortExposures exposures;
@@ -160,19 +142,14 @@ namespace Crowy
 
     protected:
         static Config MakeConfig();
-        // the start pose is the overview bookmark, which `current` starts on
         static FlyCamera::Config MakeCamera();
-        // where the Scene View's camera starts, with the depth range
-        // describePipeline read
         static EditorCut MakeSceneCut();
 
     private:
         static CStr moduleOf(ChartShading chart);
-        // each close-up frames its station at eye height
         static std::optional<CameraPose> poseOf(CameraBookmark bookmark);
 
-        // after the scene file loads, before its rows land; `shading` is what
-        // the toggle starts on
+        // after the scene file loads, before its rows land
         virtual void restyleMaterials(
             RenderScene&,
             const PlaygroundMaterials&,
@@ -190,16 +167,11 @@ namespace Crowy
         void recordUI(RHICommandList& cmdList) override;
 
         Widget buildPanel();
-        // the row's data by its handle, for the panel and the port alike
         PropertyTarget materialTarget(MaterialHandle handle);
         Widget debugSection();
-        // the panel's sections after debug, which are the port's targets
         void inspect(RenderScene& scene, ActorId sun, ActorId lamp);
         void linkChartShading();
-        // a snap changes the camera section too, so the panel rebuilds; from
-        // inside the panel's own submit this only raises the flag
         void snapCamera();
-        // the look into the camera actor's rotation
         void applyLook();
     };
 }

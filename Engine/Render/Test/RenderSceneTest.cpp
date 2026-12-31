@@ -26,8 +26,6 @@ namespace
     }
 }
 
-// A material's row index is what DrawData::materialIndex carries, so the three
-// tables have to stay consistent through a removal.
 TEST(RenderScene, MaterialRowFollowsARemoval) {
     RenderScene scene;
 
@@ -44,8 +42,6 @@ TEST(RenderScene, MaterialRowFollowsARemoval) {
     EXPECT_EQ(scene.Materials().At(1).data.albedo.z, 1.0f);
 }
 
-// a row edited in place, as the inspector writes back, is what the next
-// frame's BeginFrame reads
 TEST(RenderScene, EditedMaterialRowIsWhatTheTableReads) {
     RenderScene scene;
 
@@ -82,7 +78,6 @@ TEST(RenderScene, PrimitiveReferencesAMesh) {
     );
 }
 
-// translucent surfaces stay out by their domain, not by this flag
 TEST(RenderScene, APrimitiveCastsAShadowByDefault) {
     const PrimitiveSnapshot primitive{};
 

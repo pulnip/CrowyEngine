@@ -21,7 +21,6 @@ namespace Crowy
             return ref;
         }
 
-        // a mesh and a material alike
         const AssetRef& missingAsset() {
             static const auto ref =
                 AssetRef::Parse("engine:Builtin/Missing").value();
@@ -38,7 +37,6 @@ namespace Crowy
             return flags;
         }
 
-        // a ref the data wrote: a failure is told and drawn as Missing
         template<typename T>
         AssetHandle<T> loadOrMissing(
             AssetStore<T>& store,
@@ -134,7 +132,6 @@ namespace Crowy
                 actors->Bind(mesh.row, actor);
         }
 
-        // a copy of a built component would share its rows
         void forgetRows(World&, ActorId, MeshComponent& mesh) {
             forgetBuilt(mesh);
         }
@@ -155,8 +152,6 @@ namespace Crowy
         }
 
         void extractMeshes(World& world, const FrameTime&) {
-            // asked for on the first mesh, so a World without one needs no
-            // RenderScene
             RenderScene* scene = nullptr;
             world.EachChanged<MeshComponent>([&](ActorId actor,
                                                  const MeshComponent& mesh) {

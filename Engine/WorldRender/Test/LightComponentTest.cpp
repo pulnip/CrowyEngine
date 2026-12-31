@@ -11,8 +11,6 @@ using namespace Crowy;
 
 namespace
 {
-    // a row Extract owns, overwritten by hand to see whether Extract writes
-    // it again
     void poison(RenderScene& scene, u32 index) {
         scene.Lights().GetRef(scene.Lights().HandleAt(index)).intensity = -1.0f;
     }
@@ -22,8 +20,6 @@ namespace
     }
 }
 
-// nothing here names a symbol of LightComponent.cpp, so only linking the
-// module whole keeps its component and its extraction
 TEST(LightComponent, RegistersWithoutAReference) {
     const auto* desc = ClassRegistry::FindType("LightComponent");
     ASSERT_TRUE(desc != nullptr);
@@ -68,7 +64,6 @@ TEST(LightComponent, RowsLandAtSyncInOrderWithEveryField) {
     EXPECT_EQ(spot.shadowNormalBias, 2.0f);
 }
 
-// what a sample that aimed its rows by hand wrote, to the bit
 TEST(LightComponent, ARootLightShinesAlongItsRotationFromItsPosition) {
     RenderScene scene;
     World world;

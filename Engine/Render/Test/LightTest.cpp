@@ -14,7 +14,6 @@ using namespace Crowy;
 
 namespace
 {
-    // a scene of lights alone, packed by one BeginFrame
     class Fixture {
     public:
         FakeDevice device;
@@ -25,7 +24,6 @@ namespace
             return scene.Lights().Add(light);
         }
 
-        // a primitive inside clip space for an identity view
         void AddPrimitive(
             AABB3D bounds,
             PrimitiveFlags flags =
@@ -57,8 +55,7 @@ namespace
     };
 
     constexpr u32 MapSize = 64;
-    // corners exact in binary, so the union BeginFrame rebuilds from them
-    // is this box bit for bit
+    // exact in binary, so the union BeginFrame rebuilds is this box bit for bit
     constexpr AABB3D Box{
         .center = {0.0f, 0.0f, 0.5f},
         .halfScale = {0.25f, 0.25f, 0.25f}
@@ -69,7 +66,6 @@ namespace
         .direction = {0.25f, -0.866f, 0.433f}
     };
 
-    // the cone term the shader takes, before its saturate
     f32 Cone(const LightData& row, f32 cosAngle) {
         return cosAngle * row.coneScale + row.coneOffset;
     }
@@ -131,7 +127,6 @@ TEST(Light, ASpotRowCarriesTheGltfCone) {
     EXPECT_FLOAT_EQ(row.invRange, 0.2f);
     EXPECT_NEAR(Cone(row, std::cos(Outer)), 0.0f, 1e-5f);
     EXPECT_NEAR(Cone(row, std::cos(Inner)), 1.0f, 1e-5f);
-    // straight down the axis the saturate keeps it at 1
     EXPECT_GT(Cone(row, 1.0f), 1.0f);
 }
 
@@ -146,13 +141,11 @@ TEST(Light, DisabledRowsAreSkipped) {
     f.renderer.BeginFrame(f.scene);
     f.renderer.Upload();
 
-    // table order, the disabled row gone
     const auto rows = f.renderer.LightRows();
     ASSERT_EQ(rows.size(), 2u);
     EXPECT_EQ(rows[0].color.x, 1.0f);
     EXPECT_EQ(rows[1].color.x, 3.0f);
 
-    // the push names the uploaded rows
     constexpr auto Stride = static_cast<u32>(sizeof(LightData));
     const auto push = f.renderer.FramePush();
     EXPECT_EQ(push.lights, FakeBuffer::ReadableID);
@@ -163,7 +156,6 @@ TEST(Light, DisabledRowsAreSkipped) {
         3.0f
     );
 
-    // every row disabled: nothing uploaded, nothing named
     for(const auto handle: handles)
         f.scene.Lights().GetRef(handle).enabled = false;
     f.renderer.BeginFrame(f.scene);
@@ -171,7 +163,6 @@ TEST(Light, DisabledRowsAreSkipped) {
     f.renderer.Upload();
 
     EXPECT_TRUE(f.renderer.LightRows().empty());
-    // the views' slice alone
     EXPECT_EQ(f.device.transientAllocations, allocations + 1);
     EXPECT_EQ(f.renderer.FramePush().lights, 0u);
     EXPECT_EQ(f.renderer.FramePush().lightBase, 0u);
@@ -235,7 +226,6 @@ TEST(Light, OnlyTheFirstShadowCastingDirectionalGetsShadowZero) {
 TEST(Light, TheShadowedRowCarriesTheFit) {
     Fixture f;
     f.AddPrimitive(Box);
-    // hidden, so outside the union
     f.AddPrimitive(
         AABB3D{.center = {50.0f, 0.0f, 0.0f}},
         PrimitiveFlags::CastShadow
@@ -251,18 +241,15 @@ TEST(Light, TheShadowedRowCarriesTheFit) {
     const auto fit = fitDirectionalShadow(row.direction, Box, MapSize);
     EXPECT_EQ(row.shadowIndex, 0u);
     EXPECT_EQ(row.worldToShadow, fit.worldToShadow);
-    // casters and receivers agree bit for bit
     EXPECT_EQ(
         f.renderer.View(SceneRenderer::ShadowView).viewProj,
         row.worldToShadow
     );
     EXPECT_EQ(row.shadowBias, 0.05f);
     EXPECT_FLOAT_EQ(row.shadowNormalBias, 2.0f * fit.texelSize);
-    // the view culls against the fit, which holds the visible box
     EXPECT_EQ(f.renderer.Visible(SceneRenderer::ShadowView).primitiveCount, 1u);
 }
 
-// a far plane that casts nothing, as a sea, leaves the fit to the casters
 TEST(Light, AVisibleNonCasterStaysOutsideTheFit) {
     Fixture f;
     f.AddPrimitive(Box);
@@ -283,11 +270,8 @@ TEST(Light, AVisibleNonCasterStaysOutsideTheFit) {
     EXPECT_EQ(row.worldToShadow, fit.worldToShadow);
 }
 
-// with a map but nothing to fit, row 1 is identity and its set is empty:
-// the box sits inside identity's clip space, so a cull would have kept it
 TEST(Light, AnUnfittedShadowViewIsEmptyWithoutACull) {
     {
-        // a casting sun, and nothing Visible to fit
         Fixture f;
         f.AddPrimitive(Box, PrimitiveFlags::CastShadow);
         f.Add(CastingSun);
@@ -307,7 +291,6 @@ TEST(Light, AnUnfittedShadowViewIsEmptyWithoutACull) {
         );
     }
     {
-        // something Visible, and no light that casts
         Fixture f;
         f.AddPrimitive(Box);
         f.Add(LightSnapshot{});
@@ -317,12 +300,10 @@ TEST(Light, AnUnfittedShadowViewIsEmptyWithoutACull) {
         const auto& visible = f.renderer.Visible(SceneRenderer::ShadowView);
         EXPECT_EQ(visible.primitiveCount, 0u);
         EXPECT_TRUE(visible.draws.empty());
-        // the main view still culls
         EXPECT_EQ(f.renderer.Visible(0).primitiveCount, 1u);
     }
 }
 
-// row 1 stays the caller's without a map
 TEST(Light, WithoutAMapEveryRowGetsNoShadow) {
     const auto byHand = translateMat({3.0f, 0.0f, 0.0f});
 

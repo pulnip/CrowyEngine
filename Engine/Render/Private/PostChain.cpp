@@ -13,7 +13,6 @@ namespace Crowy
 {
     namespace
     {
-        // FullscreenPush carries the source and three more reads
         constexpr usize MaxPostInputs = 3;
         constexpr usize OutputClassCount =
             static_cast<usize>(PostOutput::Display) + 1;
@@ -133,7 +132,6 @@ namespace Crowy
             "the post chain writes target {}, not scene color, its source",
             output
         );
-        // the entries load the texel under their pixel
         const auto& sceneTarget = desc.targets[sceneColor - 1];
         if(output != BackBufferTarget) {
             const auto& written = desc.targets[output - 1];
@@ -147,13 +145,11 @@ namespace Crowy
                 );
             }
         }
-        // every rule before the first append, so a refused list adds nothing
         const auto inputs = resolveInputs(desc, post);
 
         // copies: the appends below move desc.targets
         const auto sceneFormat = sceneTarget.format;
         const auto sceneSize = sceneTarget.size;
-        // per class, the intermediates added so far; 0 for one not yet added
         std::array<
             std::array<FrameTargetID, IntermediatesPerClass>,
             OutputClassCount>
@@ -167,7 +163,6 @@ namespace Crowy
             if(i + 1 < post.size()) {
                 const bool scene = entry.output == PostOutput::Scene;
                 auto& slots = intermediates[static_cast<usize>(entry.output)];
-                // source is never 0, so an unadded slot is never it
                 const usize slot = source == slots[0] ? 1 : 0;
                 if(slots[slot] == 0) {
                     desc.targets.push_back(

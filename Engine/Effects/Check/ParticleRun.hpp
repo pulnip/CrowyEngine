@@ -11,9 +11,6 @@
 #include "RHICommandList.hpp"
 #include "RHIDevice.hpp"
 
-// Runs one particle effect frame by frame and copies its particles out, for
-// the checks that hold them against the CPU.
-
 namespace Crowy
 {
     struct ParticleSnapshot;
@@ -23,15 +20,12 @@ namespace Crowy
 
     inline constexpr u32 CheckFrames = 300;
 
-    // what an effect left after a frame, and the steps it had run by then
     struct ParticleSnapshot {
         u32 frame = 0;
         u32 steps = 0;
         Particles particles;
     };
 
-    // frames of one effect at world steps worldBase + frame, its particles
-    // copied out after each frame `copies` names
     inline ParticleSnapshots runParticles(
         RHIDevice& device,
         ParticleEffectDesc desc,
@@ -52,7 +46,6 @@ namespace Crowy
             "ParticleRun.readback"
         );
 
-        // the device counts frames across the program
         static u64 submitted = 0;
         ParticleSnapshots snapshots;
         for(u32 frame = 1; frame <= copies.back(); ++frame) {

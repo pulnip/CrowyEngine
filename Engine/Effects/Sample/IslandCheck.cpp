@@ -16,18 +16,12 @@
 #include "RHIDevice.hpp"
 #include "WorldClock.hpp"
 
-// Runs the Island's rain and wind probes and holds them against the CPU: the
-// rain's falls and landings, the wind and the sea at each probe.
-
 namespace
 {
     using namespace Crowy;
 
-    // how far a CPU fall's height may stray from the GPU's
     constexpr f32 UpTolerance = 1.0e-3f;
 
-    // Rain.slang's surface at a world step: the sea's grid waves, the sand's
-    // crown, or the tipi's pyramid
     f32 surfaceHeight(Vec3 at, u32 world) {
         const Vec2 xz{at.x, at.z};
         const auto sea = seaHeight(xz, world, SEA_VERTEX_WAVES, true);
@@ -39,7 +33,6 @@ namespace
         return at.y - surfaceHeight(at, world);
     }
 
-    // Rain.slang's drop: anywhere in the box when first born, at its top after
     Vec3 dropStart(const ParticleEffectDesc& rain, u32 slot, u32 generation) {
         const auto spread = [&](u32 k) {
             return effectRandom(rain.seed, slot, generation, k) * 2.0f - 1.0f;
@@ -55,7 +48,6 @@ namespace
         };
     }
 
-    // Rain.slang's step: across with the wind at `world`, down at its speed
     Vec3 stepped(const ParticleEffectDesc& rain, Vec3 at, u32 world) {
         const auto wind = windAt(Vec2{at.x, at.z}, world);
 
@@ -70,15 +62,12 @@ namespace
                std::abs(lhs.z - rhs.z) <= AcrossTolerance;
     }
 
-    // the rain at one snapshot: each drop's fall since its landing replayed
-    // from the box's top, and the landing from the fall before
     bool checkRain(
         const ParticleEffectDesc& rain,
         const ParticleSnapshot& snapshot,
         u32 worldBase
     ) {
         const auto last = snapshot.steps - 1;
-        // the world step an effect step ran at
         const auto worldOf = [&](u32 step) {
             return step + worldBase + 1 - rain.prewarmSteps;
         };
@@ -87,11 +76,9 @@ namespace
         u32 offFall = 0;
         u32 offLanding = 0;
         u32 below = 0;
-        // steps the CPU and the GPU see on either side of the surface, by
-        // less than the tolerance
+        // steps the CPU and the GPU see on either side of the surface, by less
+        // than the tolerance
         u32 nearThreshold = 0;
-        // a step on the wrong side of the surface by `depth` below it: true,
-        // and counted, if only by the tolerance
         const auto grazes = [&](f32 depth) {
             const bool grazing = depth > -UpTolerance;
             nearThreshold += grazing ? 1 : 0;
@@ -106,7 +93,6 @@ namespace
                 continue;
             }
 
-            // since its landing, from the box's top
             const auto landing = last - drop.ageSteps;
             auto at = dropStart(rain, slot, drop.generation);
             bool fell = true;
@@ -118,7 +104,6 @@ namespace
             }
             offFall += fell && near(at, drop.position) ? 0 : 1;
 
-            // the fall before, from its birth to the step it met the surface
             const auto birth = static_cast<u32>(drop.custom.w);
             bool landed = drop.custom.w == static_cast<f32>(birth) &&
                           birth < landing &&
@@ -170,8 +155,6 @@ namespace
         return passed;
     }
 
-    // WeatherProbe.slang's probes: every slot's wind and sea at its own place
-    // and world step held against the CPU's
     bool checkWeather(RHIDevice& device) {
         constexpr u32 Places = 64 * 64;
         constexpr u32 ProbedSteps = 10;
@@ -224,7 +207,6 @@ int main() {
 
         const auto rain = rainDesc();
         constexpr std::array RainCopies{1u, 60u, CheckFrames};
-        // a later start, so the falls cross the edge of the world's loop
         constexpr u32 LateBase = LoopSteps - 200;
         constexpr std::array LateCopies{CheckFrames};
         const auto early = runParticles(*device, rain, 0, RainCopies);

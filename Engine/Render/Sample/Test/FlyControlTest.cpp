@@ -44,8 +44,6 @@ namespace
     };
 }
 
-// The goldens never move a camera, so this is what holds a camera actor
-// flown as Playground flies it to the bits of a FlyCamera flown alike.
 TEST(FlyControl, AFlownCameraActorViewsAsAFlyCameraDoes) {
     const FlyCamera::Config config{
         .position = {0.0f, 1.7f, -5.0f},
@@ -88,7 +86,6 @@ TEST(FlyControl, AFlownCameraActorViewsAsAFlyCameraDoes) {
         {{A, Shift, W}, true, {120.0f, 60.0f}},
         {{}, false, {120.0f, 60.0f}},
     };
-    // a counted frame's step, then a wall clock's
     const std::vector<f64> steps{1.0 / 60.0, 0.0123456789};
 
     ScriptedInput input;
@@ -119,13 +116,11 @@ TEST(FlyControl, AFlownCameraActorViewsAsAFlyCameraDoes) {
           << frame;
     }
 
-    // the script walked and turned, so the frames above compared motion
     EXPECT_NE(flyCamera.Position(), config.position);
     EXPECT_NE(fly.look.yaw, config.yaw);
     EXPECT_NE(fly.look.pitch, config.pitch);
 }
 
-// the inspector's pitch and yaw are camera.look's: one composition order
 TEST(FlyControl, YawPitchMatchesFlyRotation) {
     for(const auto yaw: {-2.5f, -0.4f, 0.0f, 1.1f, 3.0f}) {
         for(const auto pitch: {-1.5f, -0.3f, 0.0f, 0.1f, 1.2f}) {

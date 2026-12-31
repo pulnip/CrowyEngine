@@ -32,7 +32,6 @@ namespace
 
     using FieldLayouts = std::vector<FieldLayout>;
 
-    // the engine's shader library as both backends lay it out
     class SlangLayouts {
     public:
         static constexpr std::array Targets{SLANG_HLSL, SLANG_METAL};
@@ -114,7 +113,6 @@ namespace
                    : rules;
     }
 
-    // a cbuffer block's members
     FieldLayouts blockFieldsOf(slang::ProgramLayout& layout, StrView block) {
         for(u32 i = 0; i < layout.getParameterCount(); ++i) {
             auto& parameter = *layout.getParameterByIndex(i);
@@ -143,8 +141,6 @@ namespace
     }
 }
 
-// a field reordered or retyped on one side compiles on both and only shows
-// as a wrong picture
 TEST(ShaderLayout, TheSceneStructsMatchTheirSlangTwins) {
     using enum slang::LayoutRules;
 

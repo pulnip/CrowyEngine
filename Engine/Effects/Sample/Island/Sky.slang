@@ -1,10 +1,7 @@
-// The night sky behind everything: a triangle over the screen at the far
-// plane, drawn where the scene left the depth clear.
-
 #include "NightSky.slang"
 
 struct SkyPush {
-    // the camera's right and up scaled by the half-FOV tangents, and forward
+    // right and up scaled by the half-FOV tangents
     float4 right;
     float4 up;
     float4 forward;

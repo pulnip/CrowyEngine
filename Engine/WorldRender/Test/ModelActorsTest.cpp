@@ -16,8 +16,6 @@ namespace
     }
 }
 
-// a node's actor hangs under its own parent's actor, not the one before it,
-// and every top node under the actor the model was spawned at
 TEST(ModelActors, EachNodeHangsUnderItsParentsActor) {
     constexpr auto Top = ModelNode::NoParent;
 

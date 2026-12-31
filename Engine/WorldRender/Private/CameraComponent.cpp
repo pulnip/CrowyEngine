@@ -23,7 +23,6 @@ namespace Crowy
         }
 
         void extractCamera(World& world, const FrameTime&) {
-            // the lowest FileId, found once a camera has changed
             auto active = ActorId::InvalidHandle();
             world.EachChanged<CameraComponent>(
                 [&](ActorId actor, const CameraComponent& camera) {

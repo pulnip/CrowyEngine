@@ -1,6 +1,3 @@
-// Stars on a dome that follows the camera, each its own brightness and
-// color, twinkling more toward the horizon.
-
 #include "Effect.slang"
 #include "IslandScene.h"
 
@@ -22,7 +19,6 @@ float3 starColor(float pick) {
     return float3(1.0, 0.72, 0.5);
 }
 
-// born once, at an area-uniform direction over the dome
 Particle spawn(uint slot, uint generation) {
     Particle p = (Particle)0;
     float azimuth = 6.2831853 * particleRandom(slot, generation, 1u);
@@ -40,7 +36,6 @@ Particle spawn(uint slot, uint generation) {
 
 void update(inout Particle p, uint slot) {}
 
-// smooth noise in time: a fresh draw every twinkleSteps, eased between
 float twinkle(uint slot, uint step) {
     uint key = step / twinkleSteps();
     float t = float(step % twinkleSteps()) / float(twinkleSteps());
@@ -63,7 +58,6 @@ StarVertex vs_stars(uint vertexID: SV_VertexID, uint slot: SV_InstanceID) {
     float halfSize = halfPixels() * ISLAND_PIXEL_ANGLE * domeRadius();
     float2 corner = stripCorner(vertexID);
 
-    // the thicker air near the horizon dims and stirs a star
     float amplitude = lerp(0.35, 0.08, dir.y);
     float stir =
         1.0 + amplitude * (2.0 * twinkle(slot, effect.worldStep) - 1.0);

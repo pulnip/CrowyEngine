@@ -31,7 +31,6 @@ namespace Crowy
         CastShadow = 1u << 1,
     };
 
-    // One draw's worth of geometry, plus which of the mesh's materials it uses.
     struct SubMesh {
         GeometryAllocation geometry{};
         AABB3D localBounds{};
@@ -42,7 +41,6 @@ namespace Crowy
     using SubMeshes = std::vector<SubMesh>;
     using MaterialHandles = std::vector<MaterialHandle>;
 
-    // a submesh per slot, each drawing the material of the same index
     MeshResource meshResourceOf(
         MeshAssetHandle asset,
         MaterialHandles materials
@@ -53,24 +51,21 @@ namespace Crowy
         // one per material slot the submeshes name
         MaterialHandles materials;
         AABB3D localBounds{};
-        // the asset whose pool ranges subMeshes draw, held while the row is;
-        // empty for geometry the caller placed itself
+        // keeps the pool ranges subMeshes draw alive; empty for geometry the
+        // caller placed itself
         MeshAssetHandle source;
     };
 
-    // what extraction writes and the only thing the renderer reads;
-    // view-independent
     struct PrimitiveSnapshot {
         Mat4 localToWorld = unitMat();
-        // local bounds pushed through localToWorld at extract time
+        // in world space
         AABB3D worldBounds{};
         MeshHandle mesh;
         PrimitiveFlags flags =
             combine(PrimitiveFlags::Visible, PrimitiveFlags::CastShadow);
     };
 
-    // The renderer's copy of the world:
-    // persistent, written only by extraction.
+    // Written only by extraction.
     class RenderScene {
     private:
         TextureTable textures;

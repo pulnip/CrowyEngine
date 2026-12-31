@@ -8,16 +8,14 @@
 
 namespace Crowy
 {
-    // A GPU buffer kept across frames that kernels write and draws read; it
-    // remembers where the last submission left it, for the next acquire.
     class FieldBuffer {
     private:
         RHIBufferRAII buffer;
         u32 count = 0;
         u32 stride = 0;
-        // what reads it after a writing pass: the release's usage
+        // what reads it after a writing pass
         RHIResourceUsage reader = RHIResourceUsage::SampledVertex;
-        // where the last writing pass left it; Undefined while fresh
+        // where the last writing pass left it
         RHIResourceUsage resting = RHIResourceUsage::Undefined;
 
     public:
@@ -32,14 +30,11 @@ namespace Crowy
             RHIResourceUsage reader = RHIResourceUsage::SampledVertex
         );
 
-        // nothing has written it, so its contents are undefined: clear it or
-        // write every element first
+        // its contents are undefined: clear it or write every element first
         bool Fresh() const noexcept {
             return resting == RHIResourceUsage::Undefined;
         }
-        // the first write of a frame
         RHIBufferBarrier AcquireForWrite() const;
-        // the end of the writing pass, into the reader
         [[nodiscard]] RHIBufferBarrier Release();
 
         u64 Writable();

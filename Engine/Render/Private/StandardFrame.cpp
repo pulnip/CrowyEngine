@@ -8,8 +8,7 @@
 namespace Crowy
 {
     FrameGraphDesc describeStandardFrame(const StandardFrameConfig& config) {
-        // targets[i] is ID i + 1: SceneDepth stays 1, which VertexPullSpike
-        // names
+        // targets[i] is ID i + 1
         constexpr FrameTargetID SceneDepth = 1;
 
         const auto solid =
@@ -45,8 +44,6 @@ namespace Crowy
             desc.shadowMap = static_cast<FrameTargetID>(desc.targets.size());
             shadowReads = {desc.shadowMap};
 
-            // no colors: depth-only, the viewport from the map; near first
-            // along the light
             desc.passes.push_back(
                 PassDesc{
                     .name = "Shadow",
@@ -70,7 +67,6 @@ namespace Crowy
             );
         }
 
-        // after the map, so SceneDepth keeps ID 1 either way
         desc.targets.push_back(
             FrameTargetDesc{
                 .name = "SceneColor",
@@ -105,8 +101,7 @@ namespace Crowy
             );
         }
 
-        // Equal after the prepass: the same vertex shader lands on the same
-        // depths, so every pixel shades once
+        // Equal after the prepass, so every pixel shades once
         desc.passes.push_back(
             PassDesc{
                 .name = "Opaque",
@@ -181,14 +176,12 @@ namespace Crowy
         );
         const auto sceneView = static_cast<FrameTargetID>(desc.targets.size());
         appendPostChain(desc, desc.sceneColor, config.post, sceneView);
-        // the UI blends an image by its alpha, which translucency lowered;
-        // left unwritten, it keeps the clear's 1
         std::get<FullscreenPassDesc>(desc.passes.back().kind).blend =
             RHIBlendState{
                 .renderTargets = {RHIRenderTargetBlendState{
                     .writeMask = RHIColorWriteMask::EnableColor
                 }}
-            };
+        };
         desc.passes.push_back(
             PassDesc{
                 .name = "UI",

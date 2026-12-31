@@ -32,7 +32,6 @@ namespace
     constexpr u32 Height = 32;
     constexpr u64 Vertices = 0xFE;
 
-    // a fragment entry per pipeline, so two entries key two pipelines
     MaterialPipelineDesc Pipeline(
         CStr fragmentEntry,
         MaterialDomain domain = MaterialDomain::Opaque
@@ -57,8 +56,6 @@ namespace
         return std::get<MeshPassDesc>(pass.kind);
     }
 
-    // the standard list with a small map, its Shadow pass biased: a
-    // fixed-size depth-only pass on view 1 drawing casters only
     FrameGraphDesc ShadowShaped(const PassDepthBias& bias) {
         auto desc = describeStandardFrame({.shadowMapSize = 64});
         Mesh(desc.passes[0]).state.depthBias = bias;
@@ -72,8 +69,6 @@ namespace
     };
     constexpr Vec4 CompositeParams{1.0f, 2.0f, 3.0f, 4.0f};
 
-    // a mesh pass into an offscreen color and depth, which one fullscreen
-    // pass reads onto the back buffer
     FrameGraphDesc CompositeShaped() {
         constexpr FrameTargetID SceneDepth = 1;
         constexpr FrameTargetID SceneColor = 2;
@@ -109,7 +104,6 @@ namespace
         };
     }
 
-    // a scene whose primitives all sit inside both views' clip space
     class Fixture {
     public:
         FakeDevice device;
@@ -128,7 +122,6 @@ namespace
             );
         }
 
-        // returns the primitive's row
         u32 AddPrimitive(
             MaterialHandle material,
             PrimitiveFlags flags =
@@ -187,7 +180,6 @@ namespace
             return none;
         }
 
-        // the rows a pass's draws read, as its push names them
         Objects DrawnObjects(const RecordedPass& pass) const {
             if(pass.pushes.empty())
                 return {};
@@ -241,7 +233,6 @@ TEST(FrameGraph, StandardFrameIsPrepassOpaqueTranslucent) {
     EXPECT_EQ(desc.targets[0].format, RHIPixelFormat::D32_FLOAT);
     EXPECT_EQ(desc.targets[0].size, FrameTargetSize{BackBufferExtent});
     EXPECT_EQ(desc.sceneColor, SceneColor);
-    // the scene passes, then the post list's one entry
     ASSERT_EQ(desc.passes.size(), 4u);
 
     const auto& prepass = desc.passes[0];
@@ -389,7 +380,6 @@ TEST(FrameGraph, TheStandardDescEndsInTonemapWithTheUI) {
 
     auto desc = describeStandardFrame({.clearColor = Sky});
 
-    // swapchain-sized, after the map, cleared with the config's color
     ASSERT_EQ(desc.targets.size(), 3u);
     const auto& color = desc.targets[SceneColor - 1];
     EXPECT_EQ(color.name, "SceneColor");
@@ -413,7 +403,6 @@ TEST(FrameGraph, TheStandardDescEndsInTonemapWithTheUI) {
     f.AddPrimitive(f.AddMaterial("fs_opaque"));
     FrameGraph
         pipeline(f.device, std::move(desc), BackBufferFormat, Width, Height);
-    // the UI rides the post pass, which has no depth
     EXPECT_EQ(
         pipeline.Overlay(),
         (OverlayFormats{
@@ -425,7 +414,6 @@ TEST(FrameGraph, TheStandardDescEndsInTonemapWithTheUI) {
     inputs.sceneClear = Sky;
     f.Frame(pipeline, inputs);
 
-    // the scene color is cleared with the color it was created with
     ASSERT_EQ(f.device.textureCreates.size(), 3u);
     EXPECT_EQ(f.device.textureCreates[SceneColor - 1].clearColor, Sky);
     EXPECT_EQ(f.Pass("Opaque").colors[0].clearColor, Sky);
@@ -443,7 +431,6 @@ TEST(FrameGraph, ADisplayReadyDescEndsInPresent) {
          .post = {presentPass()}}
     );
 
-    // one Display entry: no intermediate
     ASSERT_EQ(desc.targets.size(), 2u);
     EXPECT_EQ(desc.targets[SceneColor - 1].format, RHIPixelFormat::RGBA8_UNORM);
     EXPECT_EQ(desc.targets[SceneColor - 1].clearColor, Colors::Magenta);
@@ -459,7 +446,6 @@ TEST(FrameGraph, ADisplayReadyDescEndsInPresent) {
     );
 }
 
-// every half as the edge rule gives it, two frames running
 TEST(FrameGraph, WalkRecordsEveryEdgeOfTheStandardFrame) {
     using enum RHIResourceUsage;
 
@@ -560,8 +546,6 @@ TEST(FrameGraph, BackBufferIsAcquiredUndefinedAndReleasedToPresent) {
 
     f.Frame(pipeline, inputs);
 
-    // the scene clear lands on scene color; the back buffer, which only the
-    // post pass writes, clears black
     const auto& opaque = f.Pass("Opaque");
     ASSERT_EQ(opaque.colors.size(), 1u);
     EXPECT_NE(opaque.colors[0].texture, &f.backBuffer);
@@ -583,7 +567,6 @@ TEST(FrameGraph, BackBufferIsAcquiredUndefinedAndReleasedToPresent) {
     EXPECT_TRUE(f.cmdList.violations.empty());
 }
 
-// a fresh texture, the frame before's last use, and a texture a Resize made
 TEST(FrameGraph, FirstUseAcquiresAcrossSubmissionsAndDiscards) {
     Fixture f;
     f.AddPrimitive(f.AddMaterial("fs_opaque"));
@@ -659,7 +642,6 @@ TEST(FrameGraph, EveryMeshPassRebindsItsViewAndPush) {
         EXPECT_EQ(pass.pushes.size(), 1u) << pass.event;
     }
 
-    // each pass's push names its own list's rows
     EXPECT_EQ(f.DrawnObjects(f.Pass("DepthPrepass")), Objects{opaque});
     EXPECT_EQ(f.DrawnObjects(f.Pass("Opaque")), Objects{opaque});
     EXPECT_EQ(f.DrawnObjects(f.Pass("Translucent")), Objects{glass});
@@ -667,7 +649,6 @@ TEST(FrameGraph, EveryMeshPassRebindsItsViewAndPush) {
     EXPECT_TRUE(f.cmdList.violations.empty());
 }
 
-// the pass that writes the map, and one before it, push none
 TEST(FrameGraph, APassThatReadsTheShadowMapGetsItsID) {
     Fixture f;
     f.AddPrimitive(f.AddMaterial("fs_opaque"));
@@ -699,7 +680,6 @@ TEST(FrameGraph, APassThatReadsTheShadowMapGetsItsID) {
     EXPECT_EQ(pushOf("Opaque").shadowMap, map);
     EXPECT_EQ(pushOf("Translucent").shadowMap, map);
 
-    // no mesh pass of a list with no map pushes one
     Fixture g;
     g.AddPrimitive(g.AddMaterial("fs_opaque"));
     FrameGraph plain(
@@ -750,13 +730,11 @@ TEST(FrameGraph, GeometryAcquiresRideEveryMeshPass) {
 
     f.Prepare(pipeline);
     f.cmdList.Begin();
-    // the pool's copies, recorded outside any pass
     f.cmdList.BeginBlitPass();
     f.cmdList.EndBlitPass({}, uploads);
     pipeline.Record(f.cmdList, f.renderer, inputs);
     f.cmdList.Close();
 
-    // a fullscreen pass draws no geometry, so it carries none
     for(const auto& pass: f.cmdList.passes) {
         const auto expected =
             pass.event == "Tonemap"
@@ -815,7 +793,6 @@ TEST(FrameGraph, OverlayRidesTheLastBackBufferPass) {
         EXPECT_EQ(marked, pass.event == "Tonemap") << pass.event;
     }
 
-    // after the pass's own draw
     const auto& log = f.Pass("Tonemap").log;
     ASSERT_GE(log.size(), 2u);
     EXPECT_EQ(log.back(), "marker ui");
@@ -844,7 +821,6 @@ TEST(FrameGraph, ResizeRecreatesOnlySwapchainSizedTargets) {
 
     pipeline.Resize(128, 96);
 
-    // the depth and the scene color, not the map
     ASSERT_EQ(f.device.textureCreates.size(), 5u);
     for(usize i = 3; i < 5; ++i) {
         EXPECT_EQ(f.device.textureCreates[i].width, 128u) << i;
@@ -852,7 +828,6 @@ TEST(FrameGraph, ResizeRecreatesOnlySwapchainSizedTargets) {
     }
     EXPECT_EQ(f.device.textureCreates[3].format, RHIPixelFormat::D32_FLOAT);
     EXPECT_EQ(f.device.textureCreates[4].format, RHIPixelFormat::RGBA16_FLOAT);
-    // a frame in flight may still read the old ones
     EXPECT_EQ(f.device.deferred.size(), 2u);
     EXPECT_EQ(f.device.texturesDestroyed, 0u);
 
@@ -876,20 +851,16 @@ TEST(FrameGraph, ResizeExtentRecreatesOnlyItsTargets) {
     ASSERT_TRUE(extent.has_value());
     EXPECT_FALSE(pipeline.FindExtent("Missing").has_value());
 
-    // the depth, the map, the scene color and the view; an extent starts at
-    // the back buffer's size
     ASSERT_EQ(f.device.textureCreates.size(), 4u);
     EXPECT_EQ(f.device.textureCreates[SceneView - 1].width, Width);
     EXPECT_EQ(f.device.textureCreates[SceneView - 1].height, Height);
 
-    // no target follows the back buffer
     pipeline.Resize(128, 96);
     EXPECT_EQ(f.device.textureCreates.size(), 4u);
     EXPECT_EQ(pipeline.TargetSize(BackBufferTarget).x, 128u);
     EXPECT_EQ(pipeline.TargetSize(BackBufferTarget).y, 96u);
 
     pipeline.ResizeExtent(*extent, 40, 20);
-    // all but the map
     ASSERT_EQ(f.device.textureCreates.size(), 7u);
     for(usize i = 4; i < 7; ++i) {
         EXPECT_EQ(f.device.textureCreates[i].width, 40u) << i;
@@ -902,7 +873,6 @@ TEST(FrameGraph, ResizeExtentRecreatesOnlyItsTargets) {
     EXPECT_EQ(pipeline.TargetSize(ShadowMap).x, 64u);
     EXPECT_EQ(pipeline.TargetSize(ShadowMap).y, 64u);
 
-    // the same size again makes nothing
     pipeline.ResizeExtent(*extent, 40, 20);
     EXPECT_EQ(f.device.textureCreates.size(), 7u);
 }
@@ -930,7 +900,6 @@ TEST(FrameGraph, AnOverlayPassCarriesTheUIOverTheSceneView) {
     ASSERT_EQ(desc.passes.size(), 5u);
     EXPECT_EQ(desc.passes[3].name, "Tonemap");
     EXPECT_EQ(desc.passes[3].colors[0].target, SceneView);
-    // the view's alpha stays the clear's 1, so the UI draws it opaque
     EXPECT_EQ(desc.targets[SceneView - 1].clearColor.w, 1.0f);
     const auto& blend = std::get<FullscreenPassDesc>(desc.passes[3].kind).blend;
     ASSERT_TRUE(blend.has_value());
@@ -948,7 +917,6 @@ TEST(FrameGraph, AnOverlayPassCarriesTheUIOverTheSceneView) {
     f.AddPrimitive(f.AddMaterial("fs_opaque"));
     FrameGraph
         pipeline(f.device, std::move(desc), BackBufferFormat, Width, Height);
-    // the same as the standard list's, so a host's UI keeps its formats
     EXPECT_EQ(
         pipeline.Overlay(),
         (OverlayFormats{
@@ -972,7 +940,6 @@ TEST(FrameGraph, AnOverlayPassCarriesTheUIOverTheSceneView) {
         EXPECT_NE(&view, &f.backBuffer);
         EXPECT_EQ(view.GetFormat(), RHIPixelFormat::BGRA8_UNORM);
         EXPECT_EQ(pipeline.OverlayReadableID(SceneView), view.GetReadableID());
-        // the view's first use waits on the UI's sampling a frame before
         EXPECT_TRUE(
             std::ranges::contains(
                 f.Pass("Tonemap").acquires,
@@ -1000,7 +967,6 @@ TEST(FrameGraph, AnOverlayPassCarriesTheUIOverTheSceneView) {
             pass.releases,
             TextureBarriers{makeBarrier(f.backBuffer, RenderTarget, Present)}
         );
-        // nothing of its own before the UI
         EXPECT_FALSE(std::ranges::contains(pass.log, Str{"draw"}));
         ASSERT_FALSE(pass.log.empty());
         EXPECT_EQ(pass.log.back(), "marker ui");
@@ -1055,7 +1021,6 @@ TEST(FrameGraph, InvalidExtentDescsAreRefused) {
         );
     }
     {
-        // a texel load would miss the source's pixels
         auto desc = sceneView();
         desc.targets[SceneView - 1].size = BackBufferExtent;
         ExpectRefused(
@@ -1136,7 +1101,6 @@ TEST(FrameGraph, AShadowShapedPassDrawsCastersFromViewOne) {
     EXPECT_EQ(f.DrawnObjects(shadow), Objects{caster});
     EXPECT_EQ(f.DrawnObjects(f.Pass("Opaque")), (Objects{caster, receiver}));
 
-    // the bias is in the key: the prepass's depth-only pipeline is another one
     ASSERT_EQ(shadow.batches.size(), 1u);
     auto* biased = &f.renderer.Pipelines().Resolve(
         f.scene.Materials().GetRef(material).pipeline,
@@ -1176,13 +1140,10 @@ TEST(FrameGraph, APassNotInTheListCostsNothing) {
         return std::pair{f.cmdList.passes.size(), f.renderer.PipelineCount()};
     };
 
-    // a depth-only key beside the two color keys and the tone map's
     EXPECT_EQ(frameWith(true), (std::pair<usize, usize>{4, 4}));
     EXPECT_EQ(frameWith(false), (std::pair<usize, usize>{3, 3}));
 }
 
-// a Masked primitive draws in every pass that writes depth, its cut sharing
-// one depth pipeline between the shadow map and the prepass
 TEST(FrameGraph, AMaskedMaterialCutsInEveryPassThatWritesDepth) {
     Fixture f;
     f.AddPrimitive(f.AddMaterial("fs_opaque"));
@@ -1199,7 +1160,6 @@ TEST(FrameGraph, AMaskedMaterialCutsInEveryPassThatWritesDepth) {
     f.Frame(pipeline, inputs);
 
     EXPECT_TRUE(f.cmdList.violations.empty());
-    // depth: opaque and masked; color: opaque, masked, glass; the tone map
     EXPECT_EQ(f.renderer.PipelineCount(), 6u);
     const auto cuts = std::ranges::count_if(
         f.device.pipelineCreates,
@@ -1251,7 +1211,6 @@ TEST(FrameGraph, PassStatsCountEachPass) {
 
     const auto stats = pipeline.Stats();
     ASSERT_EQ(stats.size(), 4u);
-    // the two opaque materials share one depth-only pipeline
     EXPECT_EQ(stats[0].name, "DepthPrepass");
     EXPECT_EQ(stats[0].draws, 2u);
     EXPECT_EQ(stats[0].runs, 1u);
@@ -1267,7 +1226,6 @@ TEST(FrameGraph, PassStatsCountEachPass) {
     EXPECT_EQ(stats[2].runs, 1u);
     EXPECT_EQ(stats[2].triangles, 1u);
     EXPECT_EQ(stats[2].barrierEdges, 3u);
-    // a fullscreen pass has no list
     EXPECT_EQ(stats[3].name, "Tonemap");
     EXPECT_EQ(stats[3].draws, 0u);
     EXPECT_EQ(stats[3].runs, 0u);
@@ -1398,7 +1356,6 @@ TEST(FrameGraph, InvalidDescsAreRefused) {
         );
     }
     {
-        // SceneDepth follows the swapchain's size
         auto desc = standard();
         desc.shadowMap = 1;
         ExpectRefused(
@@ -1423,7 +1380,6 @@ TEST(FrameGraph, InvalidDescsAreRefused) {
     }
 }
 
-// a mesh pass leaves color and depth, and one fullscreen pass reads both
 TEST(FrameGraph, FullscreenPassPushesItsReadsInOrder) {
     Fixture f;
     f.AddPrimitive(f.AddMaterial("fs_opaque"));
@@ -1446,17 +1402,14 @@ TEST(FrameGraph, FullscreenPassPushesItsReadsInOrder) {
     EXPECT_EQ(push.input2, 0u);
     EXPECT_EQ(push.params, CompositeParams);
 
-    // one triangle, with the view bound as every pass binds it
     EXPECT_EQ(composite.directDraws, 1u);
     EXPECT_TRUE(composite.batches.empty());
     ASSERT_EQ(composite.constantBuffers.size(), 1u);
     EXPECT_EQ(composite.constantBuffers[0].slot, ViewConstantBufferSlot);
     EXPECT_EQ(pipeline.Stats()[1].draws, 0u);
 
-    // sceneColor names the target a debug view clears
     EXPECT_EQ(opaque.colors[0].clearColor, inputs.sceneClear);
 
-    // vs_main from the fragment shader's own file, cull none, no depth
     const auto& key = f.device.pipelineCreates.back();
     EXPECT_TRUE(key.vertexShader.path == compositeShader.path);
     EXPECT_EQ(key.vertexShader.entryPoint, "vs_main");
@@ -1467,7 +1420,6 @@ TEST(FrameGraph, FullscreenPassPushesItsReadsInOrder) {
     ASSERT_EQ(key.renderTargetCount, 1u);
     EXPECT_EQ(key.renderTargetFormats[0], BackBufferFormat);
 
-    // a read adds shader-resource usage to what the target is attached as
     ASSERT_EQ(f.device.textureCreates.size(), 2u);
     EXPECT_EQ(
         f.device.textureCreates[0].usage,
@@ -1480,8 +1432,7 @@ TEST(FrameGraph, FullscreenPassPushesItsReadsInOrder) {
     EXPECT_TRUE(f.cmdList.violations.empty());
 }
 
-// read after read is an edge too: only a chain keeps the next writer behind
-// every reader on Metal
+// only a chain keeps the next writer behind every reader on Metal
 TEST(FrameGraph, ReadsCompileIntoAChainOfEdges) {
     using enum RHIResourceUsage;
 
@@ -1602,8 +1553,6 @@ TEST(FrameGraph, ReadsCompileIntoAChainOfEdges) {
         }
     }
 
-    // the map's two readers, which the standard desc lists: a mesh pass's
-    // reads compile into edges and usage, and the map alone reaches its push
     {
         Fixture f;
         f.AddPrimitive(f.AddMaterial("fs_opaque"));
@@ -1756,7 +1705,6 @@ TEST(FrameGraph, InvalidFullscreenDescsAreRefused) {
     }
 }
 
-// after the overlay pass, the list's last; and again after a Resize
 TEST(FrameGraph, ACaptureAppendsOneBlitPassAtTheEndOfTheFrame) {
     using enum RHIResourceUsage;
     constexpr FrameTargetID SceneDepth = 1;
@@ -1803,7 +1751,6 @@ TEST(FrameGraph, ACaptureAppendsOneBlitPassAtTheEndOfTheFrame) {
         const auto& blit = f.cmdList.blitPasses[0];
         EXPECT_EQ(blit.after, f.cmdList.passes.size());
         EXPECT_EQ(blit.event, "Capture");
-        // Tonemap samples the color last, Translucent attaches the depth last
         EXPECT_EQ(
             blit.acquires,
             (TextureBarriers{
@@ -1819,7 +1766,6 @@ TEST(FrameGraph, ACaptureAppendsOneBlitPassAtTheEndOfTheFrame) {
             })
         );
         EXPECT_TRUE(blit.bufferAcquires.empty());
-        // left for Close, which puts each back into its last use's state
         ASSERT_EQ(f.cmdList.unconsumedAtClose.size(), 2u);
         for(const auto& release: blit.releases)
             EXPECT_TRUE(
@@ -1896,7 +1842,6 @@ TEST(FrameGraph, ACaptureStoresTheLastWriterThatFrameOnly) {
     withCapture.push_back(makeBarrier(depth, DepthWrite, CopySrc));
     EXPECT_EQ(f.Pass("Translucent").releases, withCapture);
     EXPECT_EQ(pipeline.Stats()[Translucent].barrierEdges, edges + 1);
-    // the blit's edges belong to no pass
     EXPECT_EQ(pipeline.Stats().size(), 4u);
 
     inputs.captures = {};
@@ -1952,8 +1897,6 @@ TEST(FrameGraph, TheFrameAfterACaptureRecordsTheSameEdges) {
     };
     inputs.captures = captures;
     f.Frame(pipeline, inputs);
-    // Close completed each release: every target is where its last use left
-    // it, which the next frame's first acquire names
     EXPECT_EQ(layouts(), layoutsBefore);
     EXPECT_EQ(f.cmdList.unconsumedAtClose.size(), captures.size());
 
@@ -1975,8 +1918,6 @@ TEST(FrameGraph, TheFrameAfterACaptureRecordsTheSameEdges) {
 
 namespace
 {
-    // the standard list with an Effects hook pass before Translucent: it
-    // loads scene color and depth and keeps both
     FrameGraphDesc HookShaped() {
         auto desc = describeStandardFrame({.shadowMapSize = 0});
         const auto translucent =
@@ -1998,7 +1939,6 @@ namespace
         return desc;
     }
 
-    // one push and one instanced draw, as an effect's record makes them
     u32 DrawOnce(RHICommandList& cmdList, const HookPassContext&) {
         cmdList.SetPushGraphicsConstants(u64{0xE0});
         cmdList.Draw(4, 3);
@@ -2007,8 +1947,6 @@ namespace
     }
 }
 
-// a hook pass opens like a mesh pass, binds view 0, carries the buffers the
-// sample's compute released, and counts the draws its record made
 TEST(FrameGraph, AHookPassDrawsWhatItsBindingRecords) {
     Fixture f;
     f.AddPrimitive(f.AddMaterial("fs_opaque"));
@@ -2094,7 +2032,6 @@ TEST(FrameGraph, AHookPassDrawsWhatItsBindingRecords) {
     EXPECT_FALSE(pipeline.FindHook("rain").has_value());
 }
 
-// a hook pass that only reads depth sees the target's readable id
 TEST(FrameGraph, AHookPassSeesItsReads) {
     Fixture f;
     f.AddPrimitive(f.AddMaterial("fs_opaque"));
@@ -2122,7 +2059,6 @@ TEST(FrameGraph, AHookPassSeesItsReads) {
     f.Frame(pipeline, inputs);
 
     EXPECT_TRUE(f.cmdList.violations.empty());
-    // the list's one depth target
     const auto sceneDepth = std::ranges::find(
         f.device.textureCreates,
         RHIPixelFormat::D32_FLOAT,
@@ -2205,8 +2141,6 @@ TEST(FrameGraph, HookBindingsMatchTheListOrRecordNothing) {
     }
 }
 
-// a texture the sample's compute released rides the hook pass's begin, and
-// no other pass's
 TEST(FrameGraph, AHookPassCarriesItsTextureAcquires) {
     Fixture f;
     f.AddPrimitive(f.AddMaterial("fs_opaque"));

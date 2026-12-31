@@ -24,8 +24,6 @@ namespace
         return AssetRef::Parse(text).value();
     }
 
-    // every built-in is one slot of a unit box; any other path is a file
-    // that is not there
     MeshStore::Loaded loadFakeMesh(const AssetRef& ref) {
         StrView path = ref.Path();
         if(ref.Mount() != AssetMount::Engine ||
@@ -42,8 +40,6 @@ namespace
         return std::unexpected(Str("no device"));
     }
 
-    // FrameHost's order: the scene's mesh rows hold mesh assets, a released
-    // material leaves the scene, and the World lets go of everything first
     class MeshComponentTest: public testing::Test {
     protected:
         MeshStore meshes{&loadFakeMesh};
@@ -86,7 +82,6 @@ namespace
     };
 }
 
-// the components a scene file names, written back without one byte changed
 TEST_F(MeshComponentTest, TheSampleSceneSavesBackAsItReads) {
     const auto path = toPath(CROWY_HELLO_SCENE_FILE);
 
@@ -112,7 +107,6 @@ TEST_F(MeshComponentTest, ThePlaygroundSavesBackAsItReads) {
     EXPECT_EQ(savedBack(path), readFileAsString(path));
 }
 
-// a ref that names no file draws Missing, which only the picture shows
 TEST_F(MeshComponentTest, EveryMaterialThePlaygroundNamesLoads) {
     loadSceneFile(world, toPath(CROWY_PLAYGROUND_SCENE_FILE));
     world.Frame(0.0);

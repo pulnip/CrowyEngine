@@ -1,20 +1,18 @@
 #pragma once
 
-// What an effect's file includes first: the particle, the push its kernel
-// and draws share (one push a module, for Metal), and the draws' helpers.
+// Include it first. One push a module, for Metal.
 
 #include "EffectConstants.h"
 #include "Random.slang"
 #include "View.slang"
 #include "WorldClock.slang"
 
-// 64 bytes; a slot is always the same particle, reborn with generation + 1
+// a slot is always the same particle, reborn with generation + 1
 struct Particle {
     float3 position;
     uint ageSteps;
     float3 velocity;
     uint lifeSteps;
-    // the effect's own four lanes
     float4 custom;
     uint generation;
     float size;
@@ -32,13 +30,11 @@ struct EffectPush {
     uint seed;
     float4 cameraRight;
     float4 cameraUp;
-    // where the effect sits, which is all that moves with it; w is unused
+    // w is unused
     float4 origin;
     float4 params[4];
-    // the world's step this dispatch or draw shows, shared with the scene;
     // a prewarm counts back from it
     uint worldStep;
-    // how far the effect reaches around its origin
     float size;
     uint _pad0;
     uint _pad1;
@@ -48,8 +44,7 @@ struct EffectPush {
 ConstantBuffer<EffectPush> effect : register(b0);
 
 static const uint ParticleStaggerDraw = CROWY_EFFECT_STAGGER_DRAW;
-// a life no age reaches: the effect's update rebirths the particle on an
-// event, and the first step leaves its age at 0
+// a life no age reaches: the effect's update rebirths the particle on an event
 static const uint EventLife = 0xFFFFFFFFu;
 
 // draw k of this particle's life, uniform in [0, 1)
@@ -62,7 +57,7 @@ Particle loadParticle(uint slot) {
     return particles[slot];
 }
 
-// a four-vertex strip's corner: (-1, -1), (1, -1), (-1, 1), (1, 1)
+// (-1, -1), (1, -1), (-1, 1), (1, 1)
 float2 stripCorner(uint vertexID) {
     return float2(
         (vertexID & 1u) != 0u ? 1.0 : -1.0,
@@ -70,7 +65,6 @@ float2 stripCorner(uint vertexID) {
     );
 }
 
-// a camera-facing quad's corner around `center`, `halfSize` meters out
 float3 billboardCorner(float3 center, float halfSize, float2 corner) {
     float3 offset = effect.cameraRight.xyz * corner.x +
                     effect.cameraUp.xyz * corner.y;

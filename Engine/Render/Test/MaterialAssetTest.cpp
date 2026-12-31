@@ -34,8 +34,6 @@ namespace
         );
     }
 
-    // the sample materials on the engine: mount, and files the test writes
-    // on the content one
     class MaterialAssetTest: public testing::Test {
     protected:
         std::filesystem::path folder =
@@ -95,7 +93,6 @@ namespace
     };
 }
 
-// a key a file gives that never reaches the row reads as its default
 TEST_F(MaterialAssetTest, AFilesValuesReachItsRow) {
     const auto& brass = rowOf(parsed("engine:Scene/Sample/Brass.json"));
     EXPECT_EQ(brass.data.albedo, (Vec3{0.9f, 0.7f, 0.3f}));
@@ -209,8 +206,6 @@ TEST_F(MaterialAssetTest, AFileThatCannotLoadSaysWhereAndWhy) {
     EXPECT_EQ(scene.Materials().Count(), 0u);
 }
 
-// the built-ins are values of the file's struct, so a field a preset sets
-// can fall off while the table is rewritten
 TEST_F(MaterialAssetTest, TheBuiltinsKeepTheirValues) {
     const auto& translucent = rowOf(parsed("engine:Builtin/Translucent"));
     EXPECT_EQ(translucent.pipeline.domain, MaterialDomain::Translucent);
@@ -237,7 +232,6 @@ namespace
         R"("emissiveMap":{"texture":"Glow.png","sampler":"LinearMirror"})";
 }
 
-// the slot decides the sampler and owns the row; the asset owns the texture
 TEST_F(MaterialAssetTest, ASlotsRowSamplesItsTextureWithTheSlotsSampler) {
     writeTexture("Grid.png", 8);
     writeTexture("Glow.png", 4);
@@ -258,7 +252,6 @@ TEST_F(MaterialAssetTest, ASlotsRowSamplesItsTextureWithTheSlotsSampler) {
     EXPECT_EQ(emissive.readable, FakeDevice::FirstTextureID + 1);
 }
 
-// a slot written by name comes back as written, in declaration order
 TEST_F(MaterialAssetTest, TheSlotsSaveBackAsTheyRead) {
     MaterialDesc desc;
     desc.albedoMap = {parsed("engine:Wood.png"), TextureSampler::NearestWrap};
@@ -278,7 +271,6 @@ TEST_F(MaterialAssetTest, TheSlotsSaveBackAsTheyRead) {
     );
 }
 
-// the file keeps the path that failed, so a save writes it back
 TEST_F(MaterialAssetTest, ATextureThatCannotLoadIsSampledAsMissing) {
     const auto body = R"(,"albedoMap":{"texture":"Gone.png"})";
     const auto material =
@@ -299,8 +291,6 @@ TEST_F(MaterialAssetTest, ATextureThatCannotLoadIsSampledAsMissing) {
     EXPECT_TRUE(error.starts_with("Gone.png: ")) << error;
 }
 
-// two materials naming one path hold one asset, which leaves at the Collect
-// after the last of them
 TEST_F(MaterialAssetTest, MaterialsNamingOnePathShareItsAsset) {
     writeTexture("Grid.png", 8);
     const auto body = R"(,"albedoMap":{"texture":"Grid.png"})";
@@ -328,8 +318,6 @@ TEST_F(MaterialAssetTest, MaterialsNamingOnePathShareItsAsset) {
     EXPECT_EQ(device.texturesDestroyed, 1u);
 }
 
-// a nearest sampler still walks the chain it is given, so its slot is given
-// one mip
 TEST_F(MaterialAssetTest, ANearestSlotReadsOneMipAndALinearSlotTheChain) {
     writeTexture("Grid.png", 8);
     const auto body =

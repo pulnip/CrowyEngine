@@ -1,6 +1,3 @@
-// A particle whose whole life the CPU can replay: its life from the hash,
-// its position counting what happened to it.
-
 #include "Effect.slang"
 
 Particle spawn(uint slot, uint generation) {

@@ -22,11 +22,9 @@ namespace Crowy
 {
     namespace
     {
-        // one pass's use of one target, in list order
         struct TargetUse {
             usize pass = 0;
             RHIResourceUsage usage = RHIResourceUsage::Undefined;
-            // an attachment's actions; a read loads and keeps
             RHILoadAction load = RHILoadAction::Load;
             RHIStoreAction store = RHIStoreAction::Store;
             bool read = false;
@@ -34,7 +32,6 @@ namespace Crowy
 
         using TargetUses = std::vector<std::vector<TargetUse>>;
 
-        // FullscreenPush's handles: source, then input0..2
         constexpr usize FullscreenReadCount = 4;
 
         FrameTargetSize sizeOf(const FrameGraphDesc& desc, FrameTargetID id) {
@@ -82,8 +79,6 @@ namespace Crowy
             if(const auto pass = firstRepeat(desc.passes, &PassDesc::name);
                pass != desc.passes.end())
                 refuse(pass->name, "two passes have this name");
-            // a binding goes to one pass, so a second pass naming its hook
-            // would never be bound
             auto hookPasses =
                 desc.passes | std::views::filter([](const auto& pass) {
                     return std::holds_alternative<HookPassDesc>(pass.kind);
@@ -188,8 +183,6 @@ namespace Crowy
                     size = own;
                 }
 
-                // a pass samples what an earlier one left, never what it
-                // attaches itself
                 std::vector<FrameTargetID> read;
                 for(const auto id: pass.reads) {
                     if(!known(id))
@@ -197,7 +190,6 @@ namespace Crowy
                             pass.name,
                             std::format("target {} is unknown", id)
                         );
-                    // a fullscreen pass loads the texel under its pixel
                     if(std::holds_alternative<FullscreenPassDesc>(pass.kind) &&
                        id != BackBufferTarget && sizeOf(desc, id) != *size) {
                         refuse(
@@ -256,7 +248,6 @@ namespace Crowy
                 }
 
                 if(const auto* mesh = std::get_if<MeshPassDesc>(&pass.kind)) {
-                    // Compose always emits a depth state
                     if(!pass.depth)
                         refuse(pass.name, "a mesh pass needs a depth target");
                     if(pass.colors.empty() && mesh->state.fragmentShader) {
@@ -272,8 +263,6 @@ namespace Crowy
             return uses;
         }
 
-        // one triangle from the fragment shader's own file, which includes
-        // Fullscreen.slang and so defines vs_main
         RHIGraphicsPipelineStateDesc fullscreenPipelineDesc(
             const FullscreenPassDesc& fullscreen,
             std::span<const RHIPixelFormat> formats
@@ -472,8 +461,8 @@ namespace Crowy
         }
         hookBindings.assign(passDescs.size(), nullptr);
 
-        // consecutive uses pair, read after read too, so the next writer
-        // stays behind every reader; a first use acquires across submissions
+        // read after read pairs too, so the next writer stays behind every
+        // reader
         usages.assign(targets.size() + 1, RHITextureUsage::None);
         lastUses.assign(targets.size() + 1, LastUse{});
         for(FrameTargetID id = 0; id < uses.size(); ++id) {
@@ -536,7 +525,6 @@ namespace Crowy
             const auto& target = targets[id - 1];
             if(usages[id] == RHITextureUsage::None)
                 continue;
-            // a fixed size never equals an extent
             if(only && target.size != FrameTargetSize{*only})
                 continue;
 
@@ -552,7 +540,6 @@ namespace Crowy
                 },
                 target.name
             );
-            // a frame in flight may still read the old one
             device.Retire(std::move(textures[id]));
             textures[id] = std::move(created);
         }
@@ -598,7 +585,6 @@ namespace Crowy
                     .renderTargetFormats = compiled.colorFormats,
                     .depthFormat = compiled.depthFormat,
                     .state = mesh->state,
-                    // a depth-only pass keeps its state in every debug view
                     .debug = depthOnly ? MeshPassOverride{} : debug
                 },
                 mesh->filter,
@@ -673,7 +659,6 @@ namespace Crowy
                     textures[id] != nullptr,
                 "a capture names a target some pass uses"
             );
-            // the blit's acquire and release are one edge per target
             CROWY_ASSERT(
                 !std::ranges::contains(
                     inputs.captures.subspan(c + 1),
@@ -710,13 +695,11 @@ namespace Crowy
 
             colorScratch.clear();
             for(const auto& color: pass.colors) {
-                // any other back-buffer clear is black, as OS clears it
                 auto clearColor = Colors::Black;
                 if(color.target == desc.sceneColor)
                     clearColor = inputs.sceneClear;
                 else if(color.target != BackBufferTarget)
                     clearColor = desc.targets[color.target - 1].clearColor;
-                // a capture reads what the last use leaves
                 colorScratch.push_back(
                     RHIColorAttachment{
                         .texture = &texture(color.target, inputs),
@@ -748,8 +731,8 @@ namespace Crowy
 
             cmdList.BeginRenderPass(passDesc, acquireScratch, bufferAcquires);
 
-            // D3D12 carries both across the passes of a list, while a Metal
-            // encoder starts at the attachment's size
+            // D3D12 carries both across a list's passes; a Metal encoder starts
+            // at the attachment's size
             const auto& sized = colorScratch.empty()
                                     ? *passDesc.depthAttachment->texture
                                     : *colorScratch.front().texture;
@@ -762,8 +745,6 @@ namespace Crowy
                 renderer.BindView(cmdList, ViewConstantBufferSlot, mesh->view);
                 auto push = list.Push(renderer.FramePush());
                 push.vertices = inputs.vertices;
-                // only a pass that reads the map has an edge that orders it
-                // after the Shadow pass
                 if(desc.shadowMap != 0 &&
                    std::ranges::contains(pass.reads, desc.shadowMap)) {
                     push.shadowMap =
@@ -824,7 +805,6 @@ namespace Crowy
             releaseScratch.clear();
             for(const auto& half: compiled.releases)
                 releaseScratch.push_back(resolveBarrier(half, inputs));
-            // this frame only: the capture blit acquires it after the list
             for(const auto& capture: inputs.captures) {
                 const auto& last = lastUses[capture.target];
                 if(last.pass != i)
@@ -849,8 +829,8 @@ namespace Crowy
             recordCaptures(cmdList, inputs);
     }
 
-    // after the overlay pass; each release stays unpaired, so D3D12 completes
-    // it at Close into the layout and sync the next frame's first acquire names
+    // each release stays unpaired, so D3D12 completes it at Close into the
+    // layout the next frame's first acquire names
     void FrameGraph::recordCaptures(
         RHICommandList& cmdList,
         FrameInputs& inputs
@@ -936,7 +916,6 @@ namespace Crowy
     }
 
     u64 FrameGraph::OverlayReadableID(FrameTargetID id) const {
-        // the overlay pass's read is the edge that orders the UI's sampling
         CROWY_ASSERT(
             std::ranges::contains(desc.passes[overlayPass].reads, id),
             "the overlay pass reads the target the UI samples"

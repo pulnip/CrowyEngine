@@ -9,10 +9,9 @@
 #include "Primitives.hpp"
 #include "WorldClock.hpp"
 
-// The CPU twin of Weather.slang: the world's rhythms by the world's step.
+// The CPU twin of Weather.slang.
 namespace Crowy
 {
-    // how strongly the fire burns this step, around 1
     inline f32 fireBreath(u32 step) {
         constexpr auto TwoPi = 2.0f * std::numbers::pi_v<f32>;
 
@@ -23,7 +22,6 @@ namespace Crowy
                ISLAND_BREATH_FAST_DEPTH * fast;
     }
 
-    // the sine of a phase in cycles, its argument kept in [-pi, pi)
     inline f32 cycleSine(f32 cycles) {
         constexpr auto TwoPi = 2.0f * std::numbers::pi_v<f32>;
 
@@ -31,14 +29,12 @@ namespace Crowy
         return std::sin(TwoPi * c);
     }
 
-    // the wind at xz in m/s: the mean, gust fronts carried downwind, and a
-    // crosswind that wanders
+    // m/s
     inline Vec2 windAt(Vec2 xz, u32 step) {
         const Vec2 mean{ISLAND_WIND};
         const auto speed = std::sqrt(dot(mean, mean));
         const auto along = mean / speed;
         const Vec2 across{-along.y, along.x};
-        // the second front comes in 35 deg off the first
         const Vec2 turned{
             along.x * 0.819152f - along.y * 0.573576f,
             along.x * 0.573576f + along.y * 0.819152f

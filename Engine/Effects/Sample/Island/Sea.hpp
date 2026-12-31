@@ -11,8 +11,7 @@
 #include "SeaWaves.h"
 #include "WorldClock.hpp"
 
-// The CPU twin of Sea.slang, equal to the GPU's within a check's tolerance:
-// the sea's height by place and world step.
+// The CPU twin of Sea.slang, within a check's tolerance.
 namespace Crowy
 {
     using SeaLane = std::array<f32, SEA_WAVE_COUNT>;
@@ -25,7 +24,6 @@ namespace Crowy
     inline constexpr SeaCycleLane SeaCycles{SEA_CYCLES};
     inline constexpr SeaLane SeaPhase{SEA_PHASES};
 
-    // how much of a wave the polar grid can carry at radius r
     inline constexpr f32 seaCellFade(f32 r, f32 invLength) {
         constexpr auto TwoPi = 2.0f * std::numbers::pi_v<f32>;
 
@@ -33,7 +31,6 @@ namespace Crowy
         return std::clamp(1.0f / (invLength * 4.0f * cell) - 1.0f, 0.0f, 1.0f);
     }
 
-    // the waves damp toward the waterline, where the still water is shallow
     inline f32 seaShore(Vec2 xz) {
         const auto t = std::clamp(-islandCrown(xz) / 1.2f, 0.0f, 1.0f);
         const auto eased = t * t * (3.0f - 2.0f * t);
@@ -41,8 +38,6 @@ namespace Crowy
         return 0.2f + 0.8f * eased;
     }
 
-    // the first `count` waves at xz; `onGrid` fades those the grid cannot
-    // carry
     inline f32 seaHeight(Vec2 xz, u32 step, u32 count, bool onGrid) {
         constexpr auto Pi = std::numbers::pi_v<f32>;
 

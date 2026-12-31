@@ -8,11 +8,10 @@
 #include "LinearAlgebra.hpp"
 #include "Primitives.hpp"
 
-// device-free; the struct precedes the function that returns it
 namespace Crowy
 {
     struct DirectionalShadowFit {
-        // world to the shadow view's clip space; view row 1's viewProj
+        // world to the shadow view's clip space
         Mat4 worldToShadow = unitMat();
         // world metres per texel
         f32 texelSize = 0.0f;
@@ -51,7 +50,6 @@ namespace Crowy
         // a texel of margin, so no caster clips on rounding
         const auto nearZ = low.z - texelSize;
         const auto farZ = high.z + texelSize;
-        // orthographic is centred, so the box's centre moves onto the axis
         const auto centre = 0.5f * (low + high);
 
         return DirectionalShadowFit{

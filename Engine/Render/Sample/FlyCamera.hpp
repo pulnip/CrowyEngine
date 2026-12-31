@@ -20,7 +20,6 @@ namespace Crowy
             f32 lookSensitivity = 0.003f;
         };
 
-        // public so a sample can register the pose as reflected properties
     public:
         Config config;
         Vec3 position{};

@@ -152,8 +152,8 @@ namespace Crowy
         for(auto& effect: effects) {
             const auto& desc = effect->desc;
             FieldBuffer* const touches[] = {&effect->particles};
-            // the first frame shows the steady state the prewarm reaches;
-            // paused, only an effect not yet started runs
+            // the first frame shows the steady state the prewarm reaches, even
+            // while paused
             auto count = taken;
             if(effect->next == 0)
                 count = desc.prewarmSteps + 1;
@@ -183,7 +183,6 @@ namespace Crowy
     ) {
         u32 draws = 0;
         for(auto& effect: effects) {
-            // nothing has written its particles yet
             if(effect->next == 0)
                 continue;
 

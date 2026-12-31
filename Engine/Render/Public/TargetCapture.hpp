@@ -17,7 +17,6 @@ namespace Crowy
     using TargetCaptureRequests = std::vector<TargetCaptureRequest>;
     using TargetReadbacks = std::vector<TargetReadback>;
 
-    // the formats convertCapture takes
     [[nodiscard]] inline constexpr bool isCapturable(RHIPixelFormat format) {
         using enum RHIPixelFormat;
 
@@ -67,15 +66,13 @@ namespace Crowy
         std::vector<u8>& rgba
     );
 
-    // Main thread only: the requests in frame order, the copies in flight,
-    // and the outcomes not yet taken.
+    // Main thread only.
     class TargetCaptureQueue {
     private:
         RHIDevice& device;
         TargetCaptureRequests requests;
         TargetReadbacks inFlight;
         FrameDumpOutcomes outcomes;
-        // a download and its conversion, reused across captures
         std::vector<u8> bytes;
         std::vector<u8> rgba;
 
@@ -89,15 +86,13 @@ namespace Crowy
         bool IsQueued(u64 frame, StrView target, StrView path) const noexcept;
         // the caller checks IsQueued and MaxFrameDumps first
         void Request(TargetCaptureRequest request);
-        // requests, copies in flight and outcomes not yet taken: 0 only once
-        // every outcome is in hand
+        // 0 only once every outcome is in hand
         usize Pending() const noexcept;
         TargetCaptureRequests TakeDue(u64 frame);
-        // an outcome that was never written, logged with why
         void Fail(const TargetCaptureRequest& request, StrView why);
         void AddInFlight(TargetReadback readback);
         void Collect(u64 completedFrame);
-        // the captures that finished since the last call, oldest first
+        // since the last call, oldest first
         FrameDumpOutcomes TakeOutcomes();
 
     private:

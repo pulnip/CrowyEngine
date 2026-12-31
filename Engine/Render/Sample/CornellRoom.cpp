@@ -11,15 +11,12 @@
 
 namespace Crowy
 {
-    // The five walls are one mesh with five submeshes: it is what puts a
-    // real submesh list and a real materialSlot indirection under test.
     class CornellRoom: public RenderApp {
         static constexpr f32 BoxHalfSize = 1.0f;
-        // the room, three spheres, and the light quad
         static constexpr u32 PrimitiveCount = 5;
         static constexpr u32 WallCount = 5;
 
-        // mirror of the light block in CornellRoom.slang
+        // mirrors the light block in CornellRoom.slang
         struct LightUniforms {
             Vec3 cameraPos{};
             f32 _pad0 = 0.0f;
@@ -34,7 +31,6 @@ namespace Crowy
         using Geometries = std::vector<GeometryAllocation>;
 
         SceneData source = MakeCornellBox(BoxHalfSize);
-        // walls first, then the spheres and the light quad
         Geometries geometry;
         RHIBufferSlice lightCB;
         LightUniforms light{};
@@ -120,7 +116,7 @@ namespace Crowy
 
         static Config makeConfig() {
             return Config{
-                // the shader writes display values: kept as bytes, copied out
+                // the shader writes display values
                 .sceneColorFormat = RHIPixelFormat::RGBA8_UNORM,
                 .post = {presentPass()},
                 .drawCapacity = 16,
@@ -131,7 +127,6 @@ namespace Crowy
             };
         }
 
-        // the pose both capture checks are written against
         static OrbitCamera::Config makeCamera() {
             return OrbitCamera::Config{
                 .distance = 4.0f,
@@ -146,16 +141,12 @@ namespace Crowy
         }
 
         static AABB3D boundsOf(const SceneObject& object) {
-            // every generated mesh is centred on the origin before its
-            // transform, and only ever translated
             return AABB3D{
                 .center = static_cast<Vec3>(object.transform[3]),
                 .halfScale = BoxHalfSize * ones()
             };
         }
 
-        // The room's five walls draw with one world matrix,
-        // so the per-wall translation has to move into the vertices instead.
         static MeshData bakeTransform(const SceneObject& object) {
             auto mesh = object.mesh;
             const auto offset = static_cast<Vec3>(object.transform[3]);
@@ -185,8 +176,6 @@ namespace Crowy
             );
         }
 
-        // floor, ceiling and back wall share an albedo: three materials
-        // under five submeshes
         u32 slotOfWall(MeshResource& room, RenderScene& scene, u32 wall) {
             const auto& material = source.objects[wall].material;
 

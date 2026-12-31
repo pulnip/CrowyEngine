@@ -4,11 +4,8 @@
 #include "LinearAlgebra.hpp"
 #include "ParticleEffects.hpp"
 
-// The Island's effects as descs, shared with the check that replays its rain.
 namespace Crowy
 {
-    // a shower over the fire and the shore, its box upwind of them by the
-    // drift of a fall, landing on the island's shapes
     inline ParticleEffectDesc rainDesc() {
         return ParticleEffectDesc{
             .name = "rain",
@@ -29,7 +26,6 @@ namespace Crowy
         };
     }
 
-    // a dome of stars that follows the camera, a few hundred in frame
     inline ParticleEffectDesc starsDesc() {
         return ParticleEffectDesc{
             .name = "stars",
@@ -45,8 +41,6 @@ namespace Crowy
         };
     }
 
-    // a shower from one radiant far off the upper left, over the whole sky;
-    // the seed shows two flashes and two meteors in flight at frame 60
     inline ParticleEffectDesc meteorsDesc() {
         return ParticleEffectDesc{
             .name = "meteors",
@@ -67,7 +61,6 @@ namespace Crowy
         };
     }
 
-    // tongues off the coals, up to where the tripod's logs cross
     inline ParticleEffectDesc flamesDesc() {
         constexpr Vec3 Fire{ISLAND_FIRE};
         constexpr auto Crossing = ISLAND_LOG_CROSSING_Y - ISLAND_COALS_TOP_Y;
@@ -88,8 +81,6 @@ namespace Crowy
         };
     }
 
-    // sparks off the flames' top, up the chimney and out of the smoke hole;
-    // the prewarm outlasts the longest
     inline ParticleEffectDesc embersDesc() {
         return ParticleEffectDesc{
             .name = "embers",

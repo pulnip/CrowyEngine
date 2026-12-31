@@ -13,7 +13,6 @@
 #include "RenderScene.hpp"
 #include "SceneRenderer.hpp"
 
-// a second pipeline composed from Engine/Render/Public alone
 using namespace Crowy;
 
 namespace
@@ -57,8 +56,6 @@ namespace
         };
     }
 
-    // normals beside depth, an outline between the opaque and translucent
-    // passes, then two post passes, the last carrying the UI
     FrameGraphDesc ToonShaped() {
         FrameGraphDesc desc{
             .targets =
@@ -145,8 +142,6 @@ namespace
                  }},
             .sceneColor = SceneColor
         };
-        // both in display values, so the chain adds one intermediate,
-        // target 4
         const std::array post{
             Post("Post1", "fs_post1"),
             Post("Post2", "fs_post2")
@@ -348,8 +343,6 @@ TEST(ComposedPipeline, AToonShapedPipelineComposesFromPublicHeaders) {
 #endif
     }
 
-    // a depth target read is a shader resource too; every other target is
-    // attached and read
     const auto& creates = f.device.textureCreates;
     ASSERT_EQ(creates.size(), 4u);
     EXPECT_EQ(
@@ -391,7 +384,6 @@ TEST(ComposedPipeline, AToonShapedPipelineKeysItsOwnStates) {
         }
     );
     ASSERT_NE(normalsKey, creates.end());
-    // the fragment override writes the one normals target
     ASSERT_EQ(normalsKey->renderTargetCount, 1u);
     EXPECT_EQ(normalsKey->renderTargetFormats[0], RHIPixelFormat::RGBA8_UNORM);
     ASSERT_TRUE(normalsKey->depthStencil.has_value());
@@ -410,7 +402,6 @@ TEST(ComposedPipeline, AToonShapedPipelineKeysItsOwnStates) {
     ASSERT_EQ(outlineKey->renderTargetCount, 1u);
     EXPECT_EQ(outlineKey->renderTargetFormats[0], RHIPixelFormat::RGBA16_FLOAT);
 
-    // the UI rides a post pass with no depth
     EXPECT_EQ(
         f.pipeline.Overlay(),
         (OverlayFormats{

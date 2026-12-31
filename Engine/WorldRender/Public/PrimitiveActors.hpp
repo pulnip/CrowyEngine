@@ -8,15 +8,11 @@
 
 namespace Crowy
 {
-    // the row the actor's MeshComponent or MeshRowComponent draws, once its
-    // Sync built it
     std::optional<PrimitiveHandle> primitiveOfActor(
         const World& world,
         ActorId actor
     );
 
-    // Which actor each primitive row draws, kept as the mesh components make
-    // and drop their rows in a World that provides it.
     class PrimitiveActors {
     private:
         HandleMap<PrimitiveHandle, ActorId> actors;

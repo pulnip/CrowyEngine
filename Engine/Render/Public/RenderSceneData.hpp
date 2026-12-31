@@ -9,18 +9,17 @@
 
 namespace Crowy
 {
-    // the RHI slot a pass binds its ViewData row at: `view`, `b1`
+    // `view`, `b1`
     inline constexpr u32 ViewConstantBufferSlot = 0;
 
-    // One row per draw, so a mesh's submeshes duplicate `world` between them.
-    // That is what lets baseInstance be the row index with nothing in between.
+    // One row per draw, so baseInstance is the row index.
     struct DrawData {
         Mat4 world = unitMat();
         u32 materialIndex = 0;
         // survives culling, unlike drawID
         u32 objectID = 0;
-        // first pool row of this mesh's vertices: the draws pass baseVertex 0,
-        // because SV_VertexID adds it on Metal but not on D3D12
+        // the mesh's first pool row; draws pass baseVertex 0, because
+        // SV_VertexID adds it on Metal but not on D3D12
         u32 vbIndex = 0;
         u32 _pad0 = 0;
     };
@@ -34,14 +33,13 @@ namespace Crowy
     // tighter than Metal does.
     struct ViewData {
         Mat4 viewProj = unitMat();
-        // which debug view a shader that branches on it draws; 0 is none
+        // a DebugMode; 0 is none
         u32 debugMode = 0;
         // a ShadowFilter
         u32 shadowFilter = 0;
         u32 _pad0[2]{};
         Vec4 cameraPosition{};
-        // the scene's hemisphere, sky facing up and ground facing down; equal
-        // colors are a flat ambient
+        // sky faces up and ground down; equal colors are a flat ambient
         Vec4 skyAmbient{};
         Vec4 groundAmbient{};
 
@@ -55,8 +53,7 @@ namespace Crowy
     static_assert(offsetof(ViewData, groundAmbient) == 112);
     static_assert(std::is_trivially_copyable_v<ViewData>);
 
-    // A shader wanting more declares a struct beginning with these members,
-    // so `draws` keeps its offset.
+    // A shader wanting more declares a struct beginning with these members.
     struct ScenePush {
         // DescriptorHandle<StructuredBuffer<DrawData>>
         u64 draws = 0;
@@ -64,20 +61,19 @@ namespace Crowy
         u64 materials = 0;
         // DescriptorHandle<StructuredBuffer<Vertex>>, indexed by SV_VertexID
         u64 vertices = 0;
-        // `draws` and `materials` name one descriptor over storage many
-        // frames share, so row 0 of this frame's slice sits at these offsets
+        // row 0 of this frame's slice in storage many frames share
         u32 drawBase = 0;
         u32 materialBase = 0;
-        // DescriptorHandle<StructuredBuffer<LightData>>, over the same
-        // shared storage, so lightBase is its row 0
+        // DescriptorHandle<StructuredBuffer<LightData>>, whose row 0 is
+        // lightBase
         u64 lights = 0;
         u32 lightBase = 0;
         u32 lightCount = 0;
-        // DescriptorHandle<Texture2D<float>>: the directional shadow map, for
-        // a pass that reads it; 0 otherwise
+        // DescriptorHandle<Texture2D<float>>; 0 for a pass that does not read
+        // it
         u64 shadowMap = 0;
-        // DescriptorHandle<StructuredBuffer<TextureData>>: the frame's texture
-        // table, whose row 0 sits at textureBase; 0 with no texture
+        // DescriptorHandle<StructuredBuffer<TextureData>>, whose row 0 is
+        // textureBase; 0 with no texture
         u64 textures = 0;
         u32 textureBase = 0;
         u32 _pad = 0;
@@ -96,7 +92,7 @@ namespace Crowy
     static_assert(sizeof(ScenePush) <= PushConstantBytes);
     static_assert(std::is_trivially_copyable_v<ScenePush>);
 
-    // Every fullscreen pass's push: its reads in order, then params.
+    // the pass's reads in order, then params
     struct FullscreenPush {
         // DescriptorHandle<Texture2D> each; 0 for a read the pass lacks
         u64 source = 0;

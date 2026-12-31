@@ -41,8 +41,6 @@ namespace Crowy
                                    pose.rotation,
                                    binding.meshScale
                                );
-            // a sphere's bounds do not turn with it, so a rolling ball
-            // never reaches below the floor and moves the shadow fit
             const auto shape = world.ShapeOf(binding.body);
             if(std::holds_alternative<SphereShape>(shape)) {
                 primitive.worldBounds = AABB3D{
@@ -75,7 +73,6 @@ namespace Crowy
                );
     }
 
-    // released, it hides where it last stood
     void BodyPrimitiveSync::syncTether(
         const TetherBinding& tether,
         const PhysicsWorld& world,

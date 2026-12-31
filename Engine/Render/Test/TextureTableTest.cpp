@@ -30,7 +30,6 @@ namespace
             return scene.Materials().Add(MaterialResource{.maps = maps});
         }
 
-        // the frame's rows as the shaders would read them
         ScenePush Frame() {
             renderer.BeginFrame(scene);
             renderer.Upload();
@@ -58,8 +57,6 @@ namespace
     };
 }
 
-// map ID n names row n - 1 of the frame's table, and the row carries the
-// texture's handle and its sampler
 TEST(TextureTable, MapIDsNameTheFramesRows) {
     Fixture f;
     const auto palette = f.AddTexture(TextureSampler::NearestClamp);
@@ -86,7 +83,6 @@ TEST(TextureTable, MapIDsNameTheFramesRows) {
     EXPECT_EQ(second.sampler, static_cast<u32>(TextureSampler::LinearClamp));
 }
 
-// a removed texture reads as none, and a moved one is followed
 TEST(TextureTable, ARemovedTextureReadsAsNone) {
     Fixture f;
     const auto palette = f.AddTexture(TextureSampler::NearestClamp);
@@ -98,13 +94,11 @@ TEST(TextureTable, ARemovedTextureReadsAsNone) {
     const auto push = f.Frame();
 
     EXPECT_EQ(f.MaterialRow(push, textured).albedoMapID, 0u);
-    // the atlas moved into row 0
     EXPECT_EQ(f.MaterialRow(push, glowing).albedoMapID, 1u);
     EXPECT_EQ(f.MaterialRow(push, glowing).emissiveMapID, 0u);
     EXPECT_EQ(f.TextureRow(push, 1).texture, FakeDevice::FirstTextureID + 1);
 }
 
-// a frame without textures names no table, and its materials no maps
 TEST(TextureTable, NoTexturesNoTable) {
     Fixture f;
     const auto plain = f.AddMaterial({});
@@ -115,7 +109,6 @@ TEST(TextureTable, NoTexturesNoTable) {
     EXPECT_EQ(f.MaterialRow(push, plain).albedoMapID, 0u);
 }
 
-// a material written without maps keeps the row's defaults
 TEST(TextureTable, RowDefaultsSampleTheWholeMapAndReceiveShadows) {
     const MaterialData row{};
     EXPECT_EQ(row.uvScaleOffset.x, 1.0f);
@@ -126,7 +119,6 @@ TEST(TextureTable, RowDefaultsSampleTheWholeMapAndReceiveShadows) {
     EXPECT_EQ(row.flags, 0u);
 }
 
-// the uploads are freed only by a retire through the device
 TEST(TextureTable, RetireDefersTheReleaseOfTheUploads) {
     Fixture f;
     f.AddTexture(TextureSampler::NearestClamp);
@@ -143,7 +135,6 @@ TEST(TextureTable, RetireDefersTheReleaseOfTheUploads) {
     EXPECT_EQ(f.device.texturesDestroyed, 2u);
 }
 
-// a slot of an asset's texture owns nothing and carries its view's id
 TEST(TextureTable, ARowThatOwnsNothingNamesItsViewsID) {
     Fixture f;
     const auto slot = f.scene.Textures().Add(

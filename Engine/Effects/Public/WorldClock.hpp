@@ -5,8 +5,8 @@
 #include "EffectConstants.h"
 #include "Primitives.hpp"
 
-// The CPU twin of WorldClock.slang: the world's steps of 1/60 s, every
-// periodic thing looping over LoopSteps.
+// The CPU twin of WorldClock.slang: steps of 1/60 s, everything periodic
+// looping over LoopSteps.
 namespace Crowy
 {
     inline constexpr u32 LoopSteps = CROWY_EFFECT_LOOP_STEPS;

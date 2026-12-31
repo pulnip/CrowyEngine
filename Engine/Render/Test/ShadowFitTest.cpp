@@ -11,10 +11,8 @@ using namespace Crowy;
 namespace
 {
     constexpr u32 MapSize = 2048;
-    // clip space, give or take a float's rounding
     constexpr f32 Slack = 1e-5f;
 
-    // Playground's room: walls 0.2 m thick around a 20 m floor, 4 m high
     constexpr AABB3D Room{
         .center = {0.0f, 2.0f, 0.0f},
         .halfScale = {10.2f, 2.0f, 10.2f}
@@ -52,7 +50,6 @@ TEST(ShadowFit, EverySceneCornerIsInsideClipSpace) {
             EXPECT_EQ(clip.w, 1.0f);
             EXPECT_LE(std::abs(clip.x), 1.0f + Slack) << corner;
             EXPECT_LE(std::abs(clip.y), 1.0f + Slack) << corner;
-            // the margin keeps every corner off both planes
             EXPECT_GT(clip.z, 0.0f) << corner;
             EXPECT_LT(clip.z, 1.0f) << corner;
         }
@@ -85,15 +82,12 @@ TEST(ShadowFit, AStraightDownSunGivesNoNaN) {
     }
 }
 
-// a texel's step along the light's right or up is one texel in clip space,
-// whichever of the two the scene is longer along
 TEST(ShadowFit, TexelsAreSquare) {
     constexpr AABB3D Long{.center = zeros(), .halfScale = {10.0f, 1.0f, 1.0f}};
     constexpr f32 Texel = 2.0f / MapSize;
 
     for(const auto travel: Travels) {
         const auto fit = fitDirectionalShadow(travel, Long, MapSize);
-        // the fit's own basis, as lookAt builds it
         const auto forward = normalize(travel);
         const auto up = std::abs(forward.y) > 0.99f ? unitZ() : unitY();
         const auto right = normalize(cross(up, forward));
@@ -117,8 +111,6 @@ TEST(ShadowFit, APointSizedSceneKeepsACentimetre) {
 
     EXPECT_TRUE(Finite(fit.worldToShadow));
     EXPECT_FLOAT_EQ(fit.texelSize, 0.01f / MapSize);
-    // the orthographic scale is 200 here, so rounding reaches a float ulp
-    // near 740; the property is that the point lands in the centre texel
     constexpr f32 HalfTexel = 1.0f / MapSize;
     const auto clip = Clip(fit, Point.center);
     EXPECT_NEAR(clip.x, 0.0f, HalfTexel);

@@ -72,7 +72,6 @@ namespace
                  {255, 255, 255, 255}
              );
          }},
-        // a tangent-space normal pointing straight out, as data
         {"FlatNormal",
          [] {
              return rgba8Image(
@@ -82,7 +81,6 @@ namespace
                  {128, 128, 255, 255}
              );
          }},
-        // magenta over black, as the Missing material glows
         {"Missing", [] {
              return rgba8Image(
                  Crowy::RHIPixelFormat::RGBA8_UNORM_SRGB,

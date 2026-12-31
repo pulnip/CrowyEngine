@@ -14,8 +14,8 @@
 
 namespace Crowy
 {
-    // textures written by code, so it needs no content; PASS: the picture
-    // equals the golden, and the one drawn with debug.depthPrepass off
+    // PASS: the picture equals the golden, and the one drawn with
+    // debug.depthPrepass off
     class TexturedSpike: public RenderApp {
         static constexpr u32 PaletteSize = 4;
         static constexpr u32 GridSize = 256;
@@ -32,7 +32,6 @@ namespace Crowy
         MeshAssetHandle box;
         GeometryAllocation floorPlane{};
         GeometryAllocation tile{};
-        // facing the camera, u to the right and v down
         GeometryAllocation card{};
 
     public:
@@ -58,8 +57,6 @@ namespace Crowy
         }
 
         void extractScene(RenderScene& scene) override {
-            // down and away from the camera, so shadows fall behind their
-            // casters where the camera sees them
             scene.Lights().Add(
                 LightSnapshot{
                     .castShadow = true,
@@ -126,7 +123,6 @@ namespace Crowy
                 ones() * 0.5f,
                 1.0f);
 
-            // the grid's middle quarter
             const auto atlas = addMaterial(
                 scene,
                 MaterialResource{
@@ -139,7 +135,6 @@ namespace Crowy
             );
             add(scene, atlas, card, {1.5f, 1.2f, 1.6f}, {0.5f, 0.5f, 0.0f});
 
-            // the palette's cell (1, 2), lit by nothing but itself
             const auto glow = addMaterial(
                 scene,
                 MaterialResource{
@@ -162,8 +157,6 @@ namespace Crowy
                 {0.5f, 0.5f, 0.0f},
                 0.6f);
 
-            // the plate whose shadow covers both tiles, high enough for the
-            // camera to look under it
             add(scene,
                 plain,
                 box,
@@ -255,7 +248,6 @@ namespace Crowy
             };
         }
 
-        // sixteen colors far apart, row-major from the top-left
         static std::vector<Texel> paletteTexels() {
             static constexpr std::array<Texel, PaletteSize * PaletteSize>
                 Colors{{
@@ -280,7 +272,6 @@ namespace Crowy
             return {Colors.begin(), Colors.end()};
         }
 
-        // red across, green down, a darker checker of 32-texel squares
         static std::vector<Texel> gridTexels() {
             constexpr u32 GridCell = 32;
 
@@ -301,7 +292,6 @@ namespace Crowy
             return texels;
         }
 
-        // one red, its alpha stepping a quarter at a time
         static std::vector<Texel> stripTexels() {
             std::vector<Texel> texels;
             for(u32 i = 1; i <= StripSize; ++i)
@@ -317,7 +307,6 @@ namespace Crowy
             return texels;
         }
 
-        // a green frame around a magenta middle of alpha 0 and 1/2
         static std::vector<Texel> frameTexels() {
             constexpr Texel Frame{.r = 40, .g = 200, .b = 90};
             constexpr Texel Gone{.r = 255, .g = 0, .b = 255, .a = 0};
@@ -350,8 +339,6 @@ namespace Crowy
             return scene.Materials().Add(std::move(material));
         }
 
-        // a mesh of one submesh at `position`, its local half extents
-        // stretched by `scale`; `size` scales a unit mesh before that
         static void add(
             RenderScene& scene,
             MaterialHandle material,
